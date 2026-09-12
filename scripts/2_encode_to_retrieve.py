@@ -43,7 +43,7 @@ for i, batch in enumerate(parquet_file.iter_batches(batch_size=batch_size)):
     
     print(f"{i+1}번째 청크 처리 완료 (누적 {(i+1)*batch_size}건)")
 
-print("\n모든 데이터 적재 완료! 벡터 인덱스를 생성합니다...")
+print("\n모든 데이터 적재 완료 벡터 인덱스를 생성합니다...")
 con.execute("""
     CREATE INDEX IF NOT EXISTS specter_idx 
     ON embeddings_specter2 

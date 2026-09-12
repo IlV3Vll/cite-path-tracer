@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    body { padding: 0; margin: 0; font-family: sans-serif; display: flex; flex-direction: column; height: 100vh; background-color: #f8f9fa; }
+    .header { padding: 12px 15px; background-color: #ffffff; border-bottom: 1px solid #ddd; }
+    #doi-display { margin-top: 5px; font-size: 13px; font-weight: bold; color: #0056b3; word-break: break-all; }
+    
+    #chat-container { flex: 1; padding: 15px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+    .message { max-width: 85%; padding: 10px 12px; border-radius: 8px; font-size: 14px; line-height: 1.4; word-break: break-word; }
+    .msg-user { align-self: flex-end; background-color: #0056b3; color: white; border-bottom-right-radius: 2px; }
+    .msg-bot { align-self: flex-start; background-color: #e9ecef; color: #333; border-bottom-left-radius: 2px; }
+    
+    .input-area { padding: 10px 15px; background-color: #ffffff; border-top: 1px solid #ddd; display: flex; gap: 8px; }
+    #prompt-input { flex: 1; padding: 10px; border: 1px solid #ccc; border-radius: 4px; resize: none; height: 40px; font-family: inherit; }
+    #send-btn { padding: 0 15px; background-color: #0056b3; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; }
+    #send-btn:hover { background-color: #004494; }
+    #send-btn:disabled { background-color: #ccc; cursor: not-allowed; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div style="font-size: 12px; color: #666;">Target Document</div>
+    <div id="doi-display">데이터를 불러오는 중...</div>
+  </div>
+  
+  <div id="chat-container">
+    <!-- 메시지들이 여기에 추가됩니다 -->
+  </div>
+
+  <div class="input-area">
+    <textarea id="prompt-input" placeholder="이 논문에 대해 질문해보세요..."></textarea>
+    <button id="send-btn">전송</button>
+  </div>
+
+  <script src="panel.js"></script>
+</body>
+</html>

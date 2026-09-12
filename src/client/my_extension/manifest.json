@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "DOI 사이드 패널",
+  "version": "1.0",
+  "permissions": [
+    "tabs",
+    "storage",
+    "sidePanel"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_title": "DOI 정보 보기"
+  },
+  "side_panel": {
+    "default_path": "panel.html"
+  }
+}
