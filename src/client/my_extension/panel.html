@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <style>
+    body { padding: 0; margin: 0; font-family: sans-serif; display: flex; flex-direction: column; height: 100vh; background-color: #f8f9fa; }
+    .header { padding: 12px 15px; background-color: #ffffff; border-bottom: 1px solid #ddd; }
+    #doi-display { margin-top: 5px; font-size: 13px; font-weight: bold; color: #0056b3; word-break: break-all; }
+
+    #chat-container { flex: 1; padding: 15px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+    .message { max-width: 85%; padding: 10px 12px; border-radius: 8px; font-size: 14px; line-height: 1.5; word-break: break-word; }
+    .msg-user { align-self: flex-end; background-color: #0056b3; color: white; border-bottom-right-radius: 2px; }
+    .msg-bot { align-self: flex-start; background-color: #ffffff; color: #333; border: 1px solid #e0e0e0; border-bottom-left-radius: 2px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
+
+    /* input area */
+    .input-area { padding: 10px 15px; background-color: #ffffff; border-top: 1px solid #ddd; display: flex; gap: 8px; }
+    #prompt-input { flex: 1; padding: 10px; border: 1px solid #ccc; border-radius: 4px; resize: none; height: 40px; font-family: inherit; }
+    #send-btn { padding: 0 15px; background-color: #0056b3; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; }
+    #send-btn:hover { background-color: #004494; }
+    #send-btn:disabled { background-color: #ccc; cursor: not-allowed; }
+
+    /* bot message styles */
+    .msg-bot p { margin: 0 0 10px 0; }
+    .msg-bot p:last-child { margin: 0; }
+    .msg-bot ul, .msg-bot ol { margin: 5px 0; padding-left: 20px; }
+    .msg-bot table {
+      border-collapse: collapse; margin: 10px 0; font-size: 13px;
+      display: block; overflow-x: auto; white-space: nowrap;
+    }
+    .msg-bot th, .msg-bot td {
+      border: 1px solid #ddd; padding: 8px; text-align: left;
+      min-width: 120px; white-space: normal; vertical-align: top;
+    }
+    .msg-bot th { background-color: #f4f6f8; font-weight: bold; }
+    .msg-bot strong { color: #000; font-weight: 700; }
+
+    .bot-graph-container { width: 100%; }
+    .bot-graph-container:empty { display: none; }
+    .bot-text-container { width: 100%; }
+
+    /* path graph */
+    .graph-research-ui {
+      align-self: flex-start; width: 100%; margin-bottom: 8px;
+      padding-bottom: 8px; border-bottom: 1px dashed #cbd5e1;
+    }
+    .graph-box {
+      position: relative;
+      width: 100%;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      overflow: hidden;
+      margin-top: 6px;
+      cursor: grab;
+    }
+    .graph-svg { width: 100%; height: 420px; display: block; }
+
+    /* tooltip */
+    .graph-tooltip {
+      position: absolute; pointer-events: none;
+      background: #1e293b; color: #fff; font-size: 11px; line-height: 1.4;
+      padding: 6px 9px; border-radius: 6px; max-width: 220px;
+      opacity: 0; transition: opacity .15s;
+      transform: translate(-50%, calc(-100% - 10px));
+      z-index: 10; white-space: normal;
+    }
+
+    /* node styles */
+    .graph-node { cursor: pointer; }
+    .graph-node .node-circle {
+      fill: #60a5fa; stroke: #eff6ff; stroke-width: 3.5px;
+      transform-box: fill-box; transform-origin: center;
+      transition: transform .2s cubic-bezier(0.34, 1.56, 0.64, 1), fill .2s, opacity .15s;
+    }
+    .graph-node.role-home .node-circle { fill: #34d399; }
+    .graph-node.role-target .node-circle { fill: #f97316; }
+    .graph-node .node-icon { font-size: 11px; pointer-events: none; user-select: none; }
+    .graph-node.active .node-circle {
+      transform: scale(1.6);
+      filter: drop-shadow(0 2px 4px rgba(37,99,235,0.4));
+    }
+    .graph-node.dimmed { opacity: 0.25; }
+
+    /* edge styles */
+    .edge-line { stroke: #cbd5e1; stroke-width: 1.5px; transition: stroke .15s, stroke-width .15s, opacity .15s; }
+    .edge-rel-label {
+      font-size: 7px; fill: #94a3b8; opacity: 0; transition: opacity .15s;
+      font-weight: 600; text-transform: uppercase;
+    }
+    .edge.active .edge-line { stroke: #2563eb; stroke-width: 2.5px; }
+    .edge.active .edge-rel-label { opacity: 1; fill: #2563eb; }
+    .edge.dimmed .edge-line { opacity: 0.15; }
+
+    /* loading indicator */
+    .loading-indicator .bot-text-container {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 8px;
+    }
+    .loading-indicator .dot {
+      width: 7px;
+      height: 7px;
+      background-color: #94a3b8;
+      border-radius: 50%;
+      animation: bounce 1.4s infinite ease-in-out both;
+    }
+    .loading-indicator .dot:nth-child(1) { animation-delay: -0.32s; }
+    .loading-indicator .dot:nth-child(2) { animation-delay: -0.16s; }
+
+    @keyframes bounce {
+      0%, 80%, 100% { transform: scale(0); }
+      40% { transform: scale(1.0); }
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div style="font-size: 12px; color: #666;">Target Document</div>
+    <div id="doi-display">데이터를 불러오는 중...</div>
+  </div>
+
+  <div id="chat-container">
+  </div>
+
+  <div class="input-area">
+    <textarea id="prompt-input" placeholder="이 논문에 대해 질문해보세요..."></textarea>
+    <button id="send-btn">전송</button>
+  </div>
+
+  <script src="marked.min.js"></script>
+  <script src="panel.js"></script>
+</body>
+</html>

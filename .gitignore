@@ -2,5 +2,6 @@
 .env
 docs/temp
 data
-src\server\__pycache__
-src\server\paper_cache
+__pycache__
+**/__pycache__/
+src/server/paper_cache/
