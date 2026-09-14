@@ -191,7 +191,8 @@ def _run_chat_stream(req: ChatRequest):
             if "path_nodes" in gp:
                 unique_paths.append({
                     "sub_task": gp.get("sub_task", "관련 정보 탐색"),
-                    "path_nodes": gp["path_nodes"]
+                    "path_nodes": gp["path_nodes"],
+                    "path_type": gp.get("path_type", "unknown")
                 })
 
         follow_ups = source_meta.get("follow_up_raw", [])
@@ -201,7 +202,8 @@ def _run_chat_stream(req: ChatRequest):
                 "path_nodes": [
                     {"id": "source_node", "title": source_title, "role": "home", "relation": None},
                     {"id": f"follow_up_{i}", "title": f"[{fw.get('year')}] {fw.get('title')}", "role": "target", "relation": "CITED_BY"}
-                ]
+                ],
+                "path_type": "citation"
             })
 
         if unique_paths:
@@ -229,7 +231,9 @@ def _run_chat_stream(req: ChatRequest):
         stream = _client.chat.completions.create(
             model=LLM_MODEL,
             messages=messages,
-            temperature=0.3,
+            temperature=0,
+            frequency_penalty=0.5,
+            presence_penalty=0.3,
             max_tokens=4096,
             stream=True,
         )

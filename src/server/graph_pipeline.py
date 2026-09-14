@@ -187,8 +187,15 @@ def explore_graph_paths(state: PaperResearchState) -> dict:
                 
             candidates_pool.append(cand) 
             
-            raw_path = db_conn.find_path(source_id, cand["id"], max_depth=4)
+            raw_path_result = db_conn.find_path(source_id, cand["id"], max_depth=3)
             path_nodes = []
+            
+            if raw_path_result:
+                raw_path = raw_path_result["path"]
+                path_type = raw_path_result["type"]
+            else:
+                raw_path = []
+                path_type = "unknown"
             
             if not raw_path or len(raw_path) < 2:
                 path_nodes = [
@@ -223,7 +230,8 @@ def explore_graph_paths(state: PaperResearchState) -> dict:
                 "target_id": cand["id"],
                 "target_meta": cand,
                 "path": raw_path, 
-                "path_nodes": path_nodes
+                "path_nodes": path_nodes,
+                "path_type": path_type
             })
 
     for i in range(len(candidates_pool)):

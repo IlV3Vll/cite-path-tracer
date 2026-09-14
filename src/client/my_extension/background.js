@@ -1,4 +1,4 @@
-const API_BASE_URL = 'https://pcs-accessories-urls-establish.trycloudflare.com'; //'http://localhost:8000';
+const API_BASE_URL = 'https://meyer-converter-admit-meals.trycloudflare.com'; //'http://localhost:8000';
 
 const generalDoiRegex = /10\.\d{4,9}\/[-._;()/:A-Z0-9]+/i;
 const pdfNameRegex = /(\d{7}\.\d{7})\.pdf/i;
@@ -106,6 +106,17 @@ function markDoiNotFound(tabId) {
   doiCache.delete(numericTabId);
   chrome.storage.local.remove(numericTabId.toString());
   
+  chrome.sidePanel.setOptions({ tabId: numericTabId, enabled: false });
+}
+
+function markServerError(tabId) {
+  const numericTabId = parseInt(tabId, 10);
+  chrome.action.setBadgeText({ text: 'ERR', tabId: numericTabId });
+  chrome.action.setBadgeBackgroundColor({ color: '#ff9800', tabId: numericTabId });
+
+  doiCache.delete(numericTabId);
+  chrome.storage.local.remove(numericTabId.toString());
+
   chrome.sidePanel.setOptions({ tabId: numericTabId, enabled: false });
 }
 
@@ -235,6 +246,8 @@ async function simulateServerRequest(tabId, doi, prompt, url, title) {
               chrome.runtime.sendMessage({ action: 'BOT_REPLY_END', tabId: tabId }).catch(() => {});
             }
           } catch (e) {
+            console.error("JSON 파싱 에러 발생:", e);
+            console.error("문제가 된 데이터 문자열:", jsonStr);
           }
         }
       }

@@ -46,6 +46,7 @@
     .graph-box {
       position: relative;
       width: 100%;
+      height: 250px;
       background: #f8fafc;
       border: 1px solid #e2e8f0;
       border-radius: 10px;
@@ -53,7 +54,7 @@
       margin-top: 6px;
       cursor: grab;
     }
-    .graph-svg { width: 100%; height: 420px; display: block; }
+    .graph-svg { width: 100%; height: 100%; display: block; }
 
     /* tooltip */
     .graph-tooltip {
@@ -90,6 +91,31 @@
     .edge.active .edge-line { stroke: #2563eb; stroke-width: 2.5px; }
     .edge.active .edge-rel-label { opacity: 1; fill: #2563eb; }
     .edge.dimmed .edge-line { opacity: 0.15; }
+
+    /* Citation */
+    .edge-citation .edge-line { 
+      stroke: #a78bfa;
+    }
+    .edge-citation.active .edge-line { 
+      stroke: #7c3aed;
+      stroke-width: 2.5px; 
+    }
+    .edge-citation.active .edge-rel-label { 
+      fill: #7c3aed; 
+    }
+
+    /* Similarity */
+    .edge-similarity .edge-line { 
+      stroke: #93c5fd;
+      stroke-dasharray: 4, 4;
+    }
+    .edge-similarity.active .edge-line { 
+      stroke: #2563eb;
+      stroke-width: 2.5px; 
+    }
+    .edge-similarity.active .edge-rel-label { 
+      fill: #2563eb; 
+    }
 
     /* loading indicator */
     .loading-indicator .bot-text-container {

@@ -3,6 +3,8 @@ import re
 from functools import lru_cache
 
 from dotenv import load_dotenv, find_dotenv
+
+from server.hybrid_path_mixin import HybridPathMixin
 load_dotenv(find_dotenv())
 
 import duckdb
@@ -37,7 +39,7 @@ def _pick_url_and_arxiv_id(urls: list | None, doi: str | None) -> tuple[str | No
             arxiv_id = m.group(1)
     return chosen_url, arxiv_id
 
-class PaperDB:
+class PaperDB(HybridPathMixin):
     def __init__(self):
         print("[PaperDB] 데이터베이스 및 FAISS 인덱스 로드 중..")
         self._con = duckdb.connect(database=":memory:")
@@ -172,65 +174,6 @@ class PaperDB:
         scores, idxs = self._index.search(vec, k + 1)
         hits = self._faiss_hits_to_papers(scores[0], idxs[0], exclude_id=paper_id)
         return [h["id"] for h in hits[:k]]
-
-    def find_path(self, source_id: str, target_id: str, max_depth: int = 3) -> list[dict] | None:
-        citation_path = self.find_citation_path(source_id, target_id, max_depth)
-        if citation_path:
-            return citation_path
-        return self.find_similarity_path(source_id, target_id, max_depth)
-
-    def find_similarity_path(self, source_id: str, target_id: str, max_depth: int = 3) -> list[dict] | None:
-        if source_id == target_id:
-            return [{"id": source_id, "relation": "SOURCE"}]
-            
-        query = f"""
-        MATCH p = SHORTEST 1 (a:Paper {{id: $src}})-[e:SIMILAR_TO*1..{max_depth}]->(b:Paper {{id: $tgt}})
-        RETURN nodes(p)
-        """
-        try:
-            result = self._kuzu_conn.execute(query, {"src": source_id, "tgt": target_id})
-            if result.has_next():
-                row = result.get_next()
-                nodes = row[0] # 경로에 포함된 노드 리스트
-                
-                path = []
-                for i, node in enumerate(nodes):
-                    node_id = node.get("id")
-                    if i == 0:
-                        path.append({"id": node_id, "relation": "SOURCE"})
-                    else:
-                        path.append({"id": node_id, "relation": "SIMILAR_TO"})
-                return path
-        except Exception as e:
-            print(f"Kùzu 탐색 중 오류 발생: {e}")
-            
-        return None
-
-    def find_citation_path(self, source_id: str, target_id: str, max_depth: int = 3) -> list[dict] | None:
-        if source_id == target_id:
-            return [{"id": source_id, "relation": "SOURCE"}]
-
-        source_refs = set(self.get_references(source_id, limit=1000))
-        target_refs = set(self.get_references(target_id, limit=1000))
-
-        if target_id in source_refs:
-            return [{"id": source_id, "relation": "SOURCE"}, {"id": target_id, "relation": "CITES"}]
-        if source_id in target_refs:
-            return [{"id": source_id, "relation": "SOURCE"}, {"id": target_id, "relation": "CITED_BY"}]
-
-        if max_depth < 2:
-            return None
-
-        common = source_refs & target_refs
-        if common:
-            mid = next(iter(common))
-            return [
-                {"id": source_id, "relation": "SOURCE"},
-                {"id": mid, "relation": "CO_CITED_WITH"},
-                {"id": target_id, "relation": "CO_CITED_WITH"},
-            ]
-
-        return None
 
 @lru_cache(maxsize=1)
 def get_paper_db() -> PaperDB:

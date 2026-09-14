@@ -204,43 +204,31 @@ chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
 
 // path graph building
 function buildGraphFromPaths(paths) {
-  const nodesMap = new Map();
+  const nodeMap = new Map();
   const edges = [];
 
-  paths.forEach(path => {
-    const pathNodes = path.path_nodes;
-    if (!pathNodes || pathNodes.length < 2) return;
+  paths.forEach(pathObj => {
+    const nodes = pathObj.path_nodes;
+    const pathType = pathObj.path_type;
 
-    for (let i = 0; i < pathNodes.length; i++) {
-      const currentNode = pathNodes[i];
-      
-      if (!nodesMap.has(currentNode.id)) {
-        nodesMap.set(currentNode.id, {
-          id: currentNode.id,
-          title: currentNode.title,
-          role: currentNode.role || 'mid'
-        });
+    for (let i = 0; i < nodes.length; i++) {
+      const n = nodes[i];
+      if (!nodeMap.has(n.id)) {
+        nodeMap.set(n.id, n);
       }
 
       if (i > 0) {
-        const prevNode = pathNodes[i - 1];
-        const edgeExists = edges.some(e => e.source === prevNode.id && e.target === currentNode.id);
-        
-        if (!edgeExists) {
-          edges.push({
-            source: prevNode.id,
-            target: currentNode.id,
-            relation: currentNode.relation || '연결됨'
-          });
-        }
+        edges.push({
+          source: nodes[i - 1].id,
+          target: n.id,
+          relation: n.relation,
+          type: pathType
+        });
       }
     }
   });
 
-  return { 
-    nodes: Array.from(nodesMap.values()), 
-    edges: edges
-  };
+  return { nodes: Array.from(nodeMap.values()), edges };
 }
 
 function layoutGraph(nodes, edges, width, height) {
@@ -304,8 +292,15 @@ function layoutGraph(nodes, edges, width, height) {
 
 /* graph UI rendering */
 function renderGraphUI(paths, targetContainer = chatContainer) {
+  console.log("[그래프 렌더링 시작] paths 데이터:", paths);
+  
   const { nodes, edges } = buildGraphFromPaths(paths);
-  if (nodes.length === 0) return;
+  console.log("[추출된 노드/엣지]:", nodes, edges);
+  
+  if (nodes.length === 0) {
+    console.warn("그릴 노드가 없어서 렌더링을 취소합니다.");
+    return;
+  }
 
   const W = 700, H = 420; // 🚀 그래프 기본 크기 확장
   const positions = layoutGraph(nodes, edges, W, H);
@@ -335,8 +330,13 @@ function renderGraphUI(paths, targetContainer = chatContainer) {
     const a = positions.get(e.source), b = positions.get(e.target);
     if (!a || !b) return;
     const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    
+    let typeClass = '';
+    if (e.type === 'citation') typeClass = 'edge-citation';
+    else if (e.type === 'similarity') typeClass = 'edge-similarity';
+
     svgHTML += `
-      <g class="edge" data-source="${cssEscape(e.source)}" data-target="${cssEscape(e.target)}">
+      <g class="edge ${typeClass}" data-source="${cssEscape(e.source)}" data-target="${cssEscape(e.target)}">
         <line class="edge-line" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}"></line>
         <text class="edge-rel-label" x="${mx}" y="${my}" text-anchor="middle">${e.relation}</text>
       </g>`;
@@ -462,7 +462,33 @@ function hashSeed(str) {
   }
   return h >>> 0;
 }
+function buildGraphFromPaths(paths) {
+  const nodeMap = new Map();
+  const edges = [];
 
+  paths.forEach(pathObj => {
+    const nodes = pathObj.path_nodes;
+    const pathType = pathObj.path_type || 'similarity'; // 👈 서버에서 온 타입 받기 (기본값 similarity)
+
+    for (let i = 0; i < nodes.length; i++) {
+      const n = nodes[i];
+      if (!nodeMap.has(n.id)) {
+        nodeMap.set(n.id, n);
+      }
+      // 두 번째 노드부터는 앞 노드와의 연결선(Edge) 생성
+      if (i > 0) {
+        edges.push({
+          source: nodes[i - 1].id,
+          target: n.id,
+          relation: n.relation,
+          type: pathType // 👈 생성된 엣지에 타입(citation/similarity) 저장
+        });
+      }
+    }
+  });
+
+  return { nodes: Array.from(nodeMap.values()), edges };
+}
 function mulberry32(seed) {
   let s = seed;
   return function () {
