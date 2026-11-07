@@ -1,0 +1,22 @@
+{
+  "manifest_version": 3,
+  "name": "Citation Trail RAG Assistant",
+  "version": "1.0.0",
+  "description": "Local reading trail and citation graph RAG assistant",
+  "permissions": [
+    "sidePanel",
+    "storage",
+    "activeTab",
+    "scripting"
+  ],
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
+  "background": {
+    "service_worker": "src/background/index.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "Open Citation Assistant"
+  }
+}

@@ -1,7 +1,65 @@
-.venv
+# ==========================================
+# 1. Frontend & Node (Svelte / Vite / CRXJS)
+# ==========================================
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# Dependencies & Build Outputs
+node_modules/
+dist/
+dist-ssr/
+*.local
+.vite/
+.vite-temp/
+
+# ==========================================
+# 2. Backend & Python (FastAPI / RAG Pipeline)
+# ==========================================
+# Virtual Environments
+.venv/
+venv/
+ENV/
+env/
+
+# Python Cache & Bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Environment Variables & Secrets
 .env
-docs/temp
-data
-__pycache__
-**/__pycache__/
-src/server/paper_cache/
+.env.*
+!.env.example
+
+# Caches & Local Data
+backend/paper_cache/
+docs/temp/
+data/
+
+# Databases & Large Embeddings (Kùzu, DuckDB 등)
+*.duckdb
+*.duckdb.wal
+*.kuzu/
+*.sqlite3
+
+# ==========================================
+# 3. OS & Editors
+# ==========================================
+.DS_Store
+Thumbs.db
+
+# VS Code & JetBrains
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
