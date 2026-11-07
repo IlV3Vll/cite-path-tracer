@@ -9,6 +9,9 @@
     "activeTab",
     "scripting"
   ],
+  "host_permissions": [
+    "https://arxiv.org/*"
+  ],
   "side_panel": {
     "default_path": "sidepanel.html"
   },
