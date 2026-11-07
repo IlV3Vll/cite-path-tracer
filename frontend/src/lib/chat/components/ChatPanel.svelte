@@ -1,6 +1,6 @@
-<!-- frontend/src/lib/chat/components/ChatPanel.svelte -->
 <script>
-  import { createChatStore } from '../chatStore.svelte.js';
+  // 1. 개별 논문 단위 생성자 대신, 전역/세션 Trail 스토어 인스턴스를 가져옵니다.
+  import { trailChatStore } from '../chatStore.svelte';
   import MessageList from './MessageList.svelte';
   import StatusBadge from './StatusBadge.svelte';
   import InputArea from './InputArea.svelte';
@@ -11,28 +11,56 @@
    *   citationData?: {
    *     title?: string,
    *     citations?: Array<any>,
-   *     references?: Record<string, any>, // 이 줄을 추가합니다.
+   *     references?: Record<string, any>,
    *     sections?: Array<any>
    *   }
    * }}
    */
   let { paperId, citationData } = $props();
 
-  // 1. $derived로 감싸 prop 변경 시 스토어도 반응형으로 재생성되도록 처리 (state_referenced_locally 해결)
-  let chat = $derived(createChatStore(paperId, citationData?.citations || []));
+  // 2. paperId나 citationData가 바뀌면 Trail에 현재 문서를 '방문 등록'하고 전역 캐시에 캐싱
+  $effect(() => {
+    if (paperId) {
+      trailChatStore.registerPaper({
+        paperId,
+        title: citationData?.title || paperId,
+        citations: citationData?.citations || [],
+        references: citationData?.references || {},
+        sections: citationData?.sections || []
+      });
+    }
+  });
 
   /**
-   * 2. JSDoc으로 파라미터 타입을 명시한 핸들러 (text 암시적 any 해결)
    * @param {string} text
    */
   function handleSend(text) {
-    chat.askQuestion(text);
+    trailChatStore.askQuestion(text);
   }
 </script>
 
 <div class="chat-panel">
   <header class="panel-header">
-    <div class="title-label">Target Document</div>
+    <div class="header-top">
+      <div class="title-label">Active Trail Exploration</div>
+      <!-- 탐색 궤적 초기화 버튼 -->
+      <button class="reset-btn" onclick={() => trailChatStore.resetTrail()} title="새 탐색 세션 시작">
+        New Trail
+      </button>
+    </div>
+
+    <!-- 3. 현재까지 밟아온 탐색 궤적(Trail Path) 렌더링 -->
+    <div class="trail-breadcrumbs">
+      {#each trailChatStore.trailNodes as node, idx}
+        <span class="trail-chip" class:active={node.paperId === paperId} title={node.title}>
+          {idx + 1}. {node.paperId}
+        </span>
+        {#if idx < trailChatStore.trailNodes.length - 1}
+          <span class="trail-arrow">→</span>
+        {/if}
+      {/each}
+    </div>
+
     <div class="paper-title" title={citationData?.title}>
       {paperId} {citationData?.title ? `· ${citationData.title}` : ''}
     </div>
@@ -43,12 +71,13 @@
     </div>
   </header>
 
-  <MessageList messages={chat.messages} />
+  <!-- 4. Trail 세션에 누적된 대화와 상태 바인딩 -->
+  <MessageList messages={trailChatStore.messages} />
 
-  <StatusBadge status={chat.ragStatus} />
+  <StatusBadge status={trailChatStore.ragStatus} />
 
   <InputArea 
-    disabled={chat.ragStatus !== 'IDLE'} 
+    disabled={trailChatStore.ragStatus !== 'IDLE'} 
     onSend={handleSend} 
   />
 </div>
@@ -65,11 +94,56 @@
     background: #ffffff;
     border-bottom: 1px solid #e2e8f0;
   }
+  .header-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
   .title-label {
     font-size: 10px;
     font-weight: 700;
     color: #64748b;
     text-transform: uppercase;
+  }
+  .reset-btn {
+    font-size: 10px;
+    padding: 2px 6px;
+    border: 1px solid #cbd5e1;
+    background: #f1f5f9;
+    border-radius: 4px;
+    cursor: pointer;
+    color: #475569;
+  }
+  .reset-btn:hover {
+    background: #e2e8f0;
+  }
+  .trail-breadcrumbs {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: 6px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+  }
+  .trail-chip {
+    font-size: 11px;
+    padding: 1px 6px;
+    background: #e2e8f0;
+    color: #475569;
+    border-radius: 10px;
+    white-space: nowrap;
+    max-width: 120px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .trail-chip.active {
+    background: #dbeafe;
+    color: #1d4ed8;
+    font-weight: 600;
+  }
+  .trail-arrow {
+    font-size: 10px;
+    color: #94a3b8;
   }
   .paper-title {
     font-size: 13px;
@@ -78,7 +152,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    margin-top: 2px;
+    margin-top: 6px;
   }
   .cite-meta {
     font-size: 11px;
