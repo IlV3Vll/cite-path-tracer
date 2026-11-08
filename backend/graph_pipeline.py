@@ -16,9 +16,9 @@ from typing import TypedDict, List
 from openai import OpenAI
 from langgraph.graph import StateGraph, END
 
-from server import db
-import server.paper_parser
-from server.db import get_paper_db
+from backend import db
+import backend.paper_parser
+from backend.db import get_paper_db
 
 GROQ_API_KEY = os.getenv("GROQ_API_KEY")
 LLM_MODEL = os.getenv("LLM_MODEL")
@@ -116,7 +116,7 @@ def fetch_source_paper(state: PaperResearchState) -> dict:
     # 2. 전문(Full-text) 추출 시도 및 플래그 기반 검증
     full_text = ""
     if target_identifier:
-        raw_text = server.paper_parser.PaperParser.get_paper_content(target_identifier)
+        raw_text = backend.paper_parser.PaperParser.get_paper_content(target_identifier)
         is_fetch_success = bool(raw_text and raw_text != PARSER_FAILURE_MSG)
         
         if is_fetch_success:
@@ -309,7 +309,7 @@ def extract_external_contexts(state: PaperResearchState) -> dict:
         # 본문이 필요하다고 판단된 경우 동적 파싱 시도
         if needs_full and target_meta.get("doi"):
             print(f"🔄 [본문 동적 파싱]: {target_meta['doi']}")
-            raw_result = server.paper_parser.PaperParser.get_paper_content(target_meta["doi"])
+            raw_result = backend.paper_parser.PaperParser.get_paper_content(target_meta["doi"])
             
             if raw_result and raw_result != PARSER_FAILURE_MSG:
                 text = raw_result
@@ -447,7 +447,7 @@ def build_generation_prompt(state: dict) -> str:
     if len(context_block) > MAX_CONTEXT_CHARS:
         context_block = context_block[:MAX_CONTEXT_CHARS] + "\n...(생략)"
 
-    is_full_text = bool(server.paper_parser.PaperParser and source_meta.get("has_full_text"))
+    is_full_text = bool(backend.paper_parser.PaperParser and source_meta.get("has_full_text"))
     source_label = "본문" if is_full_text else "초록"
 
     return f"""당신은 논문을 읽어주는 전문 리서치 어시스턴트입니다.

@@ -1,74 +1,98 @@
-// frontend/src/lib/chat/ragClient.ts
+// src/ragClient.ts
+export type RagStatus = 'IDLE' | 'LOCAL_SEARCH' | 'FALLBACK' | 'GENERATING';
 
-import type { CitationItem } from '../hopper/arxivParser';
-import type { RagStatus } from './chatStore.svelte';
-
-const BACKEND_URL = 'http://localhost:8000';
-
-export interface SendRagQueryParams {
-  query: string;
-  paperId: string;
-  trailPaperIds?: string[];     // ← 이 줄 추가
-  citations?: CitationItem[];   // ← 선택 속성(? 붙임)으로 변경
-  onStatusChange?: (status: Exclude<RagStatus, 'IDLE'>) => void;
+export interface ChatRequestPayload {
+  tabId: string;
+  doi?: string | null;
+  prompt: string;
+  url?: string | null;
+  title?: string | null;
 }
 
-interface RagApiResponse {
-  answer: string;
-  [key: string]: unknown;
+export interface StreamCallbacks {
+  onChunk: (chunk: string) => void;
+  onGraphData?: (graphData: any[]) => void;
+  onStatusChange?: (status: RagStatus) => void;
 }
+
+// 로컬 개발 환경(8000) 또는 Cloudflare Tunnel URL 설정
+const API_BASE_URL = 'http://localhost:8000';
 
 export async function sendRagQuery({
-  query,
-  paperId,
-  trailPaperIds = [],           // ← 기본값 지정
-  citations = [],               // ← 기본값 지정
-  onStatusChange,
-}: SendRagQueryParams): Promise<string> {
-  try {
-    // 1단계: 로컬 Trail 검색 단계 알림
-    onStatusChange?.('LOCAL_SEARCH');
-    await new Promise((resolve) => setTimeout(resolve, 400));
+  payload,
+  callbacks,
+}: {
+  payload: ChatRequestPayload;
+  callbacks: StreamCallbacks;
+}): Promise<string> {
+  callbacks.onStatusChange?.('LOCAL_SEARCH');
 
-    // 2단계: 백엔드 서버(Kùzu / DuckDB) 호출
-    onStatusChange?.('FALLBACK');
+  const response = await fetch(`${API_BASE_URL}/api/chat`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Accept': 'text/event-stream',
+    },
+    body: JSON.stringify(payload),
+  });
 
-    const response = await fetch(`${BACKEND_URL}/api/rag/explain-citation`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        query,
-        paper_id: paperId,
-        trail_paper_ids: trailPaperIds,          // ← 백엔드로 trail 논문 ID 목록 전달
-        local_citations: citations.slice(0, 5),
-      }),
-    });
-
-    if (!response.ok) {
-      throw new Error(`서버 응답 오류: ${response.status}`);
-    }
-
-    onStatusChange?.('GENERATING');
-    const data: RagApiResponse = await response.json();
-    return data.answer;
-  } catch (err) {
-    const errorMsg = err instanceof Error ? err.message : String(err);
-    console.warn('[ragClient] 백엔드 연결 불가, Mock RAG 모드로 동작합니다:', errorMsg);
-
-    onStatusChange?.('GENERATING');
-    await new Promise((resolve) => setTimeout(resolve, 600));
-
-    const matchedCite = citations.find(
-      (c) =>
-        (c.anchorText && query.includes(c.anchorText)) ||
-        (c.citationKey && query.includes(c.citationKey))
-    );
-
-    if (matchedCite) {
-      return `**[인용 분석 결과: ${matchedCite.anchorText}]**\n\n- **인용 섹션:** ${matchedCite.sectionHeading}\n- **본문 언급 맥락:** "${matchedCite.contextSentence}"\n\n본 논문은 해당 문헌의 방법론을 기반으로 로컬 캐시 모델을 확장하기 위해 인용하였습니다.`;
-    }
-
-    const trailCount = trailPaperIds.length > 0 ? ` (누적 Trail: ${trailPaperIds.length}편)` : '';
-    return `현재 논문(**${paperId}**)${trailCount}에서 총 ${citations.length}개의 인용 맥락을 확보했습니다. 궁금하신 참고문헌 번호(예: [1], [2])를 포함해 질문해보세요.`;
+  if (!response.ok) {
+    throw new Error(`서버 응답 에러 (${response.status}): ${response.statusText}`);
   }
+
+  if (!response.body) {
+    throw new Error('ReadableStream을 지원하지 않는 환경입니다.');
+  }
+
+  callbacks.onStatusChange?.('GENERATING');
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder('utf-8');
+  let accumulatedText = '';
+  let buffer = '';
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n\n');
+      buffer = lines.pop() || ''; // 아직 완성되지 않은 청크는 버퍼에 보관
+
+      for (const line of lines) {
+        const trimmed = line.trim();
+        if (!trimmed.startsWith('data:')) continue;
+
+        const jsonStr = trimmed.replace(/^data:\s*/, '');
+        if (!jsonStr) continue;
+
+        try {
+          const parsed = JSON.parse(jsonStr);
+
+          // 1) 텍스트 스트리밍 청크
+          if (parsed.chunk) {
+            accumulatedText += parsed.chunk;
+            callbacks.onChunk(parsed.chunk);
+          }
+
+          // 2) LangGraph 경로 탐색 그래프 수신
+          if (parsed.graph_data && callbacks.onGraphData) {
+            callbacks.onGraphData(parsed.graph_data);
+          }
+
+          // 3) 생성 완료 신호
+          if (parsed.done) {
+            return accumulatedText;
+          }
+        } catch (jsonErr) {
+          console.warn('[ragClient] SSE JSON 파싱 무시:', jsonStr, jsonErr);
+        }
+      }
+    }
+  } finally {
+    reader.releaseLock();
+  }
+
+  return accumulatedText;
 }

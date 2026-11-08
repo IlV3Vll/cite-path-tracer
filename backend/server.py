@@ -4,7 +4,7 @@
                          {"chunk": "..."} 를 여러 번 보내고 마지막에 {"done": true}.
                          (background.js의 SSE 파서와 정확히 맞춰야 함)
 
-실행: uvicorn server.server:app --host 0.0.0.0 --port 8000 --app-dir src
+실행: uvicorn backend.server:app --host 0.0.0.0 --port 8000 --app-dir src
 
 cloudflared tunnel --url http://localhost:8000
 
@@ -21,8 +21,8 @@ from fastapi import FastAPI
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
-from server.graph_pipeline import research_app, build_generation_prompt, _client, LLM_MODEL
-from server.db import get_paper_db
+from backend.graph_pipeline import research_app, build_generation_prompt, _client, LLM_MODEL
+from backend.db import get_paper_db
 
 app = FastAPI()
 

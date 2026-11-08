@@ -4,7 +4,7 @@ from functools import lru_cache
 
 from dotenv import load_dotenv, find_dotenv
 
-from server.hybrid_path_mixin import HybridPathMixin
+from backend.hybrid_path_mixin import HybridPathMixin
 load_dotenv(find_dotenv())
 
 import duckdb
