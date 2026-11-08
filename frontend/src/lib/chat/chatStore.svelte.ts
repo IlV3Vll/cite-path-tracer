@@ -1,7 +1,7 @@
 import { sendRagQuery } from './ragClient';
-import type { CitationItem, PaperSection, ReferenceItem } from '../hopper/arxiv/arxivParser';
+import type { CitationItem, PaperSection } from '../hopper/arxiv/arxivParser';
 import { globalPaperCache } from '../store/globalPaperCache';
-import type { CachedPaper } from '../types';
+import type { ReferenceItem, CachedPaper } from '../types';
 
 export type RagStatus = 'IDLE' | 'LOCAL_SEARCH' | 'FALLBACK' | 'GENERATING';
 
@@ -9,7 +9,7 @@ export interface ChatMessage {
   id: string;
   role: 'user' | 'bot';
   content: string;
-  graphData?: any[]; // server.py의 graph_data 수신용
+  graphData?: any[];
 }
 
 export interface TrailNode {
@@ -22,9 +22,11 @@ export interface TrailNode {
 
 export interface PaperPayload {
   paperId: string;
+  arxivId?: string;
   doi?: string;
+  openAlexId?: string;
   title?: string;
-  sourceUrl?: string;
+  sourceUrl: string;
   citations?: CitationItem[];
   references?: Record<string, ReferenceItem>;
   sections?: PaperSection[];
@@ -64,54 +66,69 @@ function createTrailChatStore(): TrailChatStore {
    * 대화 기록을 초기화하지 않고, 전역 IndexedDB 캐시 등록 및 Trail 궤적 갱신
    */
   async function registerPaper(payload: PaperPayload): Promise<void> {
-    const { paperId, doi, title, sourceUrl, citations = [], sections = [] } = payload;
+    const {
+      paperId,
+      arxivId,
+      doi,
+      openAlexId,
+      title,
+      sourceUrl,
+      references = {},
+      sections = [],
+    } = payload;
+
     if (!paperId) return;
 
     activePaperId = paperId;
     currentDoi = doi;
     currentTitle = title;
-    currentUrl = sourceUrl || window.location.href;
+    currentUrl = sourceUrl;
 
-    // 1. IndexedDB 규격에 맞게 청크 포맷 통일
-    const chunks: CachedPaper['chunks'] =
-      sections.length > 0
-        ? sections.flatMap((sec) =>
-            sec.paragraphs.map((para, idx) => ({
-              chunkId: `${sec.sectionId}_p${idx}`,
-              section: sec.heading,
-              text: para,
-            }))
-          )
-        : citations.map((c) => ({
-            chunkId: c.citationKey,
-            section: c.sectionHeading || 'Citations',
-            text: c.contextSentence || '',
-          }));
+    // 1. 논문 본문을 RAG 청크로 변환
+    const chunks: CachedPaper['chunks'] = sections.flatMap((sec) =>
+      sec.paragraphs.map((para, idx) => ({
+        chunkId: `${sec.sectionId}_p${idx}`,
+        section: sec.heading || 'Untitled Section',
+        text: para,
+      }))
+    );
 
-    // 2. 전역 IndexedDB 캐시에 저장
+    // 2. CachedPaper 객체 생성
+    const cachedPaper: CachedPaper = {
+      paperId,
+      identifiers: {
+        ...(arxivId ? { arxivId } : {}),
+        ...(doi ? { doi } : {}),
+        ...(openAlexId ? { openAlexId } : {}),
+      },
+      title: title || paperId,
+      sourceUrl,
+      parsedAt: Date.now(),
+      references,
+      chunks,
+    };
+
+    // 3. IndexedDB 캐싱
     try {
-      const existing = await globalPaperCache.getPaper(paperId);
-      if (!existing) {
-        await globalPaperCache.setPaper({
-          paperId,
-          title: title || paperId,
-          sourceUrl: currentUrl,
-          parsedAt: Date.now(),
-          chunks,
-        });
-      }
+      await globalPaperCache.upsertPaper(cachedPaper);
     } catch (err) {
-      console.warn('[trailChatStore] IndexedDB 캐싱 중 경고:', err);
+      console.warn(
+        '[trailChatStore] IndexedDB 캐싱 중 경고:',
+        err
+      );
     }
 
-    // 3. Trail 궤적 노드 추가 (중복 방지)
-    const exists = trailNodes.some((node) => node.paperId === paperId);
+    // 4. Trail 궤적 갱신
+    const exists = trailNodes.some(
+      (node) => node.paperId === paperId
+    );
+
     if (!exists) {
       trailNodes.push({
         paperId,
         doi,
         title,
-        url: currentUrl,
+        url: sourceUrl,
         visitedAt: Date.now(),
       });
 
@@ -124,6 +141,8 @@ function createTrailChatStore(): TrailChatStore {
       }
     }
   }
+
+
 
   /**
    * Trail에 엮인 모든 문서를 종합하여 server.py로 스트리밍 RAG 질의 수행
