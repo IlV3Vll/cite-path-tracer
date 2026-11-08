@@ -1,4 +1,3 @@
-
 <script>
   /**
    * @type {{
@@ -7,14 +6,34 @@
    *     title?: string | null,
    *     authors?: string[] | null,
    *     publication?: string | null,
-   *     year?: string | null
+   *     year?: string | null,
+   *     externalLink?: string | null,
+   *     linkSource?: 'html' | 'openalex',
+   *     linkStatus?: 'pending' | 'resolved' | 'unresolved'
    *   }
    * }}
    */
   let { index, reference } = $props();
+
+  let href = $derived(reference.externalLink ?? null);
+
+  let linkHint = $derived(
+    reference.linkSource === 'openalex'
+      ? 'OpenAlex에서 제목으로 찾은 링크입니다 (새 탭에서 열기)'
+      : '원문 링크 (새 탭에서 열기)'
+  );
 </script>
 
-<div class="reference-item">
+<!-- 링크가 있으면 항목 전체가 <a>, 없으면 기존처럼 <div> -->
+<svelte:element
+  this={href ? 'a' : 'div'}
+  class="reference-item"
+  class:linked={!!href}
+  href={href ?? undefined}
+  target={href ? '_blank' : undefined}
+  rel={href ? 'noopener noreferrer' : undefined}
+  title={href ? linkHint : undefined}
+>
   <span class="reference-number">[{index + 1}]</span>
 
   <div class="reference-content">
@@ -22,6 +41,9 @@
       {reference.title || '제목 정보 없음'}
       {#if reference.year}
         <span class="reference-year">({reference.year})</span>
+      {/if}
+      {#if href}
+        <span class="reference-link-icon" aria-hidden="true">↗</span>
       {/if}
     </div>
 
@@ -36,8 +58,12 @@
         {reference.publication}
       </div>
     {/if}
+
+    {#if reference.linkStatus === 'pending'}
+      <div class="reference-link-pending">링크 검색 중…</div>
+    {/if}
   </div>
-</div>
+</svelte:element>
 
 <style>
   .reference-item {
@@ -48,6 +74,20 @@
     font-size: 11px;
     line-height: 1.5;
     color: #334155;
+    text-decoration: none;
+  }
+
+  .reference-item.linked {
+    cursor: pointer;
+  }
+
+  .reference-item.linked:hover {
+    background: #f1f5f9;
+  }
+
+  .reference-item.linked:hover .reference-title {
+    color: #047857;
+    text-decoration: underline;
   }
 
   .reference-number {
@@ -71,9 +111,20 @@
     font-weight: 400;
   }
 
+  .reference-link-icon {
+    margin-left: 2px;
+    color: #059669;
+    font-weight: 700;
+  }
+
   .reference-authors,
   .reference-publication {
     color: #64748b;
+    font-size: 10px;
+  }
+
+  .reference-link-pending {
+    color: #94a3b8;
     font-size: 10px;
   }
 </style>

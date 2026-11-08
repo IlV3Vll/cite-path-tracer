@@ -3,6 +3,10 @@
   import { classifyCurrentTab } from './lib/detector/pageClassifier.js';
   import { harvestArxivContext } from './lib/hopper/contextHopper.js';
   import ChatPanel from './lib/chat/components/ChatPanel.svelte';
+  import {
+    prepareReferenceLinks,
+    runResolveJob,
+  } from './lib/hopper/references/referenceLinkResolver.js';
 
   /**
    * @typedef {'INITIALIZING' | 'SUPPORTED' | 'ARXIV_PDF_OR_ABS' | 'UNSUPPORTED' | 'ERROR'} AppViewStatus
@@ -40,6 +44,33 @@
    */
   let requestSeq = 0;
 
+  /** @type {AbortController | null} */
+  let linkAbort = null;
+
+  /**
+   * OpenAlex 링크 조회는 화면을 막지 않고 백그라운드로 진행합니다.
+   * 결과가 올 때마다 해당 reference 항목만 갱신됩니다.
+   *
+   * @param {import('./lib/hopper/references/referenceLinkResolver.js').ResolveJob} job
+   * @param {string} paperId
+   */
+  function startLinkResolution(job, paperId) {
+    linkAbort?.abort();
+    linkAbort = new AbortController();
+
+    // 이 시점의 (reactive) 객체를 붙잡아 둔다. 이후 탭 전환으로 citationData가 교체돼도 새 논문을 건드리지 않는다.
+    const data = citationData;
+
+    runResolveJob(job, {
+      paperId,
+      signal: linkAbort.signal,
+      onUpdate: (refKey, patch) => {
+        const target = data?.references?.[refKey];
+        if (target) Object.assign(target, patch);
+      },
+    }).catch((err) => console.warn('[App] 링크 조회 실패:', err));
+  }
+
   /**
    * 활성화된 탭을 감지하고 상태에 따라 DOM 파싱을 트리거합니다.
    * 어떤 경로로 끝나더라도 반드시 INITIALIZING 이외의 상태로 전환됩니다.
@@ -47,6 +78,9 @@
   async function initTabContext() {
     const seq = ++requestSeq;
     const isStale = () => seq !== requestSeq;
+
+    // 이전 논문의 링크 조회가 남아 있으면 중단 (OpenAlex 크레딧 낭비 방지)
+    linkAbort?.abort();
 
     viewStatus = 'INITIALIZING';
     errorMessage = '';
@@ -71,9 +105,18 @@
           if (isStale()) return;
 
           console.log('[App] 파싱 진단:', parsed.diagnostics);
-          
+
+          // 네트워크 없이 끝나는 링크 처리(HTML의 DOI/arXiv ID, IndexedDB 캐시)를 먼저 반영.
+          // 아직 모르는 항목만 job.pending에 남는다.
+          const linkJob = await prepareReferenceLinks(parsed.references);
+
+          if (isStale()) return;
+
           citationData = parsed;
           viewStatus = 'SUPPORTED';
+
+          // 나머지는 화면을 띄운 뒤 OpenAlex로 조회
+          startLinkResolution(linkJob, currentPaperId);
           break;
         }
 
@@ -162,8 +205,9 @@
   {:else if viewStatus === 'SUPPORTED'}
     <!-- 지원되는 arXiv HTML 논문: 대화형 패널 렌더링 -->
     <ChatPanel 
-      paperId={currentPaperId} 
-      {citationData} 
+      paperId={currentPaperId}
+      citationData={citationData}
+      currentUrl={currentUrl}
     />
 
   {:else if viewStatus === 'ARXIV_PDF_OR_ABS'}
