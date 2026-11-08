@@ -16,7 +16,7 @@ export interface StreamCallbacks {
 }
 
 // 로컬 개발 환경(8000) 또는 Cloudflare Tunnel URL 설정
-const API_BASE_URL = 'http://localhost:8000';
+const API_BASE_URL = 'https://omissions-kilometers-furniture-turbo.trycloudflare.com';
 
 export async function sendRagQuery({
   payload,
