@@ -1,4 +1,5 @@
 <script>
+  import { untrack } from 'svelte';
   // 1. 개별 논문 단위 생성자 대신, 전역/세션 Trail 스토어 인스턴스를 가져옵니다.
   import { trailChatStore } from '../chatStore.svelte';
   import MessageList from './MessageList.svelte';
@@ -15,21 +16,33 @@
    *     references?: Record<string, any>,
    *     sections?: Array<any>
    *   }
+   *  currentUrl : string
    * }}
    */
-  let { paperId, citationData } = $props();
+  let { paperId, citationData, currentUrl, } = $props();
 
   // 2. paperId나 citationData가 바뀌면 Trail에 현재 문서를 '방문 등록'하고 전역 캐시에 캐싱
   $effect(() => {
-    if (paperId) {
+    // 추적 대상은 paperId / citationData(객체 교체) / currentUrl 뿐.
+    // OpenAlex 링크가 하나씩 채워질 때마다 이 effect가 다시 돌면 IndexedDB를 매번 다시 쓰게 되므로
+    // 나머지는 untrack으로 읽는다. (링크 반영은 referenceLinkResolver가 따로 patchReferences 한다)
+    const id = paperId;
+    const data = citationData;
+    const url = currentUrl;
+    if (!id) return;
+
+    untrack(() => {
       trailChatStore.registerPaper({
-        paperId,
-        title: citationData?.title || paperId,
-        citations: citationData?.citations || [],
-        references: citationData?.references || {},
-        sections: citationData?.sections || []
+        paperId: id,
+        arxivId: id,
+        title: data?.title || id,
+        sourceUrl: url,
+        citations: data?.citations || [],
+        // $state 프록시는 IndexedDB(structured clone)에 그대로 저장할 수 없으므로 snapshot으로 변환
+        references: $state.snapshot(data?.references || {}),
+        sections: data?.sections || [],
       });
-    }
+    });
   });
 
   /**
@@ -154,4 +167,4 @@
     white-space: nowrap;
     margin-top: 6px;
   }
-</style>
+</style>
