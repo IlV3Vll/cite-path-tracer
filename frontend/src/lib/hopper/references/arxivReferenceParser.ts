@@ -6,6 +6,9 @@ export class ArxivReferenceParser {
    * arXiv HTML의 bibliography li 요소를 ParsedReference로 변환한다.
    */
   public static parse(liElement: HTMLElement): ReferenceItem {
+    const rawText = this.getText(liElement);
+    const externalLink = this.extractExternalUrl(liElement);
+
     return {
       id: liElement.getAttribute("id") ?? "",
       authors: this.extractAuthors(liElement) ?? [],
@@ -15,9 +18,50 @@ export class ArxivReferenceParser {
       label: this.getText(
         liElement.querySelector(".ltx_tag_bibitem, .ltx_tag")
       ),
-      rawText: this.getText(liElement),
-      externalLink: this.extractExternalUrl(liElement),
+      rawText,
+      externalLink,
+      linkSource: externalLink ? "html" : undefined,
+      doi: this.extractDoi(externalLink, rawText),
+      arxivId: this.extractArxivId(externalLink, rawText),
     };
+  }
+
+  /**
+   * 링크 또는 본문 텍스트에서 DOI를 추출한다. (소문자로 정규화)
+   */
+  private static extractDoi(
+    link: string | null,
+    rawText: string
+  ): string | undefined {
+    const match = `${link ?? ""} ${rawText}`.match(
+      /\b(10\.\d{4,9}\/[^\s"<>]+)/i
+    );
+
+    return match
+      ? match[1].replace(/[.,;)\]]+$/, "").toLowerCase()
+      : undefined;
+  }
+
+  /**
+   * 링크 또는 본문 텍스트에서 arXiv ID(신형식 YYMM.NNNNN)를 추출한다.
+   */
+  private static extractArxivId(
+    link: string | null,
+    rawText: string
+  ): string | undefined {
+    const fromLink = link?.match(
+      /arxiv\.org\/(?:abs|pdf|html)\/(\d{4}\.\d{4,5})(?:v\d+)?/i
+    );
+
+    if (fromLink) {
+      return fromLink[1];
+    }
+
+    const fromText = rawText.match(
+      /arXiv[:\s]+(\d{4}\.\d{4,5})(?:v\d+)?/i
+    );
+
+    return fromText?.[1];
   }
 
   /**
