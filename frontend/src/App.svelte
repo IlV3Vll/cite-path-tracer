@@ -1,7 +1,7 @@
 <script>
   import { onMount } from 'svelte';
   import { classifyCurrentTab } from './lib/detector/pageClassifier.js';
-  import { parseArxivDom } from './lib/hopper/arxivParser.js';
+  import { harvestArxivContext } from './lib/hopper/contextHopper.js';
   import ChatPanel from './lib/chat/components/ChatPanel.svelte';
 
   /**
@@ -18,6 +18,21 @@
   let currentUrl = $state('');
   /** @type {string} */
   let errorMessage = $state('');
+
+  /**
+   * @typedef {Object} ArxivParseResult
+   * @property {string} paperId
+   * @property {string} title
+   * @property {Array<Object>} sections
+   * @property {Array<Object>} citations
+   * @property {Object} references
+   * @property {{
+   *   bibItems: number,
+   *   citationLinks: number,
+   *   unmatchedCitations: number,
+   *   errors: string[]
+   * }} diagnostics
+   */
 
   /**
    * 탭 이벤트(onActivated/onUpdated)가 연달아 발생해도 "가장 마지막 호출"의 결과만 반영하기 위한 시퀀스.
@@ -45,27 +60,18 @@
 
       switch (classification.type) {
         case 'ACADEMIC_ARXIV_HTML': {
-          // 분류 단계에서 검증된 tabId를 그대로 사용 (탭 재조회 방지)
           const targetTabId = classification.tabId;
+
           if (typeof targetTabId !== 'number') {
             throw new Error('활성 탭 ID를 확인할 수 없습니다.');
           }
-          if (!chrome.scripting?.executeScript) {
-            throw new Error('chrome.scripting API를 사용할 수 없습니다. manifest의 "scripting" 권한을 확인하세요.');
-          }
 
-          const results = await chrome.scripting.executeScript({
-            target: { tabId: targetTabId },
-            func: parseArxivDom,
-          });
+          const parsed = await harvestArxivContext(targetTabId);
+
           if (isStale()) return;
 
-          const parsed = results?.[0]?.result;
-          if (!parsed) {
-            throw new Error('DOM 파싱 결과가 비어 있습니다.');
-          }
-
           console.log('[App] 파싱 진단:', parsed.diagnostics);
+          
           citationData = parsed;
           viewStatus = 'SUPPORTED';
           break;

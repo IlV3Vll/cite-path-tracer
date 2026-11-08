@@ -1,3 +1,14 @@
+export interface ReferenceItem {
+  id: string;
+  authors: string[];
+  title: string | null;
+  publication: string | null;
+  year: string | null;
+  label: string;
+  rawText: string;
+  externalLink: string | null;
+}
+
 export interface CachedPaper {
   paperId: string;             // arXiv ID, DOI, 또는 URL 해시
   title: string;

@@ -21,5 +21,16 @@
   },
   "action": {
     "default_title": "Open Citation Assistant"
-  }
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://arxiv.org/html/*"
+      ],
+      "js": [
+        "src/lib/hopper/arxiv/arxivDocumentExtractor.iife.ts"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
 }

@@ -1,5 +1,5 @@
 import { sendRagQuery } from './ragClient';
-import type { CitationItem, PaperSection, ReferenceItem } from '../hopper/arxivParser';
+import type { CitationItem, PaperSection, ReferenceItem } from '../hopper/arxiv/arxivParser';
 import { globalPaperCache } from '../store/globalPaperCache';
 import type { CachedPaper } from '../types';
 

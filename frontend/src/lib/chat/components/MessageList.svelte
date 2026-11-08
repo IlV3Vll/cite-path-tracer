@@ -1,4 +1,3 @@
-<!-- frontend/src/lib/chat/components/MessageList.svelte -->
 <script>
   import { tick } from 'svelte';
 

@@ -4,6 +4,7 @@
   import MessageList from './MessageList.svelte';
   import StatusBadge from './StatusBadge.svelte';
   import InputArea from './InputArea.svelte';
+  import ReferencePopover from './references/ReferencePopover.svelte';
 
   /**
    * @type {{
@@ -64,11 +65,10 @@
     <div class="paper-title" title={citationData?.title}>
       {paperId} {citationData?.title ? `· ${citationData.title}` : ''}
     </div>
-    <div class="cite-meta">
-      참고문헌 {new Set(Object.keys(citationData?.references || {}).map(k => k.replace(/^bib\./, ''))).size}편 중 
-      {new Set((citationData?.citations || []).map(c => c.citationKey.replace(/^bib\./, ''))).size}편 인용됨 
-      (총 {citationData?.citations?.length || 0}회 언급)
-    </div>
+
+    <ReferencePopover
+      references={citationData?.references || {}}
+    />
   </header>
 
   <!-- 4. Trail 세션에 누적된 대화와 상태 바인딩 -->
@@ -153,10 +153,5 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     margin-top: 6px;
-  }
-  .cite-meta {
-    font-size: 11px;
-    color: #059669;
-    margin-top: 2px;
   }
 </style>

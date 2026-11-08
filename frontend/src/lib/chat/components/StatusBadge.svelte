@@ -1,4 +1,3 @@
-<!-- frontend/src/lib/chat/components/StatusBadge.svelte -->
 <script>
   /**
    * @typedef {'IDLE' | 'LOCAL_SEARCH' | 'FALLBACK' | 'GENERATING'} RagStatus
