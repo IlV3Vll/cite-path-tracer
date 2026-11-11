@@ -1,0 +1,263 @@
+# Technical Decisions and Open Questions
+
+## 1. 상태 표기 규칙
+
+- **DECIDED**: 프로젝트에서 명시적으로 결정된 사항
+- **IN USE**: 현재 코드 또는 실행 환경에서 사용 중인 것으로 확인된 사항
+- **PROPOSED**: 도입을 권장하거나 검토 중인 설계
+- **OPEN**: 아직 결정되지 않은 사항
+- **REJECTED**: 검토 후 채택하지 않기로 한 사항
+
+문서나 대화에서 언급되었다는 이유만으로 DECIDED 또는 IN USE로 승격하지 않는다.
+
+## 2. 현재까지 확인된 기술 맥락
+
+다음은 최근 구현 논의에서 확인된 맥락이다. 최신 코드와 다를 수 있으므로 변경 시 저장소를 확인한다.
+
+| 영역 | 상태 | 설명 |
+|---|---|---|
+| Browser Extension | IN USE | 브라우저 확장 기반 UI |
+| Frontend | IN USE | TypeScript 기반 프로젝트 |
+| UI Framework | IN USE | Svelte 관련 컴포넌트 및 Store 사용 |
+| arXiv Parsing | IN USE / 개선 중 | arXiv 전용 파서와 참고문헌 추출 |
+| Local Cache | IN USE | IndexedDB 및 idb 사용 |
+| RAG Client | IN USE | sendRagQuery 및 SSE 응답 처리 |
+| Paper Cache | IN USE / 개선 중 | globalPaperCache 관련 구현 |
+| Citation UI | IN USE / 개선 중 | Citation Popover 및 Reference 정보 표시 |
+| Retriever Abstraction | PROPOSED | 검색 전략 교체를 위한 인터페이스 분리 |
+| Local Trail Retrieval | OPEN | Trail 전체를 검색 대상으로 구성하는 구체 구현 미확정 |
+| Dense Embedding | OPEN | 모델, 실행 위치, 저장 정책 미확정 |
+| Backend Graph | REJECTED | MVP 범위에서 제외 (결정 D-1, D-2) |
+| Metadata Database | REJECTED | MVP 범위에서 제외 (결정 D-1, D-2) |
+
+IN USE 표시는 프로젝트 대화에서 해당 기술이 사용 중인 것으로 언급되었다는 뜻이다. 실제 저장소의 최신 상태를 보증하지 않는다.
+
+## 3. 데이터 모델 관련 제안
+
+### 3.1 Paragraph-level Citation Mapping
+
+상태: PROPOSED
+
+문단 단위로 인용 식별자를 보존하는 구조를 권장한다.
+
+```ts
+interface PaperParagraph {
+  text: string;
+  referenceIds: string[];
+}
+```
+
+기존에 `paragraphs: string[]`를 사용한다면, 문단 텍스트와 해당 문단에서 언급한 참고문헌 ID를 함께 보존할 수 있다.
+
+### 3.2 Reference Order
+
+상태: PROPOSED
+
+본문에서 처음 등장한 인용 순서를 `referenceOrder` 등으로 별도 보존하는 방안을 고려한다.
+
+참고문헌 목록의 원래 순서, 본문에서의 첫 등장 순서, UI 표시 순서는 서로 다른 개념일 수 있다.
+
+### 3.3 Chunk Metadata
+
+상태: PROPOSED
+
+검색 결과에서 문헌 및 인용 관계를 추적할 수 있도록 청크에 다음 메타데이터를 연결하는 방안을 권장한다.
+
+- paperId
+- sectionId
+- chunkId
+- referenceIds
+
+### 3.4 Retrieved Context
+
+상태: PROPOSED
+
+검색 결과는 단순 문자열이 아니라 원문 위치와 연결된 구조로 반환하는 것이 좋다.
+
+예시:
+
+```ts
+interface RetrievedContext {
+  chunkId: string;
+  paperId: string;
+  text: string;
+  sectionHeading?: string;
+  referenceIds: string[];
+  score?: number;
+}
+```
+
+실제 타입은 기존 코드 구조를 확인한 뒤 조정한다.
+
+### 3.5 정규 paperId와 식별자 인덱스
+
+- 상태: PROPOSED
+- 날짜: 2026-11-11
+- 맥락: paperId가 URL에서 온 값(`2401.12345v2`)이라 버전에 따라 캐시 항목이 갈라지고, 참고문헌의 `arxivId`(버전 제거됨)와 일치하지 않는다.
+- 선택지: (a) 버전 포함 유지하고 비교 시마다 제거 / (b) paperId를 버전 없는 arXiv ID로 통일
+- 결정: (b). `paperId`는 버전 접미사를 제거한 arXiv ID로 통일한다. `papers` 스토어에 `identifiers.arxivId / doi / openAlexId` 인덱스를 두고 식별자로 paperId를 조회한다.
+- 결정 이유: 같은 논문의 여러 버전을 한 항목으로 취급해야 Trail 포함 여부 판정과 참고문헌 매칭이 단순해진다.
+- 장점: 비교 규칙이 한 곳에 모인다. 식별자로 "이미 읽은 논문인가"를 효율적으로 확인할 수 있다.
+- 단점 및 위험: 버전별 본문 차이는 보존되지 않는다(마지막 파싱이 덮어씀, 파싱한 버전은 `sourceUrl`에만 남음). 신형 ID만 지원한다. 기존에 버전 접미사 키로 저장된 레코드는 조회되지 않는다.
+- 영향을 받는 모듈: pageClassifier, arxivParser, globalPaperCache, chatStore
+- 재검토 조건: 버전 간 비교가 필요한 기능이 생길 때, 구형 arXiv ID 지원이 필요할 때
+
+### 3.6 저장 레코드 버전 관리 (parserVersion)
+
+- 상태: PROPOSED
+- 날짜: 2026-11-11
+- 맥락: chunk에 `referenceIds`가 추가되면, 이전에 저장된 레코드의 `referenceIds=[]`가 "인용 없음"인지 "정보 없음"인지 구분되지 않는다.
+- 선택지: (a) 새 필드를 optional로 두기 / (b) DB 업그레이드 시 일괄 마이그레이션 / (c) `parserVersion`을 두고 읽을 때 정규화
+- 결정: (c). `CachedPaper.parserVersion`을 두고, 없는 레코드는 읽을 때 1로 정규화한다. 저장된 레코드는 수정하지 않는다.
+- 결정 이유: (b)는 업그레이드 콜백이 실패하면 DB 전체가 열리지 않고 검증 수단도 약하다. (a)는 소비 측 null 처리를 늘린다. 레코드는 논문을 다시 열면 새 버전으로 덮어써지므로 정규화를 읽기 쪽에 두는 것으로 충분하다.
+- 장점: 데이터를 삭제·변형하지 않는다. 정규화가 순수 함수라 테스트 가능하다.
+- 단점 및 위험: 소비 측(Retriever)이 낮은 parserVersion의 chunk를 신뢰하지 않도록 지켜야 한다. 만료 정책은 아직 없다.
+- 영향을 받는 모듈: globalPaperCache, 이후 Retriever
+- 재검토 조건: 파서 출력이 다시 바뀔 때(버전을 올리고 재파싱 정책 결정)
+
+## 4. Retriever 설계
+
+상태: PROPOSED
+
+검색 전략이 바뀌어도 호출 측 코드가 크게 변하지 않도록 인터페이스를 분리한다.
+
+예시:
+
+```ts
+export interface Retriever {
+  retrieve(
+    query: string,
+    chunks: TrailChunk[],
+    topK?: number
+  ): Promise<RetrievedContext[]>;
+}
+```
+
+초기 구현은 기준선 Retriever로 시작하고, BM25, Dense, Hybrid, Reranker 등을 독립적으로 실험할 수 있다.
+
+책임 분리:
+
+- Retriever: 질문과 후보 문헌/청크를 입력받아 근거를 검색한다.
+- Context Builder: 검색 결과를 Generator 입력으로 구성한다.
+- Generator: 근거 기반 답변을 생성한다.
+
+`chatStore` 또는 UI 컴포넌트가 검색 알고리즘의 세부사항을 직접 소유하지 않도록 한다.
+
+## 5. 검색 전략 후보
+
+| 전략 | 상태 | 주요 고려사항 |
+|---|---|---|
+| BM25 | PROPOSED | 구현 및 기준선 구성이 비교적 단순, 어휘 불일치에 취약 |
+| Dense Retrieval | OPEN | 의미상 유사 표현 검색 가능, 임베딩 생성·저장·실행 비용 |
+| BM25 + Decision | OPEN | 1차 검색 후보의 재정렬, 후보 누락 문제는 해결하지 못함 |
+| Hybrid + Reranker | OPEN | 검색 범위 보완 가능성, 복잡도와 지연시간 증가 |
+| RRF | OPEN | 서로 다른 검색 순위 결합 후보 |
+
+Microsoft Decision-1과 vLLM Semantic Router의 Decision 3.0/d3는 이름이 비슷해도 별도 모델 및 프로젝트로 취급한다.
+
+특정 모델을 선택하기 전에 공식 문서, 라이선스, 모델 크기, 실행 비용, 현재 API 및 배포 가능성을 다시 확인한다.
+
+## 6. Backend / Data Source 후보
+
+### Kùzu
+
+상태: REJECTED (MVP 범위에서 제외, 결정 D-1 / D-2)
+
+논문 및 인용 관계를 그래프 형태로 질의하는 저장소 후보.
+
+검토할 사항:
+
+- 데이터 모델과 그래프 스키마
+- 노드 및 간선 규모
+- 업데이트 방식
+- 브라우저 로컬 데이터와 서버 그래프의 연결 방식
+
+### DuckDB + AMiner CS
+
+상태: REJECTED (MVP 범위에서 제외, 결정 D-1 / D-2)
+
+논문 제목, 초록, 메타데이터 및 벡터 검색 보조 데이터의 저장·조회 후보.
+
+검토할 사항:
+
+- 실제 제공 필드와 본문 수록 여부
+- 데이터셋 버전 및 최신성
+- 이용 조건과 라이선스
+- 벡터 검색 기능 및 인덱싱 전략
+
+이 구성은 확정된 서버 아키텍처가 아니며, 현재는 채택하지 않는다. 이후 필요성이 확인되면 재검토한다.
+
+## 7. 데이터 처리 정책
+
+상태: OPEN — 제품 출시 전 결정 필요
+
+다음 항목을 명시적으로 결정해야 한다.
+
+- 원문 HTML을 로컬에 저장하는가?
+- 파싱된 본문 문단을 얼마나 오래 보관하는가?
+- 임베딩은 브라우저에서 생성하는가?
+- 임베딩이 외부 서버로 전송되는가?
+- 검색된 청크 중 어떤 범위가 LLM API로 전달되는가?
+- 질문 및 검색 컨텍스트가 API 제공자 로그에 남는가?
+- 사용자는 논문 캐시와 Trail을 개별 삭제할 수 있는가?
+- 서버 측 메타데이터의 출처와 사용 권한은 무엇인가?
+
+로컬 처리 여부와 서버 전송 여부를 혼동하지 않는다. 특히 검색된 본문 일부를 생성 API로 보내는 경우 해당 데이터 전송을 명시해야 한다.
+
+## 8. 현재 우선순위 제안
+
+1. 현재 저장소의 데이터 모델과 실제 데이터 흐름 확인
+2. Paper / Section / Paragraph / Citation / Reference 간 식별자 관계 안정화
+3. 문단 단위 citation mapping 구현 또는 검증
+4. Trail에 포함된 paper ID 목록을 제공하는 서비스 정의
+5. Retriever 인터페이스와 기준선 구현
+6. 검색 결과의 근거 위치 및 reference 연결 보존
+7. Context Builder와 Generator 경계 정리
+8. 검색 전략별 실험
+
+## 9. 의사결정 기록 템플릿
+
+새로운 기술적 결정을 내릴 때 아래 형식으로 추가한다.
+
+### [결정 제목]
+
+- 상태: DECIDED / PROPOSED / OPEN / REJECTED
+- 날짜:
+- 맥락:
+- 선택지:
+- 결정:
+- 결정 이유:
+- 장점:
+- 단점 및 위험:
+- 영향을 받는 모듈:
+- 재검토 조건:
+
+## 10. 확정된 범위 결정 (2026-11-11)
+
+사용자가 확정한 결정이다. 상태는 모두 DECIDED이며, 구현 여부는 별도로 관리한다.
+
+| ID | 결정 |
+|---|---|
+| D-1 | Backend Fallback(서버 측 메타데이터·초록 보조 조회)은 MVP에서 제외한다. |
+| D-2 | 기존 backend 구현은 "이전 시도"로 보고 폐기한다. 코드 삭제는 별도 승인 후 수행한다. |
+| D-3 | 생성 API에는 프론트엔드에서 정제한 chunk만 전송한다. 임베딩, 전체 본문, Trail 구조는 전송하지 않는다. |
+| D-4 | 대화 이력은 서버가 보관하고, LLM 호출에는 이력을 포함한다. 보존 기간, 삭제 정책, 이력 길이 상한은 미정이다. |
+| D-5 | 사용자 분리는 서버가 발급하는 익명 Bearer 토큰으로 한다. 대화는 (사용자, conversation)으로 키잉하고 conversationId는 Trail과 1:1이다. 계정 로그인은 보류한다. |
+| D-6 | Trail은 페이지 단위로 개별 생성한다. 규칙은 아래 요약 참고. |
+| D-7 | 인용 대상 본문이 Trail에 없으면, 관련도가 임계 이상인 후보 상위 k개를 답변 말미에 "Trail에 연동하려면 열어 보세요" 링크로 제시한다. 점수 산출 방식, 임계값, k는 OPEN. |
+| D-8 | Trail의 로그인 기반 서버 동기화는 이번 단계에서 도입하지 않는다. ID는 UUID, `updatedAt`만 선반영한다. |
+
+### D-6 요약
+
+- "새 연결"은 새 Trail(새 대화) 시작이고, 이력 패널에서 기존 Trail을 선택하면 병합이다.
+- 이력 패널 병합, 참고문헌 링크, 답변 말미 링크로 연 논문은 임시(tentative) 연결이며, 질문을 작성하면 확정(confirmed) 연결이 된다. 질문 없이 탭을 닫으면 임시 연결은 삭제한다.
+- 병합은 병합하려는 페이지의 자체 Trail에 질문이 없을 때만 허용한다. 병합 직후의 질문은 대상 Trail의 대화로 이어진다.
+- 이미 확정된 논문이 새로 열리면 이전 Trail을 불러올지 묻는다.
+- 검색 범위는 Trail별로 격리한다: 현재 페이지 + 활성 Trail의 confirmed 노드.
+- 이력은 IndexedDB에 영속화한다.
+
+### 미해결
+
+- D-7의 점수 산출 방식, 임계값, k (기준선 실험 후 결정)
+- 03의 RQ2 조건 B(인용 문장 + 인용 대상 초록): D-1로 초록 출처가 사라져 제품 흐름으로는 불가능하다. 제외할지 오프라인 수동 실험으로 둘지는 연구 설계 변경이므로 사용자 결정이 필요하다. 03은 아직 수정하지 않았다.
+- 임베딩 실행 위치(브라우저 vs 서버), 대화 보존 정책과 호스팅
