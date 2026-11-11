@@ -27,8 +27,8 @@
 | Retriever Abstraction | PROPOSED | 검색 전략 교체를 위한 인터페이스 분리 |
 | Local Trail Retrieval | OPEN | Trail 전체를 검색 대상으로 구성하는 구체 구현 미확정 |
 | Dense Embedding | OPEN | 모델, 실행 위치, 저장 정책 미확정 |
-| Backend Graph | PROPOSED | Kùzu 활용 검토 |
-| Metadata Database | PROPOSED | DuckDB 및 AMiner CS 데이터 활용 검토 |
+| Backend Graph | REJECTED | MVP 범위에서 제외 (결정 D-1, D-2) |
+| Metadata Database | REJECTED | MVP 범위에서 제외 (결정 D-1, D-2) |
 
 IN USE 표시는 프로젝트 대화에서 해당 기술이 사용 중인 것으로 언급되었다는 뜻이다. 실제 저장소의 최신 상태를 보증하지 않는다.
 
@@ -161,7 +161,7 @@ Microsoft Decision-1과 vLLM Semantic Router의 Decision 3.0/d3는 이름이 비
 
 ### Kùzu
 
-상태: PROPOSED
+상태: REJECTED (MVP 범위에서 제외, 결정 D-1 / D-2)
 
 논문 및 인용 관계를 그래프 형태로 질의하는 저장소 후보.
 
@@ -174,7 +174,7 @@ Microsoft Decision-1과 vLLM Semantic Router의 Decision 3.0/d3는 이름이 비
 
 ### DuckDB + AMiner CS
 
-상태: PROPOSED
+상태: REJECTED (MVP 범위에서 제외, 결정 D-1 / D-2)
 
 논문 제목, 초록, 메타데이터 및 벡터 검색 보조 데이터의 저장·조회 후보.
 
@@ -185,7 +185,7 @@ Microsoft Decision-1과 vLLM Semantic Router의 Decision 3.0/d3는 이름이 비
 - 이용 조건과 라이선스
 - 벡터 검색 기능 및 인덱싱 전략
 
-이 구성은 확정된 서버 아키텍처가 아니다.
+이 구성은 확정된 서버 아키텍처가 아니며, 현재는 채택하지 않는다. 이후 필요성이 확인되면 재검토한다.
 
 ## 7. 데이터 처리 정책
 
@@ -238,3 +238,33 @@ Microsoft Decision-1과 vLLM Semantic Router의 Decision 3.0/d3는 이름이 비
 - 이 문서의 PROPOSED 항목을 이미 구현된 기능처럼 설명하지 않는다.
 - 기술 선택을 제안할 때 현재 프로젝트의 규모와 MVP 범위를 고려한다.
 - 변경이 필요한 경우 기존 설계와의 차이, 마이그레이션 영향, 테스트 방법을 함께 설명한다.
+
+## 11. 확정된 범위 결정 (2026-11-11)
+
+사용자가 확정한 결정이다. 상태는 모두 DECIDED이며, 구현 여부는 별도로 관리한다.
+
+| ID | 결정 |
+|---|---|
+| D-1 | Backend Fallback(서버 측 메타데이터·초록 보조 조회)은 MVP에서 제외한다. |
+| D-2 | 기존 backend 구현은 "이전 시도"로 보고 폐기한다. 코드 삭제는 별도 승인 후 수행한다. |
+| D-3 | 생성 API에는 프론트엔드에서 정제한 chunk만 전송한다. 임베딩, 전체 본문, Trail 구조는 전송하지 않는다. |
+| D-4 | 대화 이력은 서버가 보관하고, LLM 호출에는 이력을 포함한다. 보존 기간, 삭제 정책, 이력 길이 상한은 미정이다. |
+| D-5 | 사용자 분리는 서버가 발급하는 익명 Bearer 토큰으로 한다. 대화는 (사용자, conversation)으로 키잉하고 conversationId는 Trail과 1:1이다. 계정 로그인은 보류한다. |
+| D-6 | Trail은 페이지 단위로 개별 생성한다. 규칙은 아래 요약 참고. |
+| D-7 | 인용 대상 본문이 Trail에 없으면, 관련도가 임계 이상인 후보 상위 k개를 답변 말미에 "Trail에 연동하려면 열어 보세요" 링크로 제시한다. 점수 산출 방식, 임계값, k는 OPEN. |
+| D-8 | Trail의 로그인 기반 서버 동기화는 이번 단계에서 도입하지 않는다. ID는 UUID, `updatedAt`만 선반영한다. |
+
+### D-6 요약
+
+- "새 연결"은 새 Trail(새 대화) 시작이고, 이력 패널에서 기존 Trail을 선택하면 병합이다.
+- 이력 패널 병합, 참고문헌 링크, 답변 말미 링크로 연 논문은 임시(tentative) 연결이며, 질문을 작성하면 확정(confirmed) 연결이 된다. 질문 없이 탭을 닫으면 임시 연결은 삭제한다.
+- 병합은 병합하려는 페이지의 자체 Trail에 질문이 없을 때만 허용한다. 병합 직후의 질문은 대상 Trail의 대화로 이어진다.
+- 이미 확정된 논문이 새로 열리면 이전 Trail을 불러올지 묻는다.
+- 검색 범위는 Trail별로 격리한다: 현재 페이지 + 활성 Trail의 confirmed 노드.
+- 이력은 IndexedDB에 영속화한다.
+
+### 미해결
+
+- D-7의 점수 산출 방식, 임계값, k (기준선 실험 후 결정)
+- 03의 RQ2 조건 B(인용 문장 + 인용 대상 초록): D-1로 초록 출처가 사라져 제품 흐름으로는 불가능하다. 제외할지 오프라인 수동 실험으로 둘지는 연구 설계 변경이므로 사용자 결정이 필요하다. 03은 아직 수정하지 않았다.
+- 임베딩 실행 위치(브라우저 vs 서버), 대화 보존 정책과 호스팅
