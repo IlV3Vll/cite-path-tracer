@@ -1,9 +1,10 @@
 import { sendRagQuery } from './ragClient';
 import type { CitationItem, PaperSection } from '../hopper/arxiv/arxivParser';
 import { globalPaperCache } from '../store/globalPaperCache';
-import type { ReferenceItem, CachedPaper } from '../types';
+import { buildCachedPaper } from '../store/paperModel';
+import type { ReferenceItem } from '../types';
 
-export type RagStatus = 'IDLE' | 'LOCAL_SEARCH' | 'FALLBACK' | 'GENERATING';
+export type RagStatus = 'IDLE' | 'LOCAL_SEARCH' | 'GENERATING';
 
 export interface ChatMessage {
   id: string;
@@ -47,7 +48,7 @@ function createTrailChatStore(): TrailChatStore {
     {
       id: 'welcome',
       role: 'bot',
-      content: '탐색 세션이 시작되었습니다. 읽고 있는 논문 및 인용한 선행 연구에 대해 자유롭게 질문해보세요.',
+      content: '탐색 세션이 시작되었습니다. 현재 읽고 있는 논문에 대해 질문해보세요.',
     },
   ]);
 
@@ -66,16 +67,7 @@ function createTrailChatStore(): TrailChatStore {
    * 대화 기록을 초기화하지 않고, 전역 IndexedDB 캐시 등록 및 Trail 궤적 갱신
    */
   async function registerPaper(payload: PaperPayload): Promise<void> {
-    const {
-      paperId,
-      arxivId,
-      doi,
-      openAlexId,
-      title,
-      sourceUrl,
-      references = {},
-      sections = [],
-    } = payload;
+    const { paperId, doi, title, sourceUrl } = payload;
 
     if (!paperId) return;
 
@@ -84,31 +76,10 @@ function createTrailChatStore(): TrailChatStore {
     currentTitle = title;
     currentUrl = sourceUrl;
 
-    // 1. 논문 본문을 RAG 청크로 변환
-    const chunks: CachedPaper['chunks'] = sections.flatMap((sec) =>
-      sec.paragraphs.map((para, idx) => ({
-        chunkId: `${sec.sectionId}_p${idx}`,
-        section: sec.heading || 'Untitled Section',
-        text: para,
-      }))
-    );
+    // 1. 파서 결과(섹션·문단·인용)를 저장 모델로 변환 (chunk, referenceIds, citations)
+    const cachedPaper = buildCachedPaper(payload);
 
-    // 2. CachedPaper 객체 생성
-    const cachedPaper: CachedPaper = {
-      paperId,
-      identifiers: {
-        ...(arxivId ? { arxivId } : {}),
-        ...(doi ? { doi } : {}),
-        ...(openAlexId ? { openAlexId } : {}),
-      },
-      title: title || paperId,
-      sourceUrl,
-      parsedAt: Date.now(),
-      references,
-      chunks,
-    };
-
-    // 3. IndexedDB 캐싱
+    // 2. IndexedDB 캐싱
     try {
       await globalPaperCache.upsertPaper(cachedPaper);
     } catch (err) {
@@ -118,7 +89,7 @@ function createTrailChatStore(): TrailChatStore {
       );
     }
 
-    // 4. Trail 궤적 갱신
+    // 3. Trail 궤적 갱신
     const exists = trailNodes.some(
       (node) => node.paperId === paperId
     );
@@ -136,7 +107,7 @@ function createTrailChatStore(): TrailChatStore {
         messages.push({
           id: `sys_${Date.now()}`,
           role: 'bot',
-          content: `새로운 논문(**${title || paperId}**)으로 이동했습니다. 이전 논문들의 맥락과 함께 연쇄 질의가 가능합니다.`,
+          content: `새로운 논문(${title || paperId})이 Trail에 추가되었습니다.`,
         });
       }
     }
