@@ -38,12 +38,9 @@ export async function harvestArxivContext(tabId: number): Promise<ArxivParseResu
       throw new Error("DOM 파싱 결과가 비어 있습니다.");
     }
 
-    // 3. 로컬 스토리지 캐싱 (Reading Trail 축적용)
-    const storageKey = `trail_${parsedData.paperId}`;
-    if (chrome.storage?.local) {
-      await chrome.storage.local.set({ [storageKey]: parsedData });
-    }
-
+    // 파싱 결과는 chrome.storage.local에 쓰지 않는다 (KI-2).
+    // 어디서도 읽지 않는 쓰기 전용 데이터였고, 쿼터 초과 시 파싱 성공 후에도 예외가 전파되어 분석이 실패했다.
+    // 영속 저장은 IndexedDB 캐시(globalPaperCache)가 담당한다.
     return parsedData;
   } catch (error) {
     console.error('[contextHopper] 파싱 실행 실패:', error);

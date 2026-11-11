@@ -1,6 +1,6 @@
 <script>
   /**
-   * @typedef {'IDLE' | 'LOCAL_SEARCH' | 'FALLBACK' | 'GENERATING'} RagStatus
+   * @typedef {'IDLE' | 'LOCAL_SEARCH' | 'GENERATING'} RagStatus
    */
 
   /**
@@ -12,9 +12,9 @@
 
   /** @type {Record<string, string>} */
   const statusMap = {
-    LOCAL_SEARCH: '🔍 로컬 Reading Trail 본문 검색 중...',
-    FALLBACK: '🌐 공용 그래프 DB (Kùzu/DuckDB) Fallback 조회 중...',
-    GENERATING: '✍️ 인용 맥락 기반 답변 생성 중...'
+    // Retriever 구현 전까지는 실제 검색이 아니라 서버 전송 단계이므로 그에 맞게 표기한다.
+    LOCAL_SEARCH: '📨 질문을 서버로 전송하는 중...',
+    GENERATING: '✍️ 답변 생성 중...'
   };
 </script>
 

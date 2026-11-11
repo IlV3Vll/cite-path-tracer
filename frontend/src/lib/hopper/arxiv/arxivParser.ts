@@ -1,18 +1,35 @@
 import type { ReferenceItem } from "../../types";
+import { canonicalArxivId } from "../../ids/arxivId";
 import { ArxivReferenceParser } from "../references/arxivReferenceParser";
+
+/** 텍스트가 있는 `p.ltx_p` 한 개. RAG chunk의 원본 단위 */
+export interface ParagraphItem {
+  /** `${sectionId}_p${섹션 내 순번}`. CitationItem.chunkId가 같은 값을 가리킨다 */
+  chunkId: string;
+  text: string;
+  /** 이 문단이 인용한 참고문헌 키 (ArxivParseResult.references의 키). 등장 순서, 중복 없음 */
+  referenceIds: string[];
+}
 
 export interface PaperSection {
   sectionId: string;
   heading: string;
   level: number;
-  paragraphs: string[];
+  paragraphs: ParagraphItem[];
 }
 
 export interface CitationItem {
+  /** 링크의 원본 앵커 ID (예: "bib.bib3"). references의 키와 접두사가 다를 수 있으므로 매칭에는 refKey를 쓴다 */
   citationKey: string;
+  /** references의 키. 참고문헌과 매칭되지 않으면 null */
+  refKey: string | null;
   anchorText: string;
   contextSentence: string;
+  /** 인용이 속한 섹션 요소의 ID. 섹션 안이 아니면 null */
+  sectionId: string | null;
   sectionHeading: string;
+  /** 인용이 속한 `p.ltx_p` chunk. 표·목록·캡션 등 chunk가 아닌 블록이면 null */
+  chunkId: string | null;
   targetRef: ReferenceItem | null;
 }
 
@@ -115,7 +132,8 @@ export class ArxivDocumentExtractor {
       }
     };
 
-    const paperId = window.location.pathname.replace(/^\/html\//, '').replace(/\/$/, '');
+    // 버전 접미사(v1, v2)를 제거한 정규 ID. pageClassifier / 참고문헌의 arxivId와 같은 형식이어야 한다.
+    const paperId = canonicalArxivId(window.location.pathname.replace(/^\/html\//, ''));
     const title = getText(document.querySelector('h1.ltx_title')) || document.title;
 
     // ==========================================
@@ -139,10 +157,51 @@ export class ArxivDocumentExtractor {
       }
     }
 
+    // ------------------------------------------------------------------
+    // 인용 링크 해석 (문단별 referenceIds와 본문 인용 추출이 같은 규칙을 쓰도록 공유)
+    // ------------------------------------------------------------------
+    interface ResolvedCitationLink {
+      targetId: string;
+      refKey: string | null;
+      targetRef: ReferenceItem | null;
+    }
+
+    const resolveCitationLink = (link: Element): ResolvedCitationLink | null => {
+      if (link.closest(BIB_SELECTOR)) return null;
+
+      const rawHref = link.getAttribute('href') || '';
+      const hashIndex = rawHref.indexOf('#');
+      if (hashIndex === -1) return null;
+
+      const anchor = link as HTMLAnchorElement;
+      if (hashIndex > 0 && anchor.origin && anchor.origin !== window.location.origin) return null;
+
+      let targetId = rawHref.slice(hashIndex + 1).split(/[?&]/)[0].trim();
+      try {
+        targetId = decodeURIComponent(targetId);
+      } catch {
+        /* decode 실패 시 raw string 유지 */
+      }
+      if (!targetId) return null;
+
+      const strippedId = targetId.replace(/^bib\./, '');
+      const refKey = targetId in references ? targetId : strippedId in references ? strippedId : null;
+      const targetRef = refKey ? references[refKey] : null;
+      const inCite = !!link.closest('cite');
+
+      if (!targetRef && !(inCite && /^(bib|cite)/i.test(targetId))) return null;
+
+      return { targetId, refKey, targetRef };
+    };
+
     // ==========================================
     // 2. 섹션 구조 인지 청킹
     // ==========================================
     const sections: PaperSection[] = [];
+    /** `p.ltx_p` 요소 → chunkId. 본문 인용을 chunk에 연결할 때 쓴다 */
+    const chunkIdByParagraph = new Map<Element, string>();
+    /** chunk가 있는 섹션 요소 → sectionId */
+    const sectionIdByNode = new Map<Element, string>();
 
     document.querySelectorAll(SECTION_SELECTOR).forEach((secNode) => {
       try {
@@ -155,21 +214,30 @@ export class ArxivDocumentExtractor {
         if (secNode.classList.contains('ltx_subsubsection')) level = 4;
         if (secNode.classList.contains('ltx_paragraph')) level = 5;
 
-        const paragraphs: string[] = [];
+        const sectionId = secNode.id || `sec-${sections.length + 1}`;
+        const paragraphs: ParagraphItem[] = [];
         secNode.querySelectorAll('p.ltx_p').forEach((p) => {
           if (p.closest(SECTION_SELECTOR) === secNode) {
             const text = getText(p);
-            if (text) paragraphs.push(text);
+            if (!text) return;
+
+            const referenceIds: string[] = [];
+            p.querySelectorAll('a[href*="#"]').forEach((a) => {
+              const resolved = resolveCitationLink(a);
+              if (resolved?.refKey && !referenceIds.includes(resolved.refKey)) {
+                referenceIds.push(resolved.refKey);
+              }
+            });
+
+            const chunkId = `${sectionId}_p${paragraphs.length}`;
+            chunkIdByParagraph.set(p, chunkId);
+            paragraphs.push({ chunkId, text, referenceIds });
           }
         });
 
         if (paragraphs.length > 0) {
-          sections.push({
-            sectionId: secNode.id || `sec-${sections.length + 1}`,
-            heading,
-            level,
-            paragraphs,
-          });
+          sectionIdByNode.set(secNode, sectionId);
+          sections.push({ sectionId, heading, level, paragraphs });
         }
       } catch (err) {
         recordError('section', err);
@@ -185,27 +253,10 @@ export class ArxivDocumentExtractor {
 
     document.querySelectorAll('a[href*="#"]').forEach((link) => {
       try {
-        if (link.closest(BIB_SELECTOR)) return;
+        const resolved = resolveCitationLink(link);
+        if (!resolved) return;
 
-        const rawHref = link.getAttribute('href') || '';
-        const hashIndex = rawHref.indexOf('#');
-        if (hashIndex === -1) return;
-
-        const anchor = link as HTMLAnchorElement;
-        if (hashIndex > 0 && anchor.origin && anchor.origin !== window.location.origin) return;
-
-        let targetId = rawHref.slice(hashIndex + 1).split(/[?&]/)[0].trim();
-        try {
-          targetId = decodeURIComponent(targetId);
-        } catch {
-          /* decode 실패 시 raw string 유지 */
-        }
-        if (!targetId) return;
-
-        const targetRef = references[targetId] || references[targetId.replace(/^bib\./, '')] || null;
-        const inCite = !!link.closest('cite');
-
-        if (!targetRef && !(inCite && /^(bib|cite)/i.test(targetId))) return;
+        const { targetId, refKey, targetRef } = resolved;
 
         citationLinks++;
         if (!targetRef) unmatchedCitations++;
@@ -214,14 +265,23 @@ export class ArxivDocumentExtractor {
         const parentBlock = link.closest(BLOCK_SELECTOR) || link.parentElement;
         const parentSection = link.closest(SECTION_SELECTOR);
         const sectionHeading = (parentSection && getText(findHeadingEl(parentSection))) || 'Body';
+        const sectionId = parentSection
+          ? sectionIdByNode.get(parentSection) || parentSection.id || null
+          : null;
+
+        const paragraph = link.closest('p.ltx_p');
+        const chunkId = (paragraph && chunkIdByParagraph.get(paragraph)) || null;
 
         const contextSentence = parentBlock ? getContextSentence(parentBlock, link) : '';
 
         citations.push({
           citationKey: targetId,
+          refKey,
           anchorText,
           contextSentence: contextSentence || anchorText,
+          sectionId,
           sectionHeading,
+          chunkId,
           targetRef,
         });
       } catch (err) {

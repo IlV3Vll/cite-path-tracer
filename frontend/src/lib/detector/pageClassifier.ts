@@ -1,3 +1,5 @@
+import { canonicalArxivId } from '../ids/arxivId';
+
 export type TabPageType =
   | 'ACADEMIC_ARXIV_HTML'
   | 'ARXIV_ABSTRACT_OR_PDF'
@@ -57,7 +59,8 @@ export async function classifyCurrentTab(): Promise<TabClassificationResult> {
     const match = url.match(arxivHtmlRegex);
 
     if (match) {
-      const paperId = match[1];
+      // 버전 접미사(v1, v2)를 제거한 정규 ID. 캐시 키와 참고문헌 arxivId의 형식과 일치시킨다 (KI-3).
+      const paperId = canonicalArxivId(match[1]);
 
       // 4. 해당 탭의 DOM 내부에서 정확한 메타데이터 추출 (tabId가 number임이 보장됨)
       const meta = await extractArxivDomMetadata(tabId);
