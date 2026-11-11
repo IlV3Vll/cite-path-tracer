@@ -1,11 +1,28 @@
 
 import { openDB, type DBSchema, type IDBPDatabase } from "idb";
-import type { CachedPaper, RefLinkRecord, ReferenceItem } from "../types";
+import type {
+  CachedPaper,
+  PaperChunk,
+  RefLinkRecord,
+  ReferenceItem,
+} from "../types";
+import { canonicalArxivId } from "../ids/arxivId";
+import { normalizeCachedPaper, type StoredPaper } from "./paperModel";
 
 const DB_NAME = "scholar_global_cache";
-const DB_VERSION = 2;
+/** v3: papers 스토어에 식별자 인덱스(byArxivId / byDoi / byOpenAlexId) 추가. 기존 레코드는 수정하지 않는다. */
+const DB_VERSION = 3;
 const STORE_NAME = "papers";
 const REF_LINK_STORE = "refLinks";
+
+/** 논문 외부 식별자 종류 → papers 스토어 인덱스 이름 */
+const IDENTIFIER_INDEX = {
+  arxivId: "byArxivId",
+  doi: "byDoi",
+  openAlexId: "byOpenAlexId",
+} as const;
+
+export type PaperIdentifierKind = keyof typeof IDENTIFIER_INDEX;
 
 /** 링크 관련 필드만 갱신할 때 쓰는 패치 */
 export type ReferenceLinkPatch = Partial<
@@ -15,11 +32,7 @@ export type ReferenceLinkPatch = Partial<
   >
 >;
 
-export interface TrailChunk {
-  chunkId: string;
-  section: string;
-  text: string;
-  embedding?: number[];
+export interface TrailChunk extends PaperChunk {
   paperId: string;
   paperTitle: string;
 }
@@ -27,7 +40,13 @@ export interface TrailChunk {
 interface ScholarDB extends DBSchema {
   papers: {
     key: string;
-    value: CachedPaper;
+    /** 레거시(parserVersion 1) 레코드가 섞여 있을 수 있으므로 읽을 때 normalizeCachedPaper를 거친다 */
+    value: StoredPaper;
+    indexes: {
+      byArxivId: string;
+      byDoi: string;
+      byOpenAlexId: string;
+    };
   };
   /** 제목(정규화) → OpenAlex 링크. 논문 간 공유되므로 같은 참고문헌은 한 번만 조회한다. */
   refLinks: {
@@ -41,11 +60,18 @@ let dbPromise: Promise<IDBPDatabase<ScholarDB>> | null = null;
 export const getDB = () => {
   if (!dbPromise) {
     dbPromise = openDB<ScholarDB>(DB_NAME, DB_VERSION, {
-      upgrade(db) {
-        if (!db.objectStoreNames.contains(STORE_NAME)) {
-          db.createObjectStore(STORE_NAME, {
-            keyPath: "paperId",
-          });
+      upgrade(db, _oldVersion, _newVersion, tx) {
+        const papers = db.objectStoreNames.contains(STORE_NAME)
+          ? tx.objectStore(STORE_NAME)
+          : db.createObjectStore(STORE_NAME, {
+              keyPath: "paperId",
+            });
+
+        // 기존 레코드는 createIndex 시점에 자동으로 색인된다. 식별자가 없는 레코드는 색인에서 빠진다.
+        for (const [kind, indexName] of Object.entries(IDENTIFIER_INDEX)) {
+          if (!papers.indexNames.contains(indexName)) {
+            papers.createIndex(indexName, `identifiers.${kind}`);
+          }
         }
 
         if (!db.objectStoreNames.contains(REF_LINK_STORE)) {
@@ -95,7 +121,31 @@ function mergeReferences(
 export const globalPaperCache = {
   async getPaper(paperId: string): Promise<CachedPaper | undefined> {
     const db = await getDB();
-    return db.get(STORE_NAME, paperId);
+    const stored = await db.get(STORE_NAME, paperId);
+    return stored ? normalizeCachedPaper(stored) : undefined;
+  },
+
+  /**
+   * 외부 식별자로 캐시된 논문의 paperId를 찾는다. 없으면 undefined.
+   * 참고문헌(ReferenceItem.arxivId / doi / openAlexId)이 이미 읽은 논문인지 확인하는 용도다.
+   */
+  async findPaperIdByIdentifier(
+    kind: PaperIdentifierKind,
+    value: string
+  ): Promise<string | undefined> {
+    const normalized =
+      kind === "arxivId"
+        ? canonicalArxivId(value)
+        : kind === "doi"
+          ? value.trim().toLowerCase()
+          : value.trim();
+
+    if (!normalized) {
+      return undefined;
+    }
+
+    const db = await getDB();
+    return db.getKeyFromIndex(STORE_NAME, IDENTIFIER_INDEX[kind], normalized);
   },
 
   async setPaper(paper: CachedPaper): Promise<void> {
@@ -107,7 +157,12 @@ export const globalPaperCache = {
     const db = await getDB();
     const tx = db.transaction(STORE_NAME, "readwrite");
 
-    const existing = await tx.store.get(paper.paperId);
+    const stored = await tx.store.get(paper.paperId);
+    const existing = stored ? normalizeCachedPaper(stored) : undefined;
+
+    // 이번 파싱에서 본문을 얻지 못했다면, 기존 본문과 그에 딸린 citations / parserVersion을 함께 보존한다.
+    // (chunks만 남기면 citations가 chunkId를 잃은 채 새 파서 버전으로 표시된다)
+    const keepBody = paper.chunks.length === 0 && existing !== undefined;
 
     await tx.store.put({
       ...existing,
@@ -117,10 +172,13 @@ export const globalPaperCache = {
         ...paper.identifiers,
       },
       references: mergeReferences(existing?.references, paper.references),
-      chunks:
-        paper.chunks.length > 0
-          ? paper.chunks
-          : existing?.chunks ?? [],
+      ...(keepBody
+        ? {
+            chunks: existing.chunks,
+            citations: existing.citations,
+            parserVersion: existing.parserVersion,
+          }
+        : {}),
     });
 
     await tx.done;
@@ -181,14 +239,15 @@ export const globalPaperCache = {
     const tx = db.transaction(STORE_NAME, "readonly");
     const store = tx.objectStore(STORE_NAME);
 
-    const papers = await Promise.all(
+    const stored = await Promise.all(
       paperIds.map((id) => store.get(id))
     );
 
     await tx.done;
 
-    return papers
-      .filter((p): p is CachedPaper => p !== undefined)
+    return stored
+      .filter((p): p is StoredPaper => p !== undefined)
+      .map(normalizeCachedPaper)
       .flatMap((paper) =>
         paper.chunks.map((chunk) => ({
           ...chunk,
