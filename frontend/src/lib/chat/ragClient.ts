@@ -1,5 +1,5 @@
 // src/ragClient.ts
-export type RagStatus = 'IDLE' | 'LOCAL_SEARCH' | 'FALLBACK' | 'GENERATING';
+export type RagStatus = 'IDLE' | 'LOCAL_SEARCH' | 'GENERATING';
 
 export interface ChatRequestPayload {
   tabId: string;
@@ -15,8 +15,16 @@ export interface StreamCallbacks {
   onStatusChange?: (status: RagStatus) => void;
 }
 
-// 로컬 개발 환경(8000) 또는 Cloudflare Tunnel URL 설정
-const API_BASE_URL = 'https://omissions-kilometers-furniture-turbo.trycloudflare.com';
+// 서버 주소는 빌드 환경변수로 주입한다 (frontend/.env.example 참고).
+// 저장소에 개발 머신 의존 URL(터널 등)을 하드코딩하지 않는다.
+// 확장 프로그램 페이지에서 이 주소로 요청하려면 서버의 CORS 허용 또는 manifest host_permissions가 필요하다(KI-4).
+function getApiBaseUrl(): string {
+  const url = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
+  if (!url) {
+    throw new Error('서버 주소가 설정되지 않았습니다. frontend/.env.local에 VITE_API_BASE_URL을 지정하세요.');
+  }
+  return url;
+}
 
 export async function sendRagQuery({
   payload,
@@ -25,9 +33,13 @@ export async function sendRagQuery({
   payload: ChatRequestPayload;
   callbacks: StreamCallbacks;
 }): Promise<string> {
+  const apiBaseUrl = getApiBaseUrl();
+
+  // 현재는 클라이언트 측 Trail 검색이 없어 "서버로 질문을 전송하는 중" 단계다.
+  // 프론트엔드 Retriever가 생기면 이 상태가 실제 로컬 검색 단계가 된다.
   callbacks.onStatusChange?.('LOCAL_SEARCH');
 
-  const response = await fetch(`${API_BASE_URL}/api/chat`, {
+  const response = await fetch(`${apiBaseUrl}/api/chat`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
