@@ -46,19 +46,55 @@ export interface ReferenceItem {
 }
 
 export interface PaperChunk {
+  /** 논문 내에서 유일한 문단 ID (`${sectionId}_p${paragraphIndex}`). 논문 간 유일성은 paperId와 함께 보장 */
   chunkId: string;
   section: string;
+
+  /** 원본 HTML의 섹션 ID. chunkId의 접두부와 같다 */
+  sectionId: string;
+  /** 섹션 안에서 텍스트가 있는 `p.ltx_p`만 센 0-based 순번 */
+  paragraphIndex: number;
+
   text: string;
+
+  /**
+   * 이 문단이 인용한 참고문헌의 키 (CachedPaper.references의 키).
+   * 등장 순서대로, 중복 없이 기록한다.
+   * parserVersion 1(레거시) 레코드에서는 항상 []이며, 이는 "인용 없음"이 아니라 "정보 없음"이다.
+   */
+  referenceIds: string[];
 
   /** RAG 검색용 임베딩 */
   embedding?: number[];
 }
 
+/** 본문 인용 한 건. 어떤 chunk의 어떤 문장이 어떤 참고문헌을 인용했는지를 보존한다. */
+export interface CachedCitation {
+  /** CachedPaper.references의 키. 참고문헌과 매칭되지 않으면 null */
+  refKey: string | null;
+  /** 본문에 표시된 인용 표기 (예: "[3]", "Vaswani et al., 2017") */
+  anchorText: string;
+  /** 인용이 포함된 문장 */
+  contextSentence: string;
+  /** 인용이 속한 섹션. 섹션 요소를 찾지 못하면 null */
+  sectionId: string | null;
+  sectionHeading: string;
+  /** 인용이 속한 문단 chunk. 표·목록·캡션 등 chunk가 아닌 블록에 있으면 null */
+  chunkId: string | null;
+}
+
+/**
+ * 파서 출력 모델의 버전.
+ *   1 (또는 없음): 레거시. chunk에 sectionId/paragraphIndex/referenceIds가 없고 citations가 저장되지 않음
+ *   2: chunk.referenceIds, CachedPaper.citations 도입, paperId에서 arXiv 버전 접미사 제거
+ */
+export type ParserVersion = number;
+
 export interface CachedPaper {
-  /** 내부 캐시의 고유 식별자 */
+  /** 내부 캐시의 고유 식별자. arXiv 논문은 버전 접미사 없는 arXiv ID */
   paperId: string;
 
-  /** 외부 논문 식별자 */
+  /** 외부 논문 식별자 (IndexedDB 인덱스 대상) */
   identifiers: {
     arxivId?: string;
     doi?: string;
@@ -68,12 +104,16 @@ export interface CachedPaper {
   title: string;
   sourceUrl: string;
   parsedAt: number;
+  parserVersion: ParserVersion;
 
   /** 해당 논문이 인용하는 문헌 */
   references: Record<string, ReferenceItem>;
 
   /** 본문 검색에 사용할 텍스트 단위 */
   chunks: PaperChunk[];
+
+  /** 본문 내 인용 위치·문맥 */
+  citations: CachedCitation[];
 }
 
 
@@ -94,4 +134,4 @@ export interface TrailSession {
     content: string;
     referencedChunks?: string[];
   }>;
-}
+}
