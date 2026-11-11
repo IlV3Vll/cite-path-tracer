@@ -18,7 +18,7 @@ Claude Code가 이 저장소에서 작업할 때 따르는 지침이다. 응답�
 | `claude/dev` | Claude의 작업 브랜치 |
 | `experiment/api-test` | 보류 |
 
-- 작업은 `claude/dev`에서 한다. 시작 전에 `progressed`를 병합해 맞춘다. rebase는 쓰지 않는다.
+- 작업은 `claude/dev`에서 한다. 시작 전에 `progressed`와 맞추되, `progressed`가 `claude/dev`를 이미 포함하면(PR이 merge commit으로 병합된 직후) fast-forward로 맞춘다. 두 브랜치가 실제로 갈라졌을 때만 병합하며, `--no-ff` 동기화 병합 커밋은 만들지 않는다. 이미 맞춰져 있으면 동기화하지 않는다. rebase는 쓰지 않는다.
 - 결과는 `claude/dev` → `progressed` PR로 제출하고, merge commit으로 병합한다(squash 금지).
 - 커밋 메시지는 변경 목적과 내용을 설명하고, 끝에 `Co-Authored-By` 트레일러를 둔다.
 - 사용자의 변경을 덮어쓰지 않는다.
