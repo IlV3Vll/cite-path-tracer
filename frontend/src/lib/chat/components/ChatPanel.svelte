@@ -37,10 +37,10 @@
         arxivId: id,
         title: data?.title || id,
         sourceUrl: url,
-        citations: data?.citations || [],
         // $state 프록시는 IndexedDB(structured clone)에 그대로 저장할 수 없으므로 snapshot으로 변환
+        citations: $state.snapshot(data?.citations || []),
         references: $state.snapshot(data?.references || {}),
-        sections: data?.sections || [],
+        sections: $state.snapshot(data?.sections || []),
       });
     });
   });
