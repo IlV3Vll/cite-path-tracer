@@ -25,7 +25,8 @@
   "content_scripts": [
     {
       "matches": [
-        "https://arxiv.org/html/*"
+        "https://arxiv.org/html/*",
+        "https://api.openalex.org/*"
       ],
       "js": [
         "src/lib/hopper/arxiv/arxivDocumentExtractor.iife.ts"

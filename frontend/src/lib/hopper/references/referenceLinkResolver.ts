@@ -13,40 +13,49 @@ import {
   type OpenAlexWork,
 } from "./openAlexClient";
 
-/**
+/*
  * 참고문헌 → 논문 링크 해석기.
  *
- * 두 단계로 나눠 쓴다.
- *
- *   1) prepareReferenceLinks()  : 네트워크 없이 즉시 끝남 (화면 표시 전에 await)
+ *   1) prepareReferenceLinks()  : 네트워크 없이 즉시 종료
  *        - HTML에서 이미 얻은 DOI / arXiv ID로 링크 생성
  *        - 이전에 조회해 둔 결과(IndexedDB "refLinks")를 적용
  *        - 아직 모르는 항목만 job.pending 으로 반환
  *
- *   2) runResolveJob()          : OpenAlex 호출 (화면 표시 후 백그라운드로 실행)
+ *   2) runResolveJob()          : OpenAlex 호출 (백그라운드로 실행)
  *        - 결과가 올 때마다 onUpdate 로 항목 하나씩 갱신
  *        - 끝나면 papers 캐시에도 링크를 반영
- *
- * 검색(search)은 유료 크레딧을 쓰므로 "정말 필요한 항목만, 한 번만" 호출하는 것이 핵심이다.
  */
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-/** 찾은 링크는 오래 유지, 못 찾은 결과는 짧게 유지(OpenAlex 데이터가 좋아질 수 있음) */
 const POSITIVE_TTL_MS = 30 * DAY_MS;
 const NEGATIVE_TTL_MS = 7 * DAY_MS;
 
+/*
+ * 캐시 키 버전. 이전 버전 캐시는 무효화
+ */
+const CACHE_VERSION = "v2";
+
+/*
+ * 서지 정보만 있고 본문을 읽을 수 없는 사이트
+ * 다른 링크가 있으면 후순위
+ */
+const METADATA_ONLY_HOSTS = [
+  "cir.nii.ac.jp",
+  "ci.nii.ac.jp",
+  "dblp.org",
+  "ui.adsabs.harvard.edu",
+];
+
 const CONCURRENCY = 3;
 const MIN_TITLE_LENGTH = 8;
-/** 제목 토큰 Jaccard 유사도 하한. 틀린 링크가 없는 것보다 나쁘므로 보수적으로. */
 const MIN_SIMILARITY = 0.85;
-/** 토큰 수가 이보다 적은 제목("Deep learning" 등)은 완전 일치 + 연도 일치만 허용 */
+/* 토큰 수가 이보다 적은 제목("Deep learning" 등)은 연도 포함 완전히 일치할 때만 허용 */
 const SHORT_TITLE_TOKENS = 4;
 
 export interface PendingLookup {
   cacheKey: string;
   title: string;
   year: string | null;
-  /** 같은 제목을 가진 reference 키들 (중복 호출 방지) */
   refKeys: string[];
 }
 
@@ -85,7 +94,7 @@ function titleSimilarity(a: string, b: string): number {
 }
 
 // ----------------------------------------------------------------------
-// 1단계: 로컬에서 끝나는 처리
+// 1단계: 로컬 처리
 // ----------------------------------------------------------------------
 
 function applyLink(ref: ReferenceItem, link: ResolvedLink | null): void {
@@ -98,21 +107,16 @@ function applyLink(ref: ReferenceItem, link: ResolvedLink | null): void {
       doi: ref.doi ?? link.doi,
     } satisfies ReferenceLinkPatch);
   } else {
-    // 못 찾았으면 HTML에서 얻은 (일반) 링크가 있더라도 그대로 둔다.
     ref.linkStatus = "unresolved";
   }
 }
 
-/**
- * ⚠️ references 객체를 직접 수정한다. (Svelte 상태로 만들기 전, 일반 객체일 때 호출할 것)
- */
 export async function prepareReferenceLinks(
   references: Record<string, ReferenceItem>
 ): Promise<ResolveJob> {
   const lookups = new Map<string, PendingLookup>();
 
   for (const [refKey, ref] of Object.entries(references)) {
-    // DOI / arXiv ID를 알고 있으면 링크를 직접 만들 수 있다. API 호출 불필요.
     if (ref.doi || ref.arxivId) {
       if (!ref.externalLink || !/doi\.org|arxiv\.org/i.test(ref.externalLink)) {
         ref.externalLink = ref.doi
@@ -128,11 +132,10 @@ export async function prepareReferenceLinks(
       continue;
     }
 
-    // 짧은 제목은 연도까지 키에 넣어 서로 다른 논문이 섞이지 않게 한다.
     const isShort = normalized.split(" ").length < SHORT_TITLE_TOKENS;
     const cacheKey = isShort
-      ? `t:${normalized}|${ref.year ?? ""}`
-      : `t:${normalized}`;
+      ? `${CACHE_VERSION}:t:${normalized}|${ref.year ?? ""}`
+      : `${CACHE_VERSION}:t:${normalized}`;
 
     const existing = lookups.get(cacheKey);
     if (existing) {
@@ -180,25 +183,42 @@ export async function prepareReferenceLinks(
 // 2단계: OpenAlex 호출
 // ----------------------------------------------------------------------
 
+function isReadableLanding(url: string | null | undefined): url is string {
+  if (!url) return false;
+
+  try {
+    const host = new URL(url).hostname.toLowerCase();
+    return !METADATA_ONLY_HOSTS.some(
+      (blocked) => host === blocked || host.endsWith(`.${blocked}`)
+    );
+  } catch {
+    return false;
+  }
+}
+
+/*
+ * 사용자가 클릭했을 때 본문 접속 가능한 링크 우선
+ *
+ *   1. open_access.oa_url      무료로 읽을 수 있는 URL (PDF/arXiv/저장소)
+ *   2. DOI                     출판사 정식 페이지 (유료일 수 있어도 정식 주소)
+ *   3. 랜딩 페이지             대표 위치 → 나머지 위치 순, 메타데이터 전용 사이트는 제외
+ *   4. OpenAlex 페이지         위가 모두 없을 때의 최후 수단
+ */
 function toResolvedLink(work: OpenAlexWork): ResolvedLink {
   const doi = work.doi?.replace(/^https?:\/\/doi\.org\//i, "").toLowerCase();
 
+  const landing = [
+    work.primary_location?.landing_page_url,
+    ...(work.locations ?? []).map((loc) => loc.landing_page_url),
+  ].find(isReadableLanding);
+
   return {
-    // DOI > 출판처 랜딩 페이지 > OA 링크 > OpenAlex 페이지 순
-    externalLink:
-      work.doi ??
-      work.primary_location?.landing_page_url ??
-      work.open_access?.oa_url ??
-      work.id,
+    externalLink: work.open_access?.oa_url ?? work.doi ?? landing ?? work.id,
     openAlexId: work.id.replace(/^https?:\/\/openalex\.org\//i, ""),
     doi,
   };
 }
 
-/**
- * 검색 결과 중 "같은 논문"이라고 확신할 수 있는 것만 고른다.
- * 오탐(엉뚱한 논문으로 연결)이 미탐(링크 없음)보다 훨씬 나쁘다.
- */
 function pickBestMatch(
   lookup: PendingLookup,
   works: OpenAlexWork[]
@@ -290,7 +310,6 @@ export async function runResolveJob(
     } catch (err) {
       if (signal?.aborted) return;
 
-      // 일시적 실패는 캐시하지 않는다. (다음 방문 때 다시 시도)
       if (err instanceof OpenAlexFatalError) {
         stopped = true;
         console.warn("[linkResolver] 조회 중단:", err.message);
@@ -319,7 +338,6 @@ export async function runResolveJob(
     }
   });
 
-  // 중단/실패로 끝내지 못한 항목은 "검색 중" 표시만 걷어낸다.
   for (const lookup of job.pending) {
     for (const refKey of lookup.refKeys) {
       if (!(refKey in patches)) {
