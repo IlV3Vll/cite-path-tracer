@@ -121,17 +121,35 @@ interface RetrievedContext {
 
 검색 전략이 바뀌어도 호출 측 코드가 크게 변하지 않도록 인터페이스를 분리한다.
 
-예시:
+구현된 인터페이스(`frontend/src/lib/retrieval/types.ts`):
 
 ```ts
 export interface Retriever {
-  retrieve(
-    query: string,
-    chunks: TrailChunk[],
-    topK?: number
-  ): Promise<RetrievedContext[]>;
+  readonly name: string;
+  retrieve(query: RetrievalQuery, chunks: TrailChunk[]): Promise<RetrievalResult>;
 }
+// RetrievalQuery  = { text, topK? }
+// RetrievalResult = { strategy, contexts: RetrievedContext[], elapsedMs, candidateCount, stages? }
 ```
+
+- 질의를 객체로 두어 이후 인용 문맥 등 입력을 추가해도 시그니처가 바뀌지 않게 한다.
+- 결과에 전략 이름, 소요 시간, 조합 전략의 중간 단계 후보(`stages`)를 담아 실험을 기록한다.
+- 검색 범위(현재 논문 / Trail)는 호출 측이 chunk 목록으로 정한다. Retriever는 범위를 판단하지 않는다.
+- chunkId는 논문 안에서만 유일하므로 논문 간 구분에는 `chunkKey(paperId#chunkId)`를 쓴다.
+- 색인 영속화는 비용이 있는 Dense 임베딩에만 `EmbeddingStore`로 두었다(기본은 메모리). BM25는 현재 규모에서 호출마다 통계를 계산한다.
+
+구현 현황(전략 선택은 여전히 실험 대상이며, 아래 구현이 있다고 해서 채택된 것은 아니다):
+
+| docs/03 §6 조건 | 구현 | 비고 |
+|---|---|---|
+| 하한 기준선 | `PassthroughRetriever` | 질문을 보지 않음 |
+| 1. BM25 only | `Bm25Retriever` | 외부 의존성 없음, k1/b는 튜닝하지 않은 기본값 |
+| 2. BM25 + Decision | `RerankingRetriever` + `Reranker` 인터페이스 | 재정렬 모델 구현은 없음 |
+| 3. Dense only | `DenseRetriever` + `Embedder` 인터페이스 | 임베딩 모델·실행 위치는 OPEN이라 주입 방식 |
+| 4. BM25 + Dense + 결합 + Decision | `HybridRetriever`(RRF) + `RerankingRetriever` 조합 | |
+| 평가 | `evaluateRetriever`, `compareRetrievers` | Recall@K, Precision@K, MRR, NDCG@K, 지연시간. 데이터셋은 없음 |
+
+소비 측 주의: `RetrievedContext.referenceIds`는 parserVersion 1 레코드에서 `[]`가 "정보 없음"이다(§3.6). 현재 `TrailChunk`는 parserVersion을 담고 있지 않으므로, 인용 관계를 활용하는 검색(Relation-aware)을 만들 때 `TrailChunk`에 parserVersion을 추가해야 한다.
 
 초기 구현은 기준선 Retriever로 시작하고, BM25, Dense, Hybrid, Reranker 등을 독립적으로 실험할 수 있다.
 

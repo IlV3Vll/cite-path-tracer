@@ -15,18 +15,29 @@ Claude Code가 이 저장소에서 작업할 때 따르는 지침이다. 응답�
 |---|---|
 | `main` | 최종본만 관리 |
 | `progressed` | 사용자의 개발 과정 |
-| `claude/dev` | Claude의 작업 브랜치 |
+| `claude/dev` | Claude의 작업 브랜치. 사용자가 병합 여부를 판단하는 선 |
+| `claude/wip` | Claude의 시도·실험용 브랜치. PR 대상이 아님 |
 | `experiment/api-test` | 보류 |
 
-- 작업은 `claude/dev`에서 한다. 시작 전에 `progressed`를 병합해 맞춘다. rebase는 쓰지 않는다.
+- 작업은 `claude/dev`에서 한다. 시작 전에 `progressed`와 맞추되, `progressed`가 `claude/dev`를 이미 포함하면(PR이 merge commit으로 병합된 직후) fast-forward로 맞춘다. 두 브랜치가 실제로 갈라졌을 때만 병합하며, `--no-ff` 동기화 병합 커밋은 만들지 않는다. 이미 맞춰져 있으면 동기화하지 않는다. rebase는 쓰지 않는다.
 - 결과는 `claude/dev` → `progressed` PR로 제출하고, merge commit으로 병합한다(squash 금지).
 - 커밋 메시지는 변경 목적과 내용을 설명하고, 끝에 `Co-Authored-By` 트레일러를 둔다.
 - 사용자의 변경을 덮어쓰지 않는다.
 
+### claude/wip (시도·실험 브랜치)
+
+- 아직 확정되지 않은 시도(스파이크, 모델·성능 측정, 대안 비교)를 담는 브랜치다. 세션이 끊겨도 이어갈 수 있도록 원격에 보관한다.
+- 커밋을 정리하지 않아도 된다. 이 브랜치에 한해 `--force-with-lease` push(필요하면 reset, rebase 포함)를 허용한다. 사전 승인 완료.
+- `claude/wip`는 `claude/dev`의 끝에서 시작하고, `progressed`·`main`에는 병합하지 않으며 PR도 만들지 않는다.
+- 확정된 변경만 의도가 드러나는 커밋으로 `claude/dev`에 옮긴다(cherry-pick 또는 새 커밋). `claude/dev`에는 force push를 하지 않는다.
+- 실험이라도 아래 사전 승인 항목(새 의존성, manifest 권한, 전송 범위, 삭제 등)은 승인 범위 안에서만 한다.
+- 실험으로 얻은 측정 결과와 결정은 휘발되지 않도록 구현 현황(05)과 PR 본문에 옮긴다. `claude/wip`의 내용은 검증 완료로 보고하지 않는다.
+- 원격 fetch 설정이 `progressed`만 포함하므로 `git fetch origin claude/wip`처럼 브랜치를 명시해 가져온다.
+
 ## 사전 승인이 필요한 작업
 
 - 파일, 브랜치, 사용자 데이터의 삭제 (삭제는 별도 커밋으로 분리)
-- force push, `main` 병합
+- force push (`claude/wip`는 예외), `main` 병합
 - 새 외부 의존성, 외부 서비스·비용·호스팅 변경
 - Browser Extension manifest 권한 확장
 - 서버 API 계약, 서버로 전송되는 데이터 범위·보존·로그 정책의 변경
