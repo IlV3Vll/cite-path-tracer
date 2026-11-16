@@ -267,7 +267,7 @@ Microsoft Decision-1과 vLLM Semantic Router의 Decision 3.0/d3는 이름이 비
 | D-9 | 사용자 질문 언어에 한국어를 포함한다. 논문 본문은 영어다. 한국어 질문만으로 영어 본문을 BM25 검색하면 후보가 0개이므로 교차언어 1단계(다국어 Dense)가 필요하다. |
 | D-10 | 브라우저 안에서 모델을 실행하기 위한 `@huggingface/transformers`(onnxruntime-web 포함) 의존성 추가를 허용한다. 필요하면 manifest `offscreen` 권한 추가도 허용한다. 후보 chunk를 재정렬 API로 전송하는 안은 승인하지 않았다(D-3 경계 유지). |
 | D-11 | 로컬 모델 실행을 위해 manifest에 `content_security_policy.extension_pages`의 `'wasm-unsafe-eval'`과 `cross_origin_embedder_policy`·`cross_origin_opener_policy`를 추가한다. |
-| D-12 | 임베딩 모델 가중치는 확장에 포함해 배포한다(런타임 허브 다운로드 안 함). 공식 출처는 원 모델 [`intfloat/multilingual-e5-small`](https://huggingface.co/intfloat/multilingual-e5-small)과 그 ONNX 변환본을 담은 허브 저장소 `Xenova/multilingual-e5-small`이다(병기, 2026-11-16 사용자 결정). 가중치는 저장소에 커밋하지 않고(.gitignore) `frontend/`에서 `npm run model:install`로 해시를 확인하며 복사한다. 라이선스는 아직 확인하지 못했다. |
+| D-12 | 임베딩 모델 가중치는 확장에 포함해 배포한다(런타임 허브 다운로드 안 함). 공식 출처는 원 모델 [`intfloat/multilingual-e5-small`](https://huggingface.co/intfloat/multilingual-e5-small)과 그 ONNX 변환본을 담은 허브 저장소 `Xenova/multilingual-e5-small`이다(병기, 2026-11-16 사용자 결정). 가중치는 저장소에 커밋하지 않고(.gitignore) `frontend/`에서 `npm run model:install`로 해시를 확인하며 복사한다. 라이선스(2026-11-16 사용자 확인): 원 모델 `intfloat/multilingual-e5-small`은 MIT, `Xenova/multilingual-e5-small`은 별도 라이선스 표기가 없다. 작업 환경은 허브에 접근할 수 없어 직접 확인하지 못했다. |
 
 ### D-6 요약
 
@@ -283,5 +283,5 @@ Microsoft Decision-1과 vLLM Semantic Router의 Decision 3.0/d3는 이름이 비
 - D-7의 점수 산출 방식, 임계값, k (기준선 실험 후 결정)
 - 03의 RQ2 조건 B(인용 문장 + 인용 대상 초록): D-1로 초록 출처가 사라져 제품 흐름으로는 불가능하다. 제외할지 오프라인 수동 실험으로 둘지는 연구 설계 변경이므로 사용자 결정이 필요하다. 03은 아직 수정하지 않았다.
 - 임베딩 실행 위치는 브라우저 로컬 실행으로 정했다(D-10). 일반 탭에서 연 확장 페이지에서는 동작을 확인했으나(CSP, COOP/COEP, ORT wasm 로컬 로드), 실제 사이드패널 컨텍스트와 `offscreen` 문서의 필요 여부는 미확인이다.
-- 임베딩 모델 가중치(`multilingual-e5-small`)의 라이선스 확인
+- 가중치 재배포 조건: 원 모델은 MIT이나 변환본(`Xenova`) 저장소에는 라이선스 표기가 없다. MIT 고지문(저작권 표시와 허가문)을 확장 패키지에 포함할지 결정이 필요하다
 - 대화 보존 정책과 호스팅
