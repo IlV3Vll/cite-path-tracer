@@ -257,7 +257,7 @@ Microsoft Decision-1과 vLLM Semantic Router의 Decision 3.0/d3는 이름이 비
 | ID | 결정 |
 |---|---|
 | D-1 | Backend Fallback(서버 측 메타데이터·초록 보조 조회)은 MVP에서 제외한다. |
-| D-2 | 기존 backend 구현은 "이전 시도"로 보고 폐기한다. 코드 삭제는 별도 승인 후 수행한다. `scripts/`는 2026-11-16 승인에 따라 삭제했고, `backend/`는 아직 남아 있다. |
+| D-2 | 기존 backend 구현은 "이전 시도"로 보고 폐기한다. 코드 삭제는 별도 승인 후 수행한다. `scripts/`와 `backend/`는 2026-11-16 승인에 따라 삭제했다(git history에서 복구 가능). |
 | D-3 | 생성 API에는 프론트엔드에서 정제한 chunk만 전송한다. 임베딩, 전체 본문, Trail 구조는 전송하지 않는다. |
 | D-4 | 대화 이력은 서버가 보관하고, LLM 호출에는 이력을 포함한다. 보존 기간과 삭제 정책은 미정이다. 이력 길이는 글자 예산으로 제한한다(D-17, 임시 값). |
 | D-5 | 사용자 분리는 서버가 발급하는 익명 Bearer 토큰으로 한다. 대화는 (사용자, conversation)으로 키잉하고 conversationId는 Trail과 1:1이다. 계정 로그인은 보류한다. |
@@ -270,7 +270,7 @@ Microsoft Decision-1과 vLLM Semantic Router의 Decision 3.0/d3는 이름이 비
 | D-12 | 임베딩 모델 가중치는 확장에 포함해 배포한다(런타임 허브 다운로드 안 함). 공식 출처는 원 모델 [`intfloat/multilingual-e5-small`](https://huggingface.co/intfloat/multilingual-e5-small)과 그 ONNX 변환본을 담은 허브 저장소 `Xenova/multilingual-e5-small`이다(병기, 2026-11-16 사용자 결정). 가중치는 저장소에 커밋하지 않고(.gitignore) `frontend/`에서 `npm run model:install`로 해시를 확인하며 복사한다. 라이선스(2026-11-16 사용자 확인): 원 모델 `intfloat/multilingual-e5-small`은 MIT, `Xenova/multilingual-e5-small`은 별도 라이선스 표기가 없다. 작업 환경은 허브에 접근할 수 없어 직접 확인하지 못했다. |
 | D-13 | 생성 API로 보내는 근거 범위(2026-11-16 승인). 근거 chunk마다 `evidenceId`, `paperId`, `chunkId`, `sectionHeading`, `text`, `referenceIds`를 보낸다. 그 chunk가 인용한 참고문헌에 한해 `{paperId, refKey, label, title, authors, year}`를 함께 보낸다. 보내지 않는 것: `rawText`, URL, DOI, 임베딩, 검색 점수, Trail 구조, 전체 본문, 논문 전체 참고문헌 목록. 필드 정의는 02 §2.9 |
 | D-14 | 서버는 근거 chunk(`text`, 참고문헌 메타데이터)를 저장하지 않고 로그에도 남기지 않는다. 저장하는 것은 질문과 답변뿐이다(D-5의 세부안 확정, 2026-11-16) |
-| D-15 | 생성 서버는 기존 `backend/`를 개조하지 않고 새로 만든다(`server/`, 2026-11-16). 기존 `backend/`는 폐기(D-2) 상태로 남는다 |
+| D-15 | 생성 서버는 기존 `backend/`를 개조하지 않고 새로 만든다(`server/`, 2026-11-16). 기존 `backend/`는 폐기(D-2)했고 이후 삭제했다 |
 | D-16 | 답변 생성 모델은 기존과 같은 `openai/gpt-oss-120b`를 유지한다(사용자 지시, 2026-11-16). 서버에 OpenAI 호환 어댑터(`GENERATOR=openai`)를 두고 기본 엔드포인트는 기존 backend가 쓰던 Groq(`https://api.groq.com/openai/v1`)다. 모델·엔드포인트·키는 환경변수(`LLM_MODEL`, `LLM_BASE_URL`, `LLM_API_KEY`)로 바꾼다. 제공자를 Groq로 이어받은 것은 이전 구성에서 읽은 가정이며, 비용·사용량 한도는 확인하지 않았다. 질문, 근거 문단, 서지정보, 이전 대화가 이 제공자로 전달되므로 프론트엔드 고지문에 명시한다 |
 | D-17 | LLM 호출에 포함하는 대화 이력은 턴 수 대신 글자 예산으로 자른다. 최근 턴부터 담되 `MAX_HISTORY_TURNS`(20), `MAX_HISTORY_CHARS`(6000) 중 먼저 걸리는 쪽에서 멈추고, 오래된 턴을 통째로 버린다(요약 압축 없음). 두 값은 임시이며 모델 컨텍스트 한도와 실제 대화 길이로 검증하지 않았다 |
 | D-18 | 구버전이 남긴 고아 캐시를 확장 시작 시 한 번 정리한다(사용자 승인 2026-11-16). IndexedDB `papers`의 버전 접미사 키(`2401.12345v2`) 레코드와 `chrome.storage.local`의 `trail_*` 항목만 지우고, 성공하면 `legacyCacheCleanupV1`을 남겨 다시 실행하지 않는다. 지운 논문 캐시는 다시 열면 정규 paperId로 새로 저장된다 |
