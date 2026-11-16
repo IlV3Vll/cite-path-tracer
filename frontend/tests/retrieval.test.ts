@@ -457,28 +457,34 @@ test("compareRetrievers: 전략별 보고서를 같은 조건으로 만든다", 
 
 // ───────────────────────── 검색 근거(UI용)
 
-test("toEvidenceItems: 순위·점수·출처 위치를 유지하고 제목을 붙인다", () => {
+test("toEvidenceItems: 순위·점수·출처 위치를 유지하고 제목·근거 ID를 붙인다", () => {
   const items = toEvidenceItems(
     [
       { paperId: "p1", chunkId: "c2", text: "first   text\nwith  spaces", sectionHeading: "Intro", referenceIds: [], score: 0.8, rank: 1 },
       { paperId: "p2", chunkId: "c9", text: "second", referenceIds: ["bib1"], score: 0.5, rank: 2 },
     ],
-    new Map([["p1", "Paper One"]])
+    new Map([["p1", "Paper One"]]),
+    new Map([["p1#c2", "T1E1"], ["p2#c9", "T1E2"]])
   );
   assert.deepEqual(items, [
-    { paperId: "p1", paperTitle: "Paper One", chunkId: "c2", sectionHeading: "Intro", rank: 1, score: 0.8, preview: "first text with spaces" },
+    { evidenceId: "T1E1", paperId: "p1", paperTitle: "Paper One", chunkId: "c2", sectionHeading: "Intro", rank: 1, score: 0.8, preview: "first text with spaces" },
     // 제목을 모르면 paperId로 대신한다
-    { paperId: "p2", paperTitle: "p2", chunkId: "c9", sectionHeading: undefined, rank: 2, score: 0.5, preview: "second" },
+    { evidenceId: "T1E2", paperId: "p2", paperTitle: "p2", chunkId: "c9", sectionHeading: undefined, rank: 2, score: 0.5, preview: "second" },
   ]);
 });
 
-test("toEvidenceItems: 긴 본문은 미리보기 길이로 자르고 빈 입력은 빈 배열", () => {
+test("toEvidenceItems: 전송하지 않은 chunk는 제외하고, 긴 본문은 미리보기 길이로 자른다", () => {
   const long = "a".repeat(EVIDENCE_PREVIEW_CHARS + 50);
-  const [item] = toEvidenceItems(
-    [{ paperId: "p", chunkId: "c", text: long, referenceIds: [], score: 1, rank: 1 }],
-    new Map()
+  const items = toEvidenceItems(
+    [
+      { paperId: "p", chunkId: "c", text: long, referenceIds: [], score: 1, rank: 1 },
+      { paperId: "p", chunkId: "dropped", text: "x", referenceIds: [], score: 0.9, rank: 2 },
+    ],
+    new Map(),
+    new Map([["p#c", "T1E1"]])
   );
-  assert.equal(item.preview.length, EVIDENCE_PREVIEW_CHARS + 1);
-  assert.ok(item.preview.endsWith("…"));
-  assert.deepEqual(toEvidenceItems([], new Map()), []);
+  assert.equal(items.length, 1);
+  assert.equal(items[0].preview.length, EVIDENCE_PREVIEW_CHARS + 1);
+  assert.ok(items[0].preview.endsWith("…"));
+  assert.deepEqual(toEvidenceItems([], new Map(), new Map()), []);
 });

@@ -1,0 +1,41 @@
+# 생성 서버 (D-15)
+
+프론트엔드가 보낸 질문과 근거 chunk로 답변을 SSE로 스트리밍하는 새 서버다. 계약은 `docs/02_SYSTEM_ARCHITECTURE.md` §2.9, 결정은 `docs/04_TECHNICAL_DECISIONS.md` D-13~D-15.
+
+## 현재 상태
+
+- `GENERATOR=stub`(기본)은 LLM을 호출하지 않고 받은 근거 ID만 나열한다.
+- `GENERATOR=openai`는 OpenAI 호환 API로 스트리밍한다. 기존 backend와 같은 구성(OpenAI SDK, Groq 호환 엔드포인트, 모델 `openai/gpt-oss-120b`, temperature 0, max_tokens 4096)이다. 켜면 질문, 근거 문단, 참고문헌 서지정보, 이전 대화(질문·답변)가 LLM 제공자로 전달된다. 실제 제공자 호출로는 검증하지 않았고 로컬 가짜 서버로만 테스트했다.
+- 저장소는 메모리 구현이다. 서버를 재시작하면 토큰과 대화 이력이 사라진다(클라이언트는 토큰을 새로 발급받는다).
+- 호스팅(`hosting/`), 대화 보존·삭제 정책, 토큰 남용 방지는 미결정이다.
+
+## 실행
+
+```bash
+cd server
+pip install -r requirements.txt
+ALLOWED_ORIGINS=chrome-extension://<확장 ID> uvicorn app.main:app --port 8000
+```
+
+| 환경변수 | 의미 |
+|---|---|
+| `GENERATOR` | 생성기 이름. `stub`(기본) 또는 `openai` |
+| `LLM_API_KEY` | `openai` 생성기의 API 키. 없으면 `GROQ_API_KEY`를 읽는다 |
+| `LLM_MODEL` | 모델 이름. 기본 `openai/gpt-oss-120b` |
+| `LLM_BASE_URL` | OpenAI 호환 엔드포인트. 기본 `https://api.groq.com/openai/v1` |
+| `ALLOWED_ORIGINS` | CORS 허용 출처(쉼표 구분). 비우면 CORS를 켜지 않는다 |
+| `MAX_HISTORY_TURNS` | LLM 호출에 포함할 이력 턴 수의 상한. 기본 20(임시 값) |
+| `MAX_HISTORY_CHARS` | 포함할 이력의 글자 예산(질문+답변 합). 기본 6000(임시 값) |
+
+이력은 최근 턴부터 담고, 두 상한 중 먼저 걸리는 쪽에서 멈춘다. 턴을 중간에서 자르지 않고 오래된 턴을 통째로 버린다. 요약 압축은 하지 않는다.
+
+프론트엔드는 `frontend/.env.local`의 `VITE_API_BASE_URL`에 서버 주소를 지정한다.
+
+## 테스트
+
+```bash
+cd server
+python -m unittest discover -s tests -t .
+```
+
+실제 uvicorn을 임의 포트로 띄워 표준 라이브러리로 호출한다(테스트 전용 의존성 없음).
