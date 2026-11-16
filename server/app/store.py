@@ -22,10 +22,28 @@ class ConversationStore:
         self._max = max_turns_stored
         self._turns: dict[tuple[str, str], list[Turn]] = {}
 
-    def history(self, user_key: str, conversation_id: str, max_turns: int) -> list[Turn]:
+    def history(
+        self, user_key: str, conversation_id: str, max_turns: int, max_chars: int | None = None
+    ) -> list[Turn]:
+        """최근 턴부터 거슬러 올라가며 담는다. 턴 수 상한과 글자 예산(질문+답변 글자 수 합) 중 먼저 걸리는 쪽에서 멈춘다.
+
+        턴을 중간에서 자르지 않고 통째로 버린다. 가장 최근 턴 하나가 예산보다 길면 이력은 비어 있게 된다.
+        """
         if max_turns <= 0:
             return []
-        return list(self._turns.get((user_key, conversation_id), [])[-max_turns:])
+        recent = self._turns.get((user_key, conversation_id), [])[-max_turns:]
+        if max_chars is None:
+            return list(recent)
+        kept: list[Turn] = []
+        used = 0
+        for turn in reversed(recent):
+            size = len(turn.question) + len(turn.answer)
+            if used + size > max_chars:
+                break
+            kept.append(turn)
+            used += size
+        kept.reverse()
+        return kept
 
     def append(self, user_key: str, conversation_id: str, turn: Turn) -> None:
         turns = self._turns.setdefault((user_key, conversation_id), [])

@@ -1,13 +1,16 @@
-"""답변 생성기 인터페이스.
+"""답변 생성기 인터페이스와 구현.
 
-실제 LLM 제공자 어댑터는 아직 없다. 제공자 선택, 비용, 외부 서비스 접속은 승인이 필요한 항목이기 때문이다.
-승인되면 이 인터페이스를 구현하는 어댑터를 추가한다. 지금은 개발·통합 검증용 스텁만 있다.
+- `stub`: LLM을 호출하지 않는 개발·통합 검증용.
+- `openai`: OpenAI 호환 chat completions 스트리밍. 기존 backend와 같은 방식(OpenAI SDK + Groq 호환 엔드포인트,
+  모델은 환경변수 LLM_MODEL)을 그대로 쓰되 제공자를 환경변수로 바꿀 수 있다.
+  이 어댑터를 켜면 질문, 근거 문단, 참고문헌 서지정보, 이전 대화(질문·답변)가 LLM 제공자로 전달된다.
 """
 from __future__ import annotations
 
 import asyncio
+import os
 from collections.abc import AsyncIterator
-from typing import Protocol
+from typing import Any, Protocol
 
 from .prompt import GenerationInput
 
@@ -35,7 +38,60 @@ class StubGenerator:
             yield text[i : i + 24]
 
 
+DEFAULT_LLM_MODEL = "openai/gpt-oss-120b"
+DEFAULT_LLM_BASE_URL = "https://api.groq.com/openai/v1"
+
+
+class OpenAICompatibleGenerator:
+    """OpenAI 호환 API로 답변을 스트리밍한다(기존 backend/server.py와 같은 temperature 0, max_tokens 4096)."""
+
+    name = "openai-compatible"
+
+    def __init__(
+        self,
+        model: str,
+        api_key: str,
+        base_url: str,
+        temperature: float = 0,
+        max_tokens: int = 4096,
+        client: Any = None,
+    ) -> None:
+        if client is None:
+            from openai import AsyncOpenAI  # 지연 import: stub만 쓸 때는 SDK가 없어도 된다
+
+            client = AsyncOpenAI(base_url=base_url, api_key=api_key)
+        self._client = client
+        self._model = model
+        self._temperature = temperature
+        self._max_tokens = max_tokens
+
+    async def stream(self, generation: GenerationInput) -> AsyncIterator[str]:
+        response = await self._client.chat.completions.create(
+            model=self._model,
+            messages=generation.messages,
+            temperature=self._temperature,
+            max_tokens=self._max_tokens,
+            stream=True,
+        )
+        async for event in response:
+            if not event.choices:
+                continue
+            # 추론 모델의 reasoning 델타는 content가 아니므로 사용자에게 보내지 않는다.
+            piece = event.choices[0].delta.content
+            if piece:
+                yield piece
+
+
 def make_generator(name: str) -> Generator:
     if name == "stub":
         return StubGenerator()
-    raise ValueError(f"지원하지 않는 생성기: {name!r} (현재는 'stub'만 있다)")
+    if name in ("openai", "groq"):
+        api_key = os.environ.get("LLM_API_KEY") or os.environ.get("GROQ_API_KEY")
+        if not api_key:
+            raise ValueError("LLM_API_KEY(또는 GROQ_API_KEY) 환경변수가 필요합니다.")
+        return OpenAICompatibleGenerator(
+            model=os.environ.get("LLM_MODEL") or DEFAULT_LLM_MODEL,
+            api_key=api_key,
+            base_url=os.environ.get("LLM_BASE_URL") or DEFAULT_LLM_BASE_URL,
+        )
+    raise ValueError(f"지원하지 않는 생성기: {name!r} ('stub', 'openai')")

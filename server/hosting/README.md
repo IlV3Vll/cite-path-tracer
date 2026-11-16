@@ -1,0 +1,20 @@
+# 호스팅 (교체 가능하게 분리, PROPOSED)
+
+서버는 호스팅 방식을 모른다. 프로세스는 `uvicorn app.main:app` 하나이고, 설정은 모두 환경변수다. 호스팅은 이 프로세스를 어떻게 외부에서 닿게 하느냐의 문제라서 이 디렉터리에 따로 둔다. 확정된 결정이 아니다(04 §10 미해결 목록).
+
+| 방식 | 상태 | 비고 |
+|---|---|---|
+| 로컬 서버 + cloudflared 터널 | 원래 방식(기존 `backend/`가 쓰던 것). `cloudflared-tunnel.sh` | 내 컴퓨터가 켜져 있어야 한다. 아래 제약 참고 |
+| 상시 호스팅(VPS, PaaS, 컨테이너) | 미정 | 서버 코드 변경 없이 같은 환경변수로 실행. 비용·외부 서비스 도입이므로 승인 필요 |
+
+## 어떤 방식이든 필요한 것
+
+- `ALLOWED_ORIGINS=chrome-extension://<확장 ID>`: CORS 허용 출처. 서버를 외부에 열 때는 반드시 지정한다.
+- `GENERATOR=openai`, `LLM_API_KEY`(또는 `GROQ_API_KEY`), 선택으로 `LLM_MODEL`, `LLM_BASE_URL`.
+- 프론트엔드는 `frontend/.env.local`의 `VITE_API_BASE_URL`에 공개 주소를 넣고 다시 빌드한다. 확장 manifest는 바꾸지 않는다(CORS만으로 동작).
+
+## cloudflared 터널의 제약
+
+- `cloudflared tunnel --url ...`(quick tunnel)은 실행할 때마다 주소가 바뀐다. 주소가 바뀌면 `VITE_API_BASE_URL`을 갱신하고 확장을 다시 빌드해야 한다. 고정 주소가 필요하면 Cloudflare 계정의 named tunnel이 필요한데, 외부 서비스 설정이므로 승인 사항이다.
+- 서버 저장소가 메모리라 프로세스를 재시작하면 토큰과 대화 이력이 사라진다.
+- 인증은 익명 Bearer 토큰뿐이고 발급 제한이 없다. 주소가 공개되면 누구나 토큰을 받아 LLM 호출 비용을 쓸 수 있다.

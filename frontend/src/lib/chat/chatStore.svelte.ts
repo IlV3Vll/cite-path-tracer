@@ -50,7 +50,7 @@ export interface TrailChatStore {
 
 /** 전송 범위 고지(docs/02 §2.9, D-13, D-14). 질문과 검색된 근거 문단이 서버로 전송된다. */
 const DISCLOSURE =
-  '※ 질문하면 질문 내용과 로컬에서 검색한 근거 문단(참고문헌 서지정보 포함)이 생성 서버로 전송됩니다. 서버는 질문과 답변을 대화 이력으로 저장하며 근거 문단은 저장하지 않습니다.';
+  '※ 질문하면 질문 내용과 로컬에서 검색한 근거 문단(참고문헌 서지정보 포함)이 생성 서버로 전송되고, 서버가 외부 LLM 제공자에 전달할 수 있습니다. 서버는 질문과 답변을 대화 이력으로 저장하며 근거 문단은 저장하지 않습니다.';
 
 function createTrailChatStore(): TrailChatStore {
   let messages = $state<ChatMessage[]>([
