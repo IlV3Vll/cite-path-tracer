@@ -37,6 +37,10 @@ __pycache__/
 .env.*
 !.env.example
 
+# 임베딩 모델 가중치(약 118 MB, GitHub 단일 파일 한도 100 MB 초과). 저장소에 두지 않고
+# `npm run model:install -- <원본 디렉터리>`로 복사한다 (docs/04 D-12)
+frontend/public/models/
+
 # Caches & Local Data
 backend/paper_cache/
 docs/temp/
