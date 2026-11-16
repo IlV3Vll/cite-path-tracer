@@ -273,6 +273,7 @@ Microsoft Decision-1과 vLLM Semantic Router의 Decision 3.0/d3는 이름이 비
 | D-15 | 생성 서버는 기존 `backend/`를 개조하지 않고 새로 만든다(`server/`, 2026-11-16). 기존 `backend/`는 폐기(D-2) 상태로 남는다 |
 | D-16 | 답변 생성 모델은 기존과 같은 `openai/gpt-oss-120b`를 유지한다(사용자 지시, 2026-11-16). 서버에 OpenAI 호환 어댑터(`GENERATOR=openai`)를 두고 기본 엔드포인트는 기존 backend가 쓰던 Groq(`https://api.groq.com/openai/v1`)다. 모델·엔드포인트·키는 환경변수(`LLM_MODEL`, `LLM_BASE_URL`, `LLM_API_KEY`)로 바꾼다. 제공자를 Groq로 이어받은 것은 이전 구성에서 읽은 가정이며, 비용·사용량 한도는 확인하지 않았다. 질문, 근거 문단, 서지정보, 이전 대화가 이 제공자로 전달되므로 프론트엔드 고지문에 명시한다 |
 | D-17 | LLM 호출에 포함하는 대화 이력은 턴 수 대신 글자 예산으로 자른다. 최근 턴부터 담되 `MAX_HISTORY_TURNS`(20), `MAX_HISTORY_CHARS`(6000) 중 먼저 걸리는 쪽에서 멈추고, 오래된 턴을 통째로 버린다(요약 압축 없음). 두 값은 임시이며 모델 컨텍스트 한도와 실제 대화 길이로 검증하지 않았다 |
+| D-18 | 구버전이 남긴 고아 캐시를 확장 시작 시 한 번 정리한다(사용자 승인 2026-11-16). IndexedDB `papers`의 버전 접미사 키(`2401.12345v2`) 레코드와 `chrome.storage.local`의 `trail_*` 항목만 지우고, 성공하면 `legacyCacheCleanupV1`을 남겨 다시 실행하지 않는다. 지운 논문 캐시는 다시 열면 정규 paperId로 새로 저장된다 |
 
 ### D-6 요약
 
