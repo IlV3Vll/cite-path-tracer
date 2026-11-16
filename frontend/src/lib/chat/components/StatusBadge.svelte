@@ -12,8 +12,7 @@
 
   /** @type {Record<string, string>} */
   const statusMap = {
-    // Retriever 구현 전까지는 실제 검색이 아니라 서버 전송 단계이므로 그에 맞게 표기한다.
-    LOCAL_SEARCH: '📨 질문을 서버로 전송하는 중...',
+    LOCAL_SEARCH: '🔎 로컬에서 근거를 검색하는 중...',
     GENERATING: '✍️ 답변 생성 중...'
   };
 </script>

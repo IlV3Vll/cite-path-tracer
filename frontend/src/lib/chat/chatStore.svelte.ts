@@ -2,6 +2,8 @@ import { sendRagQuery } from './ragClient';
 import type { CitationItem, PaperSection } from '../hopper/arxiv/arxivParser';
 import { globalPaperCache } from '../store/globalPaperCache';
 import { buildCachedPaper } from '../store/paperModel';
+import { searchTrail } from '../retrieval/localSearch';
+import { toEvidenceItems, type EvidenceItem } from '../retrieval/evidence';
 import type { ReferenceItem } from '../types';
 
 export type RagStatus = 'IDLE' | 'LOCAL_SEARCH' | 'GENERATING';
@@ -11,6 +13,8 @@ export interface ChatMessage {
   role: 'user' | 'bot';
   content: string;
   graphData?: any[];
+  /** 로컬 검색으로 찾은 근거(서버로 전송되지 않음). 모델 답변과 구분해 표시한다. */
+  evidence?: EvidenceItem[];
 }
 
 export interface TrailNode {
@@ -138,7 +142,46 @@ function createTrailChatStore(): TrailChatStore {
     });
 
     try {
-      // 3. server.py 사양에 맞춘 payload 및 콜백 전달
+      // 3. 로컬 검색: Trail 범위의 chunk를 질문과 가까운 순서로 찾는다. 이 단계는 서버로 아무것도 보내지 않는다.
+      ragStatus = 'LOCAL_SEARCH';
+      let retrieval;
+      try {
+        retrieval = await searchTrail(
+          trimmedPrompt,
+          trailNodes.map((node) => node.paperId)
+        );
+      } catch (searchError: any) {
+        // 로컬 검색 실패 시 서버로 대신 질의하지 않는다(서버 폴백은 D-1에 따라 두지 않는다).
+        console.error('[trailChatStore] 로컬 검색 실패:', searchError);
+        const failed = messages.find((m) => m.id === botMsgId);
+        if (failed) {
+          failed.content =
+            `로컬 검색에 실패했습니다: ${searchError?.message || searchError}\n` +
+            '모델 파일이 없다면 frontend에서 `npm run model:install -- <원본 디렉터리>` 실행 후 다시 빌드하세요.';
+        }
+        return;
+      }
+      const target = messages.find((m) => m.id === botMsgId);
+
+      if (retrieval.contexts.length === 0) {
+        // 근거가 없으면 서버 호출도 하지 않는다(빈 근거로 답변을 생성하지 않는다).
+        if (target) {
+          target.content =
+            '근거 부족: 현재 Trail에서 검색할 본문(chunk)을 찾지 못했습니다. 논문 페이지를 연 뒤 파싱이 끝나면 다시 질문해 주세요.';
+        }
+        return;
+      }
+
+      if (target) {
+        target.evidence = toEvidenceItems(
+          retrieval.contexts,
+          new Map(trailNodes.map((node) => [node.paperId, node.title]))
+        );
+      }
+
+      // 4. 임시: 서버 API 계약(근거 chunk 전송)이 확정되기 전이라 기존 호출을 그대로 둔다.
+      //    따라서 위 근거는 서버 답변 생성에 사용되지 않는다. server.py 사양에 맞춘 payload 및 콜백 전달.
+      ragStatus = 'GENERATING';
       await sendRagQuery({
         payload: {
           tabId,
