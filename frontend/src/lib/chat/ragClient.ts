@@ -35,10 +35,7 @@ export async function sendRagQuery({
 }): Promise<string> {
   const apiBaseUrl = getApiBaseUrl();
 
-  // 현재는 클라이언트 측 Trail 검색이 없어 "서버로 질문을 전송하는 중" 단계다.
-  // 프론트엔드 Retriever가 생기면 이 상태가 실제 로컬 검색 단계가 된다.
-  callbacks.onStatusChange?.('LOCAL_SEARCH');
-
+  // 로컬 검색 단계(LOCAL_SEARCH)는 호출 측(chatStore)이 관리한다.
   const response = await fetch(`${apiBaseUrl}/api/chat`, {
     method: 'POST',
     headers: {
