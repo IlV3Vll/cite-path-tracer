@@ -2,7 +2,7 @@
   import { tick } from 'svelte';
 
   /**
-   * @typedef {{ paperId: string, paperTitle: string, chunkId: string, sectionHeading?: string, rank: number, score: number, preview: string }} EvidenceItem
+   * @typedef {{ evidenceId: string, paperId: string, paperTitle: string, chunkId: string, sectionHeading?: string, rank: number, score: number, preview: string }} EvidenceItem
    * @typedef {{ id: string, role: 'user' | 'bot', content: string, evidence?: EvidenceItem[] }} MessageItem
    */
 
@@ -37,12 +37,12 @@
       </div>
       {#if msg.evidence && msg.evidence.length > 0}
         <details class="evidence">
-          <summary>로컬 검색 근거 {msg.evidence.length}건 (서버 답변에는 전달되지 않음)</summary>
+          <summary>서버로 보낸 근거 {msg.evidence.length}건</summary>
           <ol>
             {#each msg.evidence as item (item.paperId + '#' + item.chunkId)}
               <li>
                 <div class="evidence-meta">
-                  {item.paperTitle}{item.sectionHeading ? ` · ${item.sectionHeading}` : ''}
+                  [{item.evidenceId}] {item.paperTitle}{item.sectionHeading ? ` · ${item.sectionHeading}` : ''}
                   <span class="evidence-score">유사도 {item.score.toFixed(3)}</span>
                 </div>
                 <div class="evidence-text">{item.preview}</div>
