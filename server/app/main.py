@@ -4,7 +4,8 @@
 환경변수
 - GENERATOR: 생성기 이름. 기본 `stub`(LLM 미연결).
 - ALLOWED_ORIGINS: CORS 허용 출처(쉼표 구분, 예: `chrome-extension://<확장 ID>`). 비우면 CORS를 켜지 않는다.
-- MAX_HISTORY_TURNS: LLM 호출에 포함할 최근 턴 수. 기본 4(기존 backend의 값을 그대로 가져온 임시 값, 정책 미정).
+- MAX_HISTORY_TURNS: LLM 호출에 포함할 최근 턴 수의 상한. 기본 20(임시 값, 정책 미정).
+- MAX_HISTORY_CHARS: 포함할 이력의 글자 예산(질문+답변 합). 기본 6000(임시 값, 정책 미정). 먼저 걸리는 쪽이 적용된다.
 
 로그에는 질문, 근거 본문, 참고문헌 메타데이터를 남기지 않는다(D-14). 개수와 길이만 남긴다.
 """
@@ -27,7 +28,8 @@ from .store import ConversationStore, Turn
 
 logger = logging.getLogger("citetrail.server")
 
-DEFAULT_MAX_HISTORY_TURNS = 4
+DEFAULT_MAX_HISTORY_TURNS = 20
+DEFAULT_MAX_HISTORY_CHARS = 6000
 
 
 def _sse(payload: dict) -> str:
@@ -40,6 +42,7 @@ def create_app(
     conversation_store: ConversationStore | None = None,
     allowed_origins: list[str] | None = None,
     max_history_turns: int = DEFAULT_MAX_HISTORY_TURNS,
+    max_history_chars: int = DEFAULT_MAX_HISTORY_CHARS,
 ) -> FastAPI:
     app = FastAPI(title="Cite-Path-Tracer generation server")
     tokens = token_store or TokenStore()
@@ -69,7 +72,9 @@ def create_app(
 
     @app.post("/v1/chat")
     async def chat(request: ChatRequest, user_key: str = Depends(current_user)):
-        history = conversations.history(user_key, request.conversationId, max_history_turns)
+        history = conversations.history(
+            user_key, request.conversationId, max_history_turns, max_history_chars
+        )
         generation = build_generation_input(request, history)
         logger.info(
             "chat conversation=%s evidence=%d references=%d question_chars=%d history_turns=%d generator=%s",
@@ -110,7 +115,8 @@ def create_app(
 def _app_from_env() -> FastAPI:
     origins = [o.strip() for o in os.environ.get("ALLOWED_ORIGINS", "").split(",") if o.strip()]
     turns = int(os.environ.get("MAX_HISTORY_TURNS", DEFAULT_MAX_HISTORY_TURNS))
-    return create_app(allowed_origins=origins or None, max_history_turns=turns)
+    chars = int(os.environ.get("MAX_HISTORY_CHARS", DEFAULT_MAX_HISTORY_CHARS))
+    return create_app(allowed_origins=origins or None, max_history_turns=turns, max_history_chars=chars)
 
 
 app = _app_from_env()
