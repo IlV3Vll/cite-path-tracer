@@ -1,0 +1,116 @@
+"""새 생성 서버 (결정 D-15). 계약은 docs/02 §2.9.
+
+실행: `cd server && uvicorn app.main:app --port 8000`
+환경변수
+- GENERATOR: 생성기 이름. 기본 `stub`(LLM 미연결).
+- ALLOWED_ORIGINS: CORS 허용 출처(쉼표 구분, 예: `chrome-extension://<확장 ID>`). 비우면 CORS를 켜지 않는다.
+- MAX_HISTORY_TURNS: LLM 호출에 포함할 최근 턴 수. 기본 4(기존 backend의 값을 그대로 가져온 임시 값, 정책 미정).
+
+로그에는 질문, 근거 본문, 참고문헌 메타데이터를 남기지 않는다(D-14). 개수와 길이만 남긴다.
+"""
+from __future__ import annotations
+
+import json
+import logging
+import os
+from collections.abc import AsyncIterator
+
+from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
+
+from .auth import TokenStore
+from .generator import Generator, make_generator
+from .prompt import build_generation_input
+from .schemas import ChatRequest
+from .store import ConversationStore, Turn
+
+logger = logging.getLogger("citetrail.server")
+
+DEFAULT_MAX_HISTORY_TURNS = 4
+
+
+def _sse(payload: dict) -> str:
+    return f"data: {json.dumps(payload, ensure_ascii=False)}\n\n"
+
+
+def create_app(
+    generator: Generator | None = None,
+    token_store: TokenStore | None = None,
+    conversation_store: ConversationStore | None = None,
+    allowed_origins: list[str] | None = None,
+    max_history_turns: int = DEFAULT_MAX_HISTORY_TURNS,
+) -> FastAPI:
+    app = FastAPI(title="Cite-Path-Tracer generation server")
+    tokens = token_store or TokenStore()
+    conversations = conversation_store or ConversationStore()
+    gen = generator or make_generator(os.environ.get("GENERATOR", "stub"))
+
+    if allowed_origins:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=allowed_origins,
+            allow_methods=["POST", "OPTIONS"],
+            allow_headers=["Authorization", "Content-Type"],
+        )
+
+    def current_user(authorization: str | None = Header(default=None)) -> str:
+        scheme, _, token = (authorization or "").partition(" ")
+        if scheme.lower() != "bearer" or not token:
+            raise HTTPException(status_code=401, detail="Bearer 토큰이 필요합니다.")
+        user_key = tokens.verify(token.strip())
+        if user_key is None:
+            raise HTTPException(status_code=401, detail="유효하지 않은 토큰입니다.")
+        return user_key
+
+    @app.post("/v1/session")
+    def create_session() -> dict:
+        return {"token": tokens.issue()}
+
+    @app.post("/v1/chat")
+    async def chat(request: ChatRequest, user_key: str = Depends(current_user)):
+        history = conversations.history(user_key, request.conversationId, max_history_turns)
+        generation = build_generation_input(request, history)
+        logger.info(
+            "chat conversation=%s evidence=%d references=%d question_chars=%d history_turns=%d generator=%s",
+            request.conversationId,
+            len(request.evidence),
+            len(request.references),
+            len(request.question),
+            len(history),
+            gen.name,
+        )
+
+        async def events() -> AsyncIterator[str]:
+            parts: list[str] = []
+            try:
+                async for piece in gen.stream(generation):
+                    parts.append(piece)
+                    yield _sse({"chunk": piece})
+            except Exception as exc:  # 본문이 섞일 수 있어 예외 메시지는 로그에 남기지 않는다.
+                logger.error("generation failed: %s", type(exc).__name__)
+                yield _sse({"error": "답변을 생성하는 중 오류가 발생했습니다."})
+                return
+            answer = "".join(parts)
+            if answer.strip():
+                conversations.append(
+                    user_key, request.conversationId, Turn(request.question, answer)
+                )
+            yield _sse({"done": True})
+
+        return StreamingResponse(
+            events(),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
+
+    return app
+
+
+def _app_from_env() -> FastAPI:
+    origins = [o.strip() for o in os.environ.get("ALLOWED_ORIGINS", "").split(",") if o.strip()]
+    turns = int(os.environ.get("MAX_HISTORY_TURNS", DEFAULT_MAX_HISTORY_TURNS))
+    return create_app(allowed_origins=origins or None, max_history_turns=turns)
+
+
+app = _app_from_env()
