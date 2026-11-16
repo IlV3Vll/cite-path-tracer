@@ -55,6 +55,19 @@ test("defaultTokenizer: 소문자화, 문자·숫자 분리, 길이 1 제거", (
   assert.deepEqual(defaultTokenizer(""), []);
 });
 
+test("defaultTokenizer: 한글 조사가 붙은 영어 용어를 문자 체계 경계에서 분리한다", () => {
+  // 조사 "의", "은"은 길이 1이라 제거된다
+  assert.deepEqual(defaultTokenizer("Transformer의 attention은 어떻게 동작해?"), [
+    "transformer",
+    "attention",
+    "어떻게",
+    "동작해",
+  ]);
+  // 숫자·하이픈이 섞인 용어, 한자·가나도 한글과 섞이지 않는다
+  assert.deepEqual(defaultTokenizer("GPT-4는 ResNet50을"), ["gpt", "resnet50"]);
+  assert.deepEqual(defaultTokenizer("深層学習とBERT"), ["深層学習", "bert"]);
+});
+
 // ───────────────────────── BM25
 
 const bm25Corpus = [
