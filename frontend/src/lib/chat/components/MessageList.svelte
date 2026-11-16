@@ -2,7 +2,8 @@
   import { tick } from 'svelte';
 
   /**
-   * @typedef {{ id: string, role: 'user' | 'bot', content: string }} MessageItem
+   * @typedef {{ paperId: string, paperTitle: string, chunkId: string, sectionHeading?: string, rank: number, score: number, preview: string }} EvidenceItem
+   * @typedef {{ id: string, role: 'user' | 'bot', content: string, evidence?: EvidenceItem[] }} MessageItem
    */
 
   /**
@@ -34,6 +35,22 @@
       <div class="bubble-content">
         {msg.content}
       </div>
+      {#if msg.evidence && msg.evidence.length > 0}
+        <details class="evidence">
+          <summary>로컬 검색 근거 {msg.evidence.length}건 (서버 답변에는 전달되지 않음)</summary>
+          <ol>
+            {#each msg.evidence as item (item.paperId + '#' + item.chunkId)}
+              <li>
+                <div class="evidence-meta">
+                  {item.paperTitle}{item.sectionHeading ? ` · ${item.sectionHeading}` : ''}
+                  <span class="evidence-score">유사도 {item.score.toFixed(3)}</span>
+                </div>
+                <div class="evidence-text">{item.preview}</div>
+              </li>
+            {/each}
+          </ol>
+        </details>
+      {/if}
     </div>
   {/each}
 </div>
@@ -55,6 +72,33 @@
     line-height: 1.5;
     word-break: break-word;
     white-space: pre-wrap;
+  }
+  .evidence {
+    margin-top: 8px;
+    font-size: 12px;
+    color: #475569;
+    white-space: normal;
+  }
+  .evidence summary {
+    cursor: pointer;
+  }
+  .evidence ol {
+    margin: 6px 0 0;
+    padding-left: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .evidence-meta {
+    font-weight: 600;
+  }
+  .evidence-score {
+    margin-left: 6px;
+    font-weight: 400;
+    color: #64748b;
+  }
+  .evidence-text {
+    color: #334155;
   }
   .msg-user {
     align-self: flex-end;

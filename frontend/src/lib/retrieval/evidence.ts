@@ -1,0 +1,39 @@
+import type { RetrievedContext } from "./types.ts";
+
+/** 사용자에게 보여 주는 검색 근거 한 건. 원문 위치(paperId, chunkId)를 유지해 출처를 추적할 수 있게 한다. */
+export interface EvidenceItem {
+  paperId: string;
+  /** 논문 제목. 알 수 없으면 paperId를 쓴다. */
+  paperTitle: string;
+  chunkId: string;
+  sectionHeading?: string;
+  rank: number;
+  /** 검색 전략의 점수. 전략마다 의미가 달라 절대 임계값으로 쓰지 않는다. */
+  score: number;
+  /** 본문 앞부분. 전체 본문은 UI에 싣지 않는다. */
+  preview: string;
+}
+
+export const EVIDENCE_PREVIEW_CHARS = 240;
+
+function makePreview(text: string): string {
+  const flat = text.replace(/\s+/g, " ").trim();
+  if (flat.length <= EVIDENCE_PREVIEW_CHARS) return flat;
+  return `${flat.slice(0, EVIDENCE_PREVIEW_CHARS).trimEnd()}…`;
+}
+
+/** 검색 결과를 UI용 근거 목록으로 바꾼다. 검색 결과의 순서와 rank를 그대로 유지한다. */
+export function toEvidenceItems(
+  contexts: RetrievedContext[],
+  titles: ReadonlyMap<string, string | undefined>
+): EvidenceItem[] {
+  return contexts.map((c) => ({
+    paperId: c.paperId,
+    paperTitle: titles.get(c.paperId) || c.paperId,
+    chunkId: c.chunkId,
+    sectionHeading: c.sectionHeading,
+    rank: c.rank,
+    score: c.score,
+    preview: makePreview(c.text),
+  }));
+}
