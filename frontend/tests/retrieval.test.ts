@@ -17,6 +17,8 @@ import {
   reciprocalRank,
   reciprocalRankFusion,
   textFingerprint,
+  toEvidenceItems,
+  EVIDENCE_PREVIEW_CHARS,
   type Embedder,
   type EvalCase,
   type Reranker,
@@ -53,6 +55,19 @@ test("defaultTokenizer: 소문자화, 문자·숫자 분리, 길이 1 제거", (
     "5x",
   ]);
   assert.deepEqual(defaultTokenizer(""), []);
+});
+
+test("defaultTokenizer: 한글 조사가 붙은 영어 용어를 문자 체계 경계에서 분리한다", () => {
+  // 조사 "의", "은"은 길이 1이라 제거된다
+  assert.deepEqual(defaultTokenizer("Transformer의 attention은 어떻게 동작해?"), [
+    "transformer",
+    "attention",
+    "어떻게",
+    "동작해",
+  ]);
+  // 숫자·하이픈이 섞인 용어, 한자·가나도 한글과 섞이지 않는다
+  assert.deepEqual(defaultTokenizer("GPT-4는 ResNet50을"), ["gpt", "resnet50"]);
+  assert.deepEqual(defaultTokenizer("深層学習とBERT"), ["深層学習", "bert"]);
 });
 
 // ───────────────────────── BM25
@@ -438,4 +453,32 @@ test("compareRetrievers: 전략별 보고서를 같은 조건으로 만든다", 
     ["passthrough", reports[1].summary.strategy]
   );
   assert.ok(reports[1].summary.recallAtK[1] >= reports[0].summary.recallAtK[1]);
+});
+
+// ───────────────────────── 검색 근거(UI용)
+
+test("toEvidenceItems: 순위·점수·출처 위치를 유지하고 제목을 붙인다", () => {
+  const items = toEvidenceItems(
+    [
+      { paperId: "p1", chunkId: "c2", text: "first   text\nwith  spaces", sectionHeading: "Intro", referenceIds: [], score: 0.8, rank: 1 },
+      { paperId: "p2", chunkId: "c9", text: "second", referenceIds: ["bib1"], score: 0.5, rank: 2 },
+    ],
+    new Map([["p1", "Paper One"]])
+  );
+  assert.deepEqual(items, [
+    { paperId: "p1", paperTitle: "Paper One", chunkId: "c2", sectionHeading: "Intro", rank: 1, score: 0.8, preview: "first text with spaces" },
+    // 제목을 모르면 paperId로 대신한다
+    { paperId: "p2", paperTitle: "p2", chunkId: "c9", sectionHeading: undefined, rank: 2, score: 0.5, preview: "second" },
+  ]);
+});
+
+test("toEvidenceItems: 긴 본문은 미리보기 길이로 자르고 빈 입력은 빈 배열", () => {
+  const long = "a".repeat(EVIDENCE_PREVIEW_CHARS + 50);
+  const [item] = toEvidenceItems(
+    [{ paperId: "p", chunkId: "c", text: long, referenceIds: [], score: 1, rank: 1 }],
+    new Map()
+  );
+  assert.equal(item.preview.length, EVIDENCE_PREVIEW_CHARS + 1);
+  assert.ok(item.preview.endsWith("…"));
+  assert.deepEqual(toEvidenceItems([], new Map()), []);
 });
