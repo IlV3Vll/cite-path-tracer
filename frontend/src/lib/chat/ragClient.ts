@@ -1,23 +1,15 @@
-// src/ragClient.ts
-export type RagStatus = 'IDLE' | 'LOCAL_SEARCH' | 'GENERATING';
+import type { ChatPayload } from './chatPayload';
+import { consumeSse } from './sse';
 
-export interface ChatRequestPayload {
-  tabId: string;
-  doi?: string | null;
-  prompt: string;
-  url?: string | null;
-  title?: string | null;
-}
+export type RagStatus = 'IDLE' | 'LOCAL_SEARCH' | 'GENERATING';
 
 export interface StreamCallbacks {
   onChunk: (chunk: string) => void;
-  onGraphData?: (graphData: any[]) => void;
   onStatusChange?: (status: RagStatus) => void;
 }
 
 // 서버 주소는 빌드 환경변수로 주입한다 (frontend/.env.example 참고).
-// 저장소에 개발 머신 의존 URL(터널 등)을 하드코딩하지 않는다.
-// 확장 프로그램 페이지에서 이 주소로 요청하려면 서버의 CORS 허용 또는 manifest host_permissions가 필요하다(KI-4).
+// 확장 프로그램 페이지에서 이 주소로 요청하려면 서버가 CORS로 확장 출처를 허용해야 한다(server의 ALLOWED_ORIGINS).
 function getApiBaseUrl(): string {
   const url = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
   if (!url) {
@@ -26,29 +18,98 @@ function getApiBaseUrl(): string {
   return url;
 }
 
-export async function sendRagQuery({
-  payload,
-  callbacks,
-}: {
-  payload: ChatRequestPayload;
-  callbacks: StreamCallbacks;
-}): Promise<string> {
-  const apiBaseUrl = getApiBaseUrl();
+// ── 익명 세션 토큰 (결정 D-5). 서버 주소별로 chrome.storage.local에 보관한다.
+const SESSION_KEY = 'citeTrailSession';
+let memorySession: { baseUrl: string; token: string } | null = null;
 
-  // 로컬 검색 단계(LOCAL_SEARCH)는 호출 측(chatStore)이 관리한다.
-  const response = await fetch(`${apiBaseUrl}/api/chat`, {
+async function loadSession(baseUrl: string): Promise<string | null> {
+  if (memorySession?.baseUrl === baseUrl) return memorySession.token;
+  try {
+    if (typeof chrome !== 'undefined' && chrome.storage?.local) {
+      const stored = (await chrome.storage.local.get(SESSION_KEY))[SESSION_KEY] as
+        | { baseUrl?: unknown; token?: unknown }
+        | undefined;
+      if (stored?.baseUrl === baseUrl && typeof stored.token === 'string') {
+        memorySession = { baseUrl, token: stored.token };
+        return stored.token;
+      }
+    }
+  } catch (err) {
+    console.warn('[ragClient] 세션 토큰 읽기 실패:', err);
+  }
+  return null;
+}
+
+async function saveSession(baseUrl: string, token: string): Promise<void> {
+  memorySession = { baseUrl, token };
+  try {
+    if (typeof chrome !== 'undefined' && chrome.storage?.local) {
+      await chrome.storage.local.set({ [SESSION_KEY]: memorySession });
+    }
+  } catch (err) {
+    console.warn('[ragClient] 세션 토큰 저장 실패:', err);
+  }
+}
+
+async function clearSession(): Promise<void> {
+  memorySession = null;
+  try {
+    if (typeof chrome !== 'undefined' && chrome.storage?.local) {
+      await chrome.storage.local.remove(SESSION_KEY);
+    }
+  } catch {
+    /* 무시: 다음 요청에서 새로 발급받는다 */
+  }
+}
+
+async function issueSession(baseUrl: string): Promise<string> {
+  const response = await fetch(`${baseUrl}/v1/session`, { method: 'POST' });
+  if (!response.ok) {
+    throw new Error(`세션 발급 실패 (${response.status}): ${response.statusText}`);
+  }
+  const { token } = await response.json();
+  if (typeof token !== 'string' || !token) throw new Error('세션 발급 응답이 올바르지 않습니다.');
+  await saveSession(baseUrl, token);
+  return token;
+}
+
+async function postChat(baseUrl: string, token: string, payload: ChatPayload): Promise<Response> {
+  return fetch(`${baseUrl}/v1/chat`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      'Accept': 'text/event-stream',
+      Accept: 'text/event-stream',
+      Authorization: `Bearer ${token}`,
     },
     body: JSON.stringify(payload),
   });
+}
+
+/**
+ * 질문과 근거 chunk를 생성 서버로 보내고 SSE 답변을 읽는다 (계약: docs/02 §2.9).
+ * 로컬 검색 단계(LOCAL_SEARCH)는 호출 측(chatStore)이 관리한다.
+ */
+export async function sendChat({
+  payload,
+  callbacks,
+}: {
+  payload: ChatPayload;
+  callbacks: StreamCallbacks;
+}): Promise<string> {
+  const baseUrl = getApiBaseUrl();
+
+  let token = (await loadSession(baseUrl)) ?? (await issueSession(baseUrl));
+  let response = await postChat(baseUrl, token, payload);
+  if (response.status === 401) {
+    // 서버가 재시작되었거나 토큰이 지워진 경우. 새로 발급받아 한 번만 재시도한다(이전 대화는 이어지지 않는다).
+    await clearSession();
+    token = await issueSession(baseUrl);
+    response = await postChat(baseUrl, token, payload);
+  }
 
   if (!response.ok) {
     throw new Error(`서버 응답 에러 (${response.status}): ${response.statusText}`);
   }
-
   if (!response.body) {
     throw new Error('ReadableStream을 지원하지 않는 환경입니다.');
   }
@@ -57,7 +118,7 @@ export async function sendRagQuery({
 
   const reader = response.body.getReader();
   const decoder = new TextDecoder('utf-8');
-  let accumulatedText = '';
+  let accumulated = '';
   let buffer = '';
 
   try {
@@ -66,36 +127,17 @@ export async function sendRagQuery({
       if (done) break;
 
       buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split('\n\n');
-      buffer = lines.pop() || ''; // 아직 완성되지 않은 청크는 버퍼에 보관
+      const { events, rest } = consumeSse(buffer);
+      buffer = rest;
 
-      for (const line of lines) {
-        const trimmed = line.trim();
-        if (!trimmed.startsWith('data:')) continue;
-
-        const jsonStr = trimmed.replace(/^data:\s*/, '');
-        if (!jsonStr) continue;
-
-        try {
-          const parsed = JSON.parse(jsonStr);
-
-          // 1) 텍스트 스트리밍 청크
-          if (parsed.chunk) {
-            accumulatedText += parsed.chunk;
-            callbacks.onChunk(parsed.chunk);
-          }
-
-          // 2) LangGraph 경로 탐색 그래프 수신
-          if (parsed.graph_data && callbacks.onGraphData) {
-            callbacks.onGraphData(parsed.graph_data);
-          }
-
-          // 3) 생성 완료 신호
-          if (parsed.done) {
-            return accumulatedText;
-          }
-        } catch (jsonErr) {
-          console.warn('[ragClient] SSE JSON 파싱 무시:', jsonStr, jsonErr);
+      for (const event of events) {
+        if (event.kind === 'chunk') {
+          accumulated += event.text;
+          callbacks.onChunk(event.text);
+        } else if (event.kind === 'error') {
+          throw new Error(event.message);
+        } else {
+          return accumulated;
         }
       }
     }
@@ -103,5 +145,5 @@ export async function sendRagQuery({
     reader.releaseLock();
   }
 
-  return accumulatedText;
+  return accumulated;
 }

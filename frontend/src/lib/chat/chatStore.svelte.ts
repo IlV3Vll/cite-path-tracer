@@ -1,9 +1,11 @@
-import { sendRagQuery } from './ragClient';
+import { sendChat } from './ragClient';
+import { buildChatPayload } from './chatPayload';
 import type { CitationItem, PaperSection } from '../hopper/arxiv/arxivParser';
 import { globalPaperCache } from '../store/globalPaperCache';
 import { buildCachedPaper } from '../store/paperModel';
 import { searchTrail } from '../retrieval/localSearch';
 import { toEvidenceItems, type EvidenceItem } from '../retrieval/evidence';
+import { chunkKey, type RetrievalResult } from '../retrieval/types';
 import type { ReferenceItem } from '../types';
 
 export type RagStatus = 'IDLE' | 'LOCAL_SEARCH' | 'GENERATING';
@@ -12,8 +14,7 @@ export interface ChatMessage {
   id: string;
   role: 'user' | 'bot';
   content: string;
-  graphData?: any[];
-  /** 로컬 검색으로 찾은 근거(서버로 전송되지 않음). 모델 답변과 구분해 표시한다. */
+  /** 로컬 검색으로 찾아 서버로 보낸 근거. 모델 답변과 구분해 표시한다. */
   evidence?: EvidenceItem[];
 }
 
@@ -47,24 +48,26 @@ export interface TrailChatStore {
   resetTrail: () => void;
 }
 
+/** 전송 범위 고지(docs/02 §2.9, D-13, D-14). 질문과 검색된 근거 문단이 서버로 전송된다. */
+const DISCLOSURE =
+  '※ 질문하면 질문 내용과 로컬에서 검색한 근거 문단(참고문헌 서지정보 포함)이 생성 서버로 전송됩니다. 서버는 질문과 답변을 대화 이력으로 저장하며 근거 문단은 저장하지 않습니다.';
+
 function createTrailChatStore(): TrailChatStore {
   let messages = $state<ChatMessage[]>([
     {
       id: 'welcome',
       role: 'bot',
-      content: '탐색 세션이 시작되었습니다. 현재 읽고 있는 논문에 대해 질문해보세요.',
+      content: `탐색 세션이 시작되었습니다. 현재 읽고 있는 논문에 대해 질문해보세요.\n${DISCLOSURE}`,
     },
   ]);
 
   let ragStatus = $state<RagStatus>('IDLE');
   let trailNodes = $state<TrailNode[]>([]);
   let activePaperId = $state<string>('');
-  let currentDoi = $state<string | undefined>(undefined);
-  let currentTitle = $state<string | undefined>(undefined);
-  let currentUrl = $state<string | undefined>(undefined);
 
-  // server.py 세션 캐싱의 키가 되는 tabId
-  const tabId = `tab_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
+  // 서버 대화 키. Trail과 1:1이며 resetTrail에서 새로 만든다(KI-5). 근거 ID 순번(turn)도 대화마다 센다.
+  let conversationId = crypto.randomUUID();
+  let turn = 0;
 
   /**
    * 새 논문 탭 진입 시 호출:
@@ -76,9 +79,6 @@ function createTrailChatStore(): TrailChatStore {
     if (!paperId) return;
 
     activePaperId = paperId;
-    currentDoi = doi;
-    currentTitle = title;
-    currentUrl = sourceUrl;
 
     // 1. 파서 결과(섹션·문단·인용)를 저장 모델로 변환 (chunk, referenceIds, citations)
     const cachedPaper = buildCachedPaper(payload);
@@ -120,7 +120,8 @@ function createTrailChatStore(): TrailChatStore {
 
 
   /**
-   * Trail에 엮인 모든 문서를 종합하여 server.py로 스트리밍 RAG 질의 수행
+   * 질문 처리: Trail 범위 로컬 검색 → 근거 payload 구성(D-13) → 생성 서버(/v1/chat) 스트리밍 답변.
+   * 로컬 검색에 실패하거나 근거가 없으면 서버를 호출하지 않는다.
    */
   async function askQuestion(userPrompt: string): Promise<void> {
     const trimmedPrompt = userPrompt.trim();
@@ -144,7 +145,7 @@ function createTrailChatStore(): TrailChatStore {
     try {
       // 3. 로컬 검색: Trail 범위의 chunk를 질문과 가까운 순서로 찾는다. 이 단계는 서버로 아무것도 보내지 않는다.
       ragStatus = 'LOCAL_SEARCH';
-      let retrieval;
+      let retrieval: RetrievalResult;
       try {
         retrieval = await searchTrail(
           trimmedPrompt,
@@ -172,39 +173,49 @@ function createTrailChatStore(): TrailChatStore {
         return;
       }
 
+      // 4. 근거 payload 구성(D-13): 근거 chunk와, 그 chunk가 인용한 참고문헌의 서지정보만 담는다.
+      const paperIds = [...new Set(retrieval.contexts.map((c) => c.paperId))];
+      const papers = await Promise.all(paperIds.map((id) => globalPaperCache.getPaper(id)));
+      const referencesByPaper = new Map<string, Record<string, ReferenceItem>>(
+        paperIds.map((id, i): [string, Record<string, ReferenceItem>] => [
+          id,
+          papers[i]?.references ?? {},
+        ])
+      );
+      turn += 1;
+      const chatPayload = buildChatPayload({
+        conversationId,
+        question: trimmedPrompt,
+        turn,
+        contexts: retrieval.contexts,
+        referencesByPaper,
+      });
+
       if (target) {
         target.evidence = toEvidenceItems(
           retrieval.contexts,
-          new Map(trailNodes.map((node) => [node.paperId, node.title]))
+          new Map<string, string | undefined>(
+            trailNodes.map((node): [string, string | undefined] => [node.paperId, node.title])
+          ),
+          new Map<string, string>(
+            chatPayload.evidence.map((e): [string, string] => [chunkKey(e), e.evidenceId])
+          )
         );
       }
 
-      // 4. 임시: 서버 API 계약(근거 chunk 전송)이 확정되기 전이라 기존 호출을 그대로 둔다.
-      //    따라서 위 근거는 서버 답변 생성에 사용되지 않는다. server.py 사양에 맞춘 payload 및 콜백 전달.
+      // 5. 생성 서버 호출
       ragStatus = 'GENERATING';
-      await sendRagQuery({
-        payload: {
-          tabId,
-          doi: currentDoi || null,
-          prompt: trimmedPrompt,
-          url: currentUrl || null,
-          title: currentTitle || null,
-        },
+      await sendChat({
+        payload: chatPayload,
         callbacks: {
           onStatusChange: (status) => {
             ragStatus = status;
           },
           onChunk: (chunk: string) => {
             // Svelte 5 반응형: 해당 메시지 content에 청크 실시간 누적
-            const target = messages.find((m) => m.id === botMsgId);
-            if (target) {
-              target.content += chunk;
-            }
-          },
-          onGraphData: (graphData: any[]) => {
-            const target = messages.find((m) => m.id === botMsgId);
-            if (target) {
-              target.graphData = graphData;
+            const answer = messages.find((m) => m.id === botMsgId);
+            if (answer) {
+              answer.content += chunk;
             }
           },
         },
@@ -225,14 +236,13 @@ function createTrailChatStore(): TrailChatStore {
       {
         id: 'welcome',
         role: 'bot',
-        content: '새로운 탐색 세션이 시작되었습니다. 질문을 입력해주세요.',
+        content: `새로운 탐색 세션이 시작되었습니다. 질문을 입력해주세요.\n${DISCLOSURE}`,
       },
     ];
     trailNodes = [];
     activePaperId = '';
-    currentDoi = undefined;
-    currentTitle = undefined;
-    currentUrl = undefined;
+    conversationId = crypto.randomUUID();
+    turn = 0;
     ragStatus = 'IDLE';
   }
 
