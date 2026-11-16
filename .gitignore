@@ -67,3 +67,9 @@ Thumbs.db
 *.njsproj
 *.sln
 *.sw?
+# ==========================================
+# 4. 실험 기록 (claude/wip에서만 관리)
+# ==========================================
+# 구현 현황 문서의 실험 결과·변경 이력 보관본. claude/dev, progressed, main에는 올리지 않는다.
+# claude/wip에서 추적하려면 git add -f 로 추가한다.
+docs/experiments/
