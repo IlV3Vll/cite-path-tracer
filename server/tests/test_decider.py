@@ -117,6 +117,20 @@ class DecisionPlannerTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(plan.trace["path"], "generative")
         self.assertAlmostEqual(plan.trace["p_depends"], 0.6)
 
+    async def test_dependence_is_ignored_when_there_is_no_history(self):
+        # 평가에서 맥락 없는 질문("데이터셋은 뭘 썼어?")이 의존 확률 0.3 이상으로 나온 경우가 이력 없는 질문 132건 중 37건이었다.
+        planner, generative, _ = planner_with(answers(p_dep=0.9))
+        plan = await planner.plan("데이터셋은 뭘 썼어?", [])
+        self.assertEqual(generative.calls, 0)
+        self.assertEqual(plan.queries[0].text, "데이터셋은 뭘 썼어?")
+        self.assertEqual(plan.trace["path"], "decisions")
+        self.assertTrue(plan.trace["depends_ignored"])
+
+    async def test_dependence_without_history_does_not_hide_a_compound_question(self):
+        planner, generative, _ = planner_with(answers(p_dep=0.9, p_comp=0.8))
+        await planner.plan("데이터셋은 뭐고 평가 지표는 뭐야?", [])
+        self.assertEqual(generative.calls, 1)
+
     async def test_compound_question_goes_to_generative_planner(self):
         planner, generative, _ = planner_with(answers(p_comp=0.4))
         await planner.plan("데이터셋은 뭐고 평가 지표는 뭐야?", [])

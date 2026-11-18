@@ -8,7 +8,9 @@ OpenAI `POST /v1/decisions`는 입력을 평가해 타입이 지정된 답(조�
   2. no_retrieval 확률이 충분히 높을 때만 검색을 생략한다(애매하면 검색한다. fail-open).
   3. 검색하는데 이전 대화에 의존하지도 복합이지도 않은 질문은 질문 원문을 그대로 검색어로 쓴다.
      생성 호출이 없고, 계획기가 자기완결적인 질문을 바꿔 써서 recall이 낮아지는 문제(05 KI-28)도 피한다.
-  4. 의존·복합 가능성이 있거나 Decisions 호출이 실패하면 기존 생성형 계획기에 맡긴다.
+  4. 복합 가능성이 있거나, 이전 대화가 있는데 거기에 의존할 가능성이 있거나, Decisions 호출이 실패하면 기존 생성형 계획기에 맡긴다.
+     이전 대화가 비어 있으면 "의존" 확률은 무시한다(풀어 쓸 대상이 없다). 평가(2026-11-18, 140건)에서 이력이 없는 질문 132건 중 37건이
+     "의존" 확률 0.3 이상이었고("데이터셋은 뭘 썼어?" 같은 맥락 없는 질문), 생성형 경로 39건 중 35건이 이력이 비어 있었다.
 
 확률 문턱 값은 모두 임시 값이며 튜닝하지 않았다. 평가 스크립트의 결과(trace에 확률이 남는다)로 dev 분할에서만 정하고
 test 분할에서 확인한다. 이 계획기는 `/v1/plan`의 응답 형식을 바꾸지 않는다(trace는 응답에 실리지 않는다).
@@ -171,9 +173,13 @@ class DecisionPlanner:
             return await self._generate(question, history, {"decisions_error": type(exc).__name__})
 
         trace: dict[str, Any] = {**signals}
+        depends = signals["p_depends"] >= self._generate_if_depends
+        if depends and not history:
+            depends = False
+            trace["depends_ignored"] = True  # 이력이 없어 의존 판정을 무시했다(분석용)
         if signals["p_no_retrieval"] >= self._no_retrieval_min:
             return Plan("no_retrieval", [], "decisions: 검색 불필요", trace={**trace, "path": "decisions"})
-        if signals["p_depends"] >= self._generate_if_depends or signals["p_compound"] >= self._generate_if_compound:
+        if depends or signals["p_compound"] >= self._generate_if_compound:
             return await self._generate(question, history, trace)
         scope = "global" if signals["p_global"] >= self._global_min else "local"
         text = question.strip()[:MAX_QUERY_CHARS]
