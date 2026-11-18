@@ -6,7 +6,7 @@
 - ALLOWED_ORIGINS: CORS 허용 출처(쉼표 구분, 예: `chrome-extension://<확장 ID>`). 비우면 CORS를 켜지 않는다.
 - MAX_HISTORY_TURNS: LLM 호출에 포함할 최근 턴 수의 상한. 기본 20(임시 값, 정책 미정).
 - MAX_HISTORY_CHARS: 포함할 이력의 글자 예산(질문+답변 합). 기본 6000(임시 값, 정책 미정). 먼저 걸리는 쪽이 적용된다.
-- PLAN_TIMEOUT_SECONDS: `/v1/plan`의 계획 생성 제한 시간. 기본 3.5(임시 값).
+- PLAN_TIMEOUT_SECONDS: `/v1/plan`의 계획 생성 제한 시간. 기본 8(임시 값). 클라이언트 제한 시간(10초)이 이 값보다 1.5초 이상 길어야 서버의 오류 이벤트가 먼저 도착한다.
 
 설정은 환경변수가 우선하고, `.env` 파일(`server/.env` 또는 저장소 루트 `.env`)이 있으면 비어 있는 값만 채운다(D-19).
 `server/.env.example`을 복사해서 쓴다.
@@ -37,7 +37,7 @@ logger = logging.getLogger("citetrail.server")
 
 DEFAULT_MAX_HISTORY_TURNS = 20
 DEFAULT_MAX_HISTORY_CHARS = 6000
-DEFAULT_PLAN_TIMEOUT_SECONDS = 3.5  # 임시 값. 계획이 늦으면 클라이언트가 기존 검색으로 대체한다.
+DEFAULT_PLAN_TIMEOUT_SECONDS = 8.0  # 임시 값(3.5에서 완화). 계획이 늦으면 클라이언트가 기존 검색으로 대체한다.
 
 
 def _sse(payload: dict) -> str:
