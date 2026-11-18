@@ -41,6 +41,7 @@ class StubGenerator:
 DEFAULT_LLM_MODEL = "openai/gpt-oss-120b"
 DEFAULT_LLM_BASE_URL = "https://api.groq.com/openai/v1"
 PLANNER_MAX_TOKENS = 1024
+TOKEN_PARAMS = ("max_tokens", "max_completion_tokens")
 
 
 class OpenAICompatibleGenerator:
@@ -56,7 +57,12 @@ class OpenAICompatibleGenerator:
         temperature: float = 0,
         max_tokens: int = 4096,
         client: Any = None,
+        token_param: str = "max_tokens",
+        send_temperature: bool = True,
+        temperature_override: float | None = None,
     ) -> None:
+        if token_param not in TOKEN_PARAMS:
+            raise ValueError(f"token_param은 {TOKEN_PARAMS} 중 하나여야 합니다: {token_param!r}")
         if client is None:
             from openai import AsyncOpenAI  # 지연 import: stub만 쓸 때는 SDK가 없어도 된다
 
@@ -65,14 +71,25 @@ class OpenAICompatibleGenerator:
         self._model = model
         self._temperature = temperature
         self._max_tokens = max_tokens
+        self._token_param = token_param
+        self._send_temperature = send_temperature
+        self._temperature_override = temperature_override
+
+    def request_params(self, max_tokens: int, temperature: float) -> dict[str, Any]:
+        """제공자별 파라미터 차이를 한 곳에서 처리한다. 일부 모델(OpenAI 신형 등)은 `max_tokens` 대신
+        `max_completion_tokens`만 받고 temperature는 기본값(1)만 허용한다. 기본값은 기존 동작(max_tokens, 호출별 temperature 전송)이다.
+        temperature_override가 있으면 모든 호출에 그 값을 보낸다(예: 1)."""
+        params: dict[str, Any] = {self._token_param: max_tokens}
+        if self._send_temperature:
+            params["temperature"] = temperature if self._temperature_override is None else self._temperature_override
+        return params
 
     async def stream(self, generation: GenerationInput) -> AsyncIterator[str]:
         response = await self._client.chat.completions.create(
             model=self._model,
             messages=generation.messages,
-            temperature=self._temperature,
-            max_tokens=self._max_tokens,
             stream=True,
+            **self.request_params(self._max_tokens, self._temperature),
         )
         async for event in response:
             if not event.choices:
@@ -91,13 +108,25 @@ class OpenAICompatibleGenerator:
         response = await self._client.chat.completions.create(
             model=self._model,
             messages=messages,
-            temperature=0,
-            max_tokens=max_tokens,
             stream=False,
+            **self.request_params(max_tokens, 0),
         )
         if not response.choices:
             return ""
         return response.choices[0].message.content or ""
+
+
+def _temperature_options(raw: str | None) -> dict[str, Any]:
+    """LLM_TEMPERATURE: 비어 있으면 기존 동작, 숫자면 모든 호출에 그 값을 보냄, omit이면 보내지 않음."""
+    value = (raw or "").strip().lower()
+    if not value:
+        return {}
+    if value in ("omit", "none"):
+        return {"send_temperature": False}
+    try:
+        return {"temperature_override": float(value)}
+    except ValueError:
+        raise ValueError(f"LLM_TEMPERATURE는 숫자 또는 omit이어야 합니다: {raw!r}") from None
 
 
 def make_generator(name: str) -> Generator:
@@ -111,5 +140,7 @@ def make_generator(name: str) -> Generator:
             model=os.environ.get("LLM_MODEL") or DEFAULT_LLM_MODEL,
             api_key=api_key,
             base_url=os.environ.get("LLM_BASE_URL") or DEFAULT_LLM_BASE_URL,
+            token_param=os.environ.get("LLM_TOKEN_PARAM") or "max_tokens",
+            **_temperature_options(os.environ.get("LLM_TEMPERATURE")),
         )
     raise ValueError(f"지원하지 않는 생성기: {name!r} ('stub', 'openai')")

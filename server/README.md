@@ -26,6 +26,8 @@ uvicorn app.main:app --port 8000
 | `LLM_API_KEY` | `openai` 생성기의 API 키. 없으면 `GROQ_API_KEY`를 읽는다 |
 | `LLM_MODEL` | 모델 이름. 기본 `openai/gpt-oss-120b` |
 | `LLM_BASE_URL` | OpenAI 호환 엔드포인트. 기본 `https://api.groq.com/openai/v1` |
+| `LLM_TOKEN_PARAM` | 출력 토큰 상한 파라미터 이름. 기본 `max_tokens`, `gpt-6-luna` 같은 모델은 `max_completion_tokens` |
+| `LLM_TEMPERATURE` | 비우면 기본값 0을 보낸다. 숫자면 그 값을 모든 호출에 보낸다(`gpt-6-luna`는 `1`). `omit`/`none`이면 보내지 않는다 |
 | `ALLOWED_ORIGINS` | CORS 허용 출처(쉼표 구분). 비우면 CORS를 켜지 않는다 |
 | `MAX_HISTORY_TURNS` | LLM 호출에 포함할 이력 턴 수의 상한. 기본 20(임시 값) |
 | `MAX_HISTORY_CHARS` | 포함할 이력의 글자 예산(질문+답변 합). 기본 6000(임시 값) |
