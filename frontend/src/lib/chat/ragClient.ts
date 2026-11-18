@@ -1,7 +1,11 @@
 import type { ChatPayload } from './chatPayload';
-import { consumeSse } from './sse';
+import { parsePlan, type QueryPlan } from './queryPlan';
+import { consumeSse, type ChatEvent } from './sse';
 
-export type RagStatus = 'IDLE' | 'LOCAL_SEARCH' | 'GENERATING';
+export type RagStatus = 'IDLE' | 'PLANNING' | 'LOCAL_SEARCH' | 'GENERATING';
+
+/** 검색 계획을 기다리는 시간. 넘기면 기존 검색(질문 그대로 top-5)으로 대체한다. 임시 값이며 평가 스크립트의 지연 측정으로 조정한다. */
+export const PLAN_TIMEOUT_MS = 4000;
 
 export interface StreamCallbacks {
   onChunk: (chunk: string) => void;
@@ -75,23 +79,70 @@ async function issueSession(baseUrl: string): Promise<string> {
   return token;
 }
 
-async function postChat(
+async function postJson(
   baseUrl: string,
+  path: string,
   token: string,
-  payload: ChatPayload,
-  onRequestSent?: () => void
+  body: unknown,
+  signal?: AbortSignal
 ): Promise<Response> {
-  const response = await fetch(`${baseUrl}/v1/chat`, {
+  return fetch(`${baseUrl}${path}`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
       Accept: 'text/event-stream',
       Authorization: `Bearer ${token}`,
     },
-    body: JSON.stringify(payload),
+    body: JSON.stringify(body),
+    signal,
   });
-  onRequestSent?.();
+}
+
+/**
+ * 세션 토큰으로 POST한다. 401이면 서버가 재시작되었거나 토큰이 지워진 경우라 새로 발급받아 한 번만 재시도한다
+ * (이전 대화는 이어지지 않는다). HTTP 응답을 받을 때마다 onResponse를 호출한다(재시도 때 다시 호출될 수 있다).
+ */
+async function postWithSession(
+  baseUrl: string,
+  path: string,
+  body: unknown,
+  options: { signal?: AbortSignal; onResponse?: () => void } = {}
+): Promise<Response> {
+  let token = (await loadSession(baseUrl)) ?? (await issueSession(baseUrl));
+  let response = await postJson(baseUrl, path, token, body, options.signal);
+  options.onResponse?.();
+  if (response.status === 401) {
+    await clearSession();
+    token = await issueSession(baseUrl);
+    response = await postJson(baseUrl, path, token, body, options.signal);
+    options.onResponse?.();
+  }
   return response;
+}
+
+/** SSE 응답 본문을 이벤트 단위로 읽는다. */
+async function* readEvents(response: Response): AsyncGenerator<ChatEvent> {
+  if (!response.ok) {
+    throw new Error(`서버 응답 에러 (${response.status}): ${response.statusText}`);
+  }
+  if (!response.body) {
+    throw new Error('ReadableStream을 지원하지 않는 환경입니다.');
+  }
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder('utf-8');
+  let buffer = '';
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const { events, rest } = consumeSse(buffer);
+      buffer = rest;
+      yield* events;
+    }
+  } finally {
+    reader.releaseLock();
+  }
 }
 
 /**
@@ -106,53 +157,112 @@ export async function sendChat({
   callbacks: StreamCallbacks;
 }): Promise<string> {
   const baseUrl = getApiBaseUrl();
-
-  let token = (await loadSession(baseUrl)) ?? (await issueSession(baseUrl));
-  let response = await postChat(baseUrl, token, payload, callbacks.onRequestSent);
-  if (response.status === 401) {
-    // 서버가 재시작되었거나 토큰이 지워진 경우. 새로 발급받아 한 번만 재시도한다(이전 대화는 이어지지 않는다).
-    await clearSession();
-    token = await issueSession(baseUrl);
-    response = await postChat(baseUrl, token, payload, callbacks.onRequestSent);
-  }
-
+  const response = await postWithSession(baseUrl, '/v1/chat', payload, {
+    onResponse: callbacks.onRequestSent,
+  });
   if (!response.ok) {
     throw new Error(`서버 응답 에러 (${response.status}): ${response.statusText}`);
   }
-  if (!response.body) {
-    throw new Error('ReadableStream을 지원하지 않는 환경입니다.');
-  }
 
   callbacks.onStatusChange?.('GENERATING');
+  return consumeAnswer(response, callbacks.onChunk);
+}
 
-  const reader = response.body.getReader();
-  const decoder = new TextDecoder('utf-8');
+/** 답변 이벤트(chunk, done, error)를 소비해 전체 답변을 돌려준다. */
+async function consumeAnswer(response: Response, onChunk: (chunk: string) => void): Promise<string> {
   let accumulated = '';
-  let buffer = '';
-
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-
-      buffer += decoder.decode(value, { stream: true });
-      const { events, rest } = consumeSse(buffer);
-      buffer = rest;
-
-      for (const event of events) {
-        if (event.kind === 'chunk') {
-          accumulated += event.text;
-          callbacks.onChunk(event.text);
-        } else if (event.kind === 'error') {
-          throw new Error(event.message);
-        } else {
-          return accumulated;
-        }
-      }
+  for await (const event of readEvents(response)) {
+    if (event.kind === 'chunk') {
+      accumulated += event.text;
+      onChunk(event.text);
+    } else if (event.kind === 'error') {
+      throw new Error(event.message);
+    } else if (event.kind === 'done') {
+      return accumulated;
     }
+  }
+  return accumulated;
+}
+
+export type PlanOutcome =
+  /** 검색이 필요하다. 호출 측이 계획대로 로컬 검색한 뒤 `/v1/chat`을 호출한다. 서버 이력에는 아직 아무것도 기록되지 않았다. */
+  | { kind: 'retrieve'; plan: QueryPlan }
+  /** 근거가 필요 없는 질문. 같은 스트림으로 답변까지 받았다(서버가 질문·답변을 이력에 기록했다). */
+  | { kind: 'direct'; plan: QueryPlan; answer: string }
+  /** 계획을 얻지 못했다(주소 미설정, 네트워크·시간 초과, 서버 오류, 해석 불가). 호출 측이 기존 검색으로 대체한다. */
+  | { kind: 'fallback'; reason: string };
+
+/**
+ * 질문만 서버로 보내 검색 계획을 받는다(`POST /v1/plan`, docs/02 §2.9). 근거·논문 정보는 보내지 않는다.
+ * 계획을 받기까지만 시간 제한(`timeoutMs`)을 두고, 계획이 `no_retrieval`이면 이어지는 직접 답변은 제한 없이 스트리밍한다.
+ * 계획 단계의 실패는 던지지 않고 fallback으로 돌려준다. 직접 답변 도중의 오류만 던진다.
+ */
+export async function requestPlan({
+  conversationId,
+  question,
+  callbacks,
+  timeoutMs = PLAN_TIMEOUT_MS,
+}: {
+  conversationId: string;
+  question: string;
+  callbacks: Pick<StreamCallbacks, 'onChunk' | 'onStatusChange'>;
+  timeoutMs?: number;
+}): Promise<PlanOutcome> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  let plan: QueryPlan | null = null;
+  let events: AsyncGenerator<ChatEvent> | null = null;
+  try {
+    const baseUrl = getApiBaseUrl();
+    const response = await postWithSession(
+      baseUrl,
+      '/v1/plan',
+      { conversationId, question },
+      { signal: controller.signal }
+    );
+    events = readEvents(response);
+    // for await + break는 제너레이터를 닫아 버리므로, 직접 답변을 이어 읽을 수 있게 next()로 읽는다.
+    while (true) {
+      const { done, value: event } = await events.next();
+      if (done) break;
+      if (event.kind === 'plan') {
+        plan = parsePlan(event.plan);
+        break;
+      }
+      if (event.kind === 'error' || event.kind === 'done') break;
+    }
+    if (!plan) {
+      await events.return(undefined);
+      return { kind: 'fallback', reason: 'invalid-or-missing-plan' };
+    }
+    if (plan.action === 'retrieve') {
+      // 서버는 plan 뒤에 done만 보낸다. 남은 응답은 기다리지 않는다.
+      await events.return(undefined);
+      controller.abort();
+      return { kind: 'retrieve', plan };
+    }
+  } catch (err) {
+    const reason = controller.signal.aborted ? 'timeout' : 'request-failed';
+    console.warn('[ragClient] 검색 계획을 받지 못해 기존 검색으로 대체합니다:', reason, err);
+    return { kind: 'fallback', reason };
   } finally {
-    reader.releaseLock();
+    clearTimeout(timer);
   }
 
-  return accumulated;
+  // no_retrieval: 시간 제한 없이 같은 스트림의 직접 답변을 읽는다.
+  callbacks.onStatusChange?.('GENERATING');
+  let answer = '';
+  while (true) {
+    const { done, value: event } = await events.next();
+    if (done) break;
+    if (event.kind === 'chunk') {
+      answer += event.text;
+      callbacks.onChunk(event.text);
+    } else if (event.kind === 'error') {
+      throw new Error(event.message);
+    } else if (event.kind === 'done') {
+      break;
+    }
+  }
+  return { kind: 'direct', plan, answer };
 }

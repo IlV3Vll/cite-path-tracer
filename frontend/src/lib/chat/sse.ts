@@ -1,5 +1,6 @@
-/** SSE 이벤트 하나. 서버 계약(docs/02 §2.9): chunk, done, error. */
+/** SSE 이벤트 하나. 서버 계약(docs/02 §2.9): chunk, done, error, 그리고 `/v1/plan`의 plan. */
 export type ChatEvent =
+  | { kind: "plan"; plan: unknown }
   | { kind: "chunk"; text: string }
   | { kind: "done" }
   | { kind: "error"; message: string };
@@ -27,6 +28,7 @@ export function consumeSse(buffer: string): { events: ChatEvent[]; rest: string 
     const obj = parsed as Record<string, unknown>;
     if (typeof obj.error === "string") events.push({ kind: "error", message: obj.error });
     else if (typeof obj.chunk === "string") events.push({ kind: "chunk", text: obj.chunk });
+    else if (typeof obj.plan === "object" && obj.plan !== null) events.push({ kind: "plan", plan: obj.plan });
     else if (obj.done === true) events.push({ kind: "done" });
   }
   return { events, rest };

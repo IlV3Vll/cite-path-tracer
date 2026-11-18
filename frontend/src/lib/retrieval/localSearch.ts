@@ -7,6 +7,12 @@ import { filterSearchableChunks } from "./chunkFilter.ts";
 import { DenseRetriever, InMemoryEmbeddingStore } from "./dense.ts";
 import { TransformersEmbedder } from "./transformersEmbedder.ts";
 import type { RetrievalResult, Retriever } from "./types.ts";
+import {
+  executePlan,
+  selectAbstractContexts,
+  type PlanSearchResult,
+  type QueryPlan,
+} from "../chat/queryPlan.ts";
 
 /**
  * 모델 가중치의 위치: `frontend/public/models/<LOCAL_EMBEDDING_MODEL>/` (저장소에 포함하지 않음).
@@ -63,4 +69,21 @@ export async function searchTrail(
   const stored: TrailChunk[] = await globalPaperCache.getChunksForTrail(paperIds);
   const chunks = filterSearchableChunks(stored);
   return getLocalRetriever().retrieve({ text, topK }, chunks);
+}
+
+/**
+ * 서버가 만든 검색 계획(질의 목록)대로 Trail 범위를 검색하고 합친다. 서버 전송은 없다.
+ * `paperIds`의 앞쪽(현재 읽는 논문)부터 초록을 붙인다(scope가 global인 질의). 초록은 이미 저장된 chunk 중 섹션 제목이 Abstract인 것이다.
+ */
+export async function searchTrailByPlan(
+  plan: QueryPlan,
+  paperIds: string[]
+): Promise<PlanSearchResult> {
+  const stored: TrailChunk[] = await globalPaperCache.getChunksForTrail(paperIds);
+  const chunks = filterSearchableChunks(stored);
+  const retriever = getLocalRetriever();
+  return executePlan(plan, {
+    retrieve: async (text, k) => (await retriever.retrieve({ text, topK: k }, chunks)).contexts,
+    abstracts: selectAbstractContexts(stored, paperIds),
+  });
 }
