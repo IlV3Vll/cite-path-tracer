@@ -10,6 +10,8 @@
  *   예) DevTools 콘솔: chrome.storage.local.set({ openAlexApiKey: "..." })
  */
 
+import { Cooldown, cooldownDurationMs } from "./openAlexCooldown.ts";
+
 export interface OpenAlexWork {
   id: string;
   doi: string | null;
@@ -33,6 +35,9 @@ const SELECT_FIELDS =
 
 const MAX_RETRIES = 2;
 const MAX_WAIT_SECONDS = 10;
+
+/** 429로 한도 초과가 확인되면 일정 시간 요청을 보내지 않는다(재시작해도 유지). */
+export const openAlexCooldown = new Cooldown();
 
 async function getApiKey(): Promise<string | undefined> {
   try {
@@ -77,6 +82,14 @@ export async function searchWorksByTitle(
   url.searchParams.set("per_page", "5");
   url.searchParams.set("select", SELECT_FIELDS);
 
+  const cooldownUntil = await openAlexCooldown.activeUntil();
+  if (cooldownUntil) {
+    const minutes = Math.max(1, Math.ceil((cooldownUntil - Date.now()) / 60_000));
+    throw new OpenAlexFatalError(
+      `OpenAlex 요청 한도 초과로 호출을 쉬는 중입니다 (약 ${minutes}분 후 재시도)`
+    );
+  }
+
   const apiKey = await getApiKey();
   if (apiKey) {
     url.searchParams.set("api_key", apiKey);
@@ -100,6 +113,7 @@ export async function searchWorksByTitle(
         : 2 ** attempt;
 
       if (attempt >= MAX_RETRIES || waitSeconds > MAX_WAIT_SECONDS) {
+        await openAlexCooldown.start(cooldownDurationMs(retryAfter));
         throw new OpenAlexFatalError(
           "OpenAlex 요청 한도 초과 (일일 크레딧 소진이거나 요청이 너무 빠름)"
         );
