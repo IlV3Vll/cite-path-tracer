@@ -14,6 +14,8 @@ export interface EvidenceItem {
   score: number;
   /** 본문 앞부분. 전체 본문은 UI에 싣지 않는다. */
   preview: string;
+  /** 검색 점수가 아니라 규칙으로 붙인 근거면 그 출처(초록). 이때 score는 표시하지 않는다. */
+  source?: "abstract";
 }
 
 export const EVIDENCE_PREVIEW_CHARS = 240;
@@ -46,6 +48,7 @@ export function toEvidenceItems(
       rank: c.rank,
       score: c.score,
       preview: makePreview(c.text),
+      ...(c.source ? { source: c.source } : {}),
     });
   }
   return items;

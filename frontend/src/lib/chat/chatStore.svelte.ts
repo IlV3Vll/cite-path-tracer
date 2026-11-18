@@ -1,14 +1,14 @@
-import { sendChat } from './ragClient';
+import { requestPlan, sendChat } from './ragClient';
 import { buildChatPayload } from './chatPayload';
 import type { CitationItem, PaperSection } from '../hopper/arxiv/arxivParser';
 import { globalPaperCache } from '../store/globalPaperCache';
 import { buildCachedPaper } from '../store/paperModel';
-import { searchTrail } from '../retrieval/localSearch';
+import { searchTrail, searchTrailByPlan } from '../retrieval/localSearch';
 import { toEvidenceItems, type EvidenceItem } from '../retrieval/evidence';
-import { chunkKey, type RetrievalResult } from '../retrieval/types';
+import { chunkKey, type RetrievedContext } from '../retrieval/types';
 import type { ReferenceItem } from '../types';
 
-export type RagStatus = 'IDLE' | 'LOCAL_SEARCH' | 'GENERATING';
+export type RagStatus = 'IDLE' | 'PLANNING' | 'LOCAL_SEARCH' | 'GENERATING';
 
 export interface ChatMessage {
   id: string;
@@ -18,6 +18,12 @@ export interface ChatMessage {
   evidence?: EvidenceItem[];
   /** 위 근거가 담긴 요청이 서버로 실제 나갔는지. 요청 전에 실패하면 false다. */
   evidenceSent?: boolean;
+  /** 논문 근거 없이 일반 지식으로 답한 경우(서버가 검색이 필요 없다고 판단). 근거 인용이 없다. */
+  noEvidence?: boolean;
+  /** 서버 계획에 따라 로컬 검색에 쓴 검색어. 서버로 다시 보내지 않는다(근거 전송 범위는 그대로). */
+  searchQueries?: string[];
+  /** 검색 계획을 받지 못해 질문 그대로 검색했는지. */
+  planFallback?: boolean;
 }
 
 export interface TrailNode {
@@ -52,7 +58,7 @@ export interface TrailChatStore {
 
 /** 전송 범위 고지(docs/02 §2.9, D-13, D-14). 질문과 검색된 근거 문단이 서버로 전송된다. */
 const DISCLOSURE =
-  '※ 질문하면 질문 내용과 로컬에서 검색한 근거 문단(참고문헌 서지정보 포함)이 생성 서버로 전송되고, 서버가 외부 LLM 제공자에 전달할 수 있습니다. 서버는 질문과 답변을 대화 이력으로 저장하며 근거 문단은 저장하지 않습니다.';
+  '※ 질문하면 먼저 질문 내용이 서버로 전송되어 검색 계획(검색어)을 만들고, 일반 개념 질문처럼 논문 근거가 필요 없으면 근거 없이 바로 답합니다. 근거가 필요하면 로컬에서 검색한 근거 문단(참고문헌 서지정보 포함)이 서버로 전송됩니다. 서버는 이 내용을 외부 LLM 제공자에 전달할 수 있고, 질문과 답변을 대화 이력으로 저장하며 근거 문단은 저장하지 않습니다.';
 
 function createTrailChatStore(): TrailChatStore {
   let messages = $state<ChatMessage[]>([
@@ -122,8 +128,11 @@ function createTrailChatStore(): TrailChatStore {
 
 
   /**
-   * 질문 처리: Trail 범위 로컬 검색 → 근거 payload 구성(D-13) → 생성 서버(/v1/chat) 스트리밍 답변.
-   * 로컬 검색에 실패하거나 근거가 없으면 서버를 호출하지 않는다.
+   * 질문 처리: 서버에 질문만 보내 검색 계획 수령(/v1/plan) → (검색이 필요하면) 계획대로 Trail 범위 로컬 검색
+   * → 근거 payload 구성(D-13) → 생성 서버(/v1/chat) 스트리밍 답변.
+   * - 계획이 근거 불필요(no_retrieval)면 같은 스트림으로 직접 답변을 받고 끝낸다(근거 전송 없음).
+   * - 계획을 받지 못하면(시간 초과, 오류, 해석 불가) 기존 방식(질문 그대로 top-5)으로 검색한다.
+   * 로컬 검색에 실패하거나 근거가 없으면 /v1/chat을 호출하지 않는다.
    */
   async function askQuestion(userPrompt: string): Promise<void> {
     const trimmedPrompt = userPrompt.trim();
@@ -145,14 +154,50 @@ function createTrailChatStore(): TrailChatStore {
     });
 
     try {
-      // 3. 로컬 검색: Trail 범위의 chunk를 질문과 가까운 순서로 찾는다. 이 단계는 서버로 아무것도 보내지 않는다.
+      // 3. 검색 계획: 질문만 서버로 보낸다. 근거·논문 정보는 보내지 않는다.
+      ragStatus = 'PLANNING';
+      const outcome = await requestPlan({
+        conversationId,
+        question: trimmedPrompt,
+        callbacks: {
+          onStatusChange: (status) => {
+            ragStatus = status;
+          },
+          onChunk: (chunk: string) => {
+            const answer = messages.find((m) => m.id === botMsgId);
+            if (answer) {
+              answer.noEvidence = true;
+              answer.content += chunk;
+            }
+          },
+        },
+      });
+
+      if (outcome.kind === 'direct') {
+        const answered = messages.find((m) => m.id === botMsgId);
+        if (answered && !answered.content.trim()) answered.content = '답변이 비어 있습니다. 다시 질문해 주세요.';
+        return;
+      }
+
+      // 4. 로컬 검색: Trail 범위의 chunk를 찾는다. 이 단계는 서버로 아무것도 보내지 않는다.
       ragStatus = 'LOCAL_SEARCH';
-      let retrieval: RetrievalResult;
+      let contexts: RetrievedContext[];
+      let searchQueries: string[] | undefined;
       try {
-        retrieval = await searchTrail(
-          trimmedPrompt,
-          trailNodes.map((node) => node.paperId)
-        );
+        if (outcome.kind === 'retrieve') {
+          // 초록은 현재 읽는 논문부터 붙인다.
+          const ids = trailNodes.map((node) => node.paperId);
+          const ordered = activePaperId ? [activePaperId, ...ids.filter((id) => id !== activePaperId)] : ids;
+          const result = await searchTrailByPlan(outcome.plan, ordered);
+          contexts = result.contexts;
+          searchQueries = outcome.plan.queries.map((q) => q.text);
+        } else {
+          const retrieval = await searchTrail(
+            trimmedPrompt,
+            trailNodes.map((node) => node.paperId)
+          );
+          contexts = retrieval.contexts;
+        }
       } catch (searchError: any) {
         // 로컬 검색 실패 시 서버로 대신 질의하지 않는다(서버 폴백은 D-1에 따라 두지 않는다).
         console.error('[trailChatStore] 로컬 검색 실패:', searchError);
@@ -165,8 +210,12 @@ function createTrailChatStore(): TrailChatStore {
         return;
       }
       const target = messages.find((m) => m.id === botMsgId);
+      if (target) {
+        if (searchQueries) target.searchQueries = searchQueries;
+        if (outcome.kind === 'fallback') target.planFallback = true;
+      }
 
-      if (retrieval.contexts.length === 0) {
+      if (contexts.length === 0) {
         // 근거가 없으면 서버 호출도 하지 않는다(빈 근거로 답변을 생성하지 않는다).
         if (target) {
           target.content =
@@ -176,7 +225,7 @@ function createTrailChatStore(): TrailChatStore {
       }
 
       // 4. 근거 payload 구성(D-13): 근거 chunk와, 그 chunk가 인용한 참고문헌의 서지정보만 담는다.
-      const paperIds = [...new Set(retrieval.contexts.map((c) => c.paperId))];
+      const paperIds = [...new Set(contexts.map((c) => c.paperId))];
       const papers = await Promise.all(paperIds.map((id) => globalPaperCache.getPaper(id)));
       const referencesByPaper = new Map<string, Record<string, ReferenceItem>>(
         paperIds.map((id, i): [string, Record<string, ReferenceItem>] => [
@@ -190,13 +239,13 @@ function createTrailChatStore(): TrailChatStore {
         conversationId,
         question: trimmedPrompt,
         turn: requestTurn,
-        contexts: retrieval.contexts,
+        contexts,
         referencesByPaper,
       });
 
       if (target) {
         target.evidence = toEvidenceItems(
-          retrieval.contexts,
+          contexts,
           new Map<string, string | undefined>(
             trailNodes.map((node): [string, string | undefined] => [node.paperId, node.title])
           ),
