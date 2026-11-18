@@ -339,7 +339,8 @@ function createTrailChatStore(): TrailChatStore {
           ),
           new Map<string, string>(
             chatPayload.evidence.map((e): [string, string] => [chunkKey(e), e.evidenceId])
-          )
+          ),
+          referencesByPaper
         );
       }
 
