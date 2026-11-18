@@ -3,6 +3,7 @@ import { globalPaperCache } from "../store/globalPaperCache";
 // ORT wasm은 확장에 포함해 배포한다(D-12). Transformers.js 기본값은 jsdelivr CDN이라 쓰지 않는다.
 import ortWasmUrl from "onnxruntime-web/ort-wasm-simd-threaded.wasm?url";
 import ortMjsUrl from "onnxruntime-web/ort-wasm-simd-threaded.mjs?url";
+import { filterSearchableChunks } from "./chunkFilter.ts";
 import { DenseRetriever, InMemoryEmbeddingStore } from "./dense.ts";
 import { TransformersEmbedder } from "./transformersEmbedder.ts";
 import type { RetrievalResult, Retriever } from "./types.ts";
@@ -50,12 +51,16 @@ export function getLocalRetriever(): Retriever {
   return retriever;
 }
 
-/** Trail 범위(paperIds)의 chunk를 IndexedDB에서 읽어 질문과 가까운 순서로 검색한다. 서버 전송은 없다. */
+/**
+ * Trail 범위(paperIds)의 chunk를 IndexedDB에서 읽어 질문과 가까운 순서로 검색한다. 서버 전송은 없다.
+ * 너무 짧은 chunk(제목형 라벨 등)는 검색 대상에서 뺀다(chunkFilter.ts).
+ */
 export async function searchTrail(
   text: string,
   paperIds: string[],
   topK: number = LOCAL_SEARCH_TOP_K
 ): Promise<RetrievalResult> {
-  const chunks: TrailChunk[] = await globalPaperCache.getChunksForTrail(paperIds);
+  const stored: TrailChunk[] = await globalPaperCache.getChunksForTrail(paperIds);
+  const chunks = filterSearchableChunks(stored);
   return getLocalRetriever().retrieve({ text, topK }, chunks);
 }
