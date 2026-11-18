@@ -91,3 +91,26 @@ class MakeGeneratorTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CompleteTest(unittest.IsolatedAsyncioTestCase):
+    async def test_complete_is_non_streaming_same_model(self):
+        captured = []
+        app = FastAPI()
+
+        @app.post("/v1/chat/completions")
+        async def completions(request: Request):
+            captured.append(await request.json())
+            return {
+                "id": "x", "object": "chat.completion", "created": 0, "model": "m",
+                "choices": [{"index": 0, "finish_reason": "stop",
+                             "message": {"role": "assistant", "content": '{"action":"no_retrieval"}', "reasoning": "생각"}}],
+            }
+
+        with live_server(app) as base:
+            gen = OpenAICompatibleGenerator(model="openai/gpt-oss-120b", api_key="k", base_url=base + "/v1")
+            text = await gen.complete([{"role": "user", "content": "q"}])
+        self.assertEqual(text, '{"action":"no_retrieval"}')  # reasoning은 포함하지 않는다
+        self.assertEqual(captured[0]["model"], "openai/gpt-oss-120b")
+        self.assertFalse(captured[0].get("stream"))
+        self.assertEqual(captured[0]["temperature"], 0)

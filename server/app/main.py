@@ -6,6 +6,7 @@
 - ALLOWED_ORIGINS: CORS 허용 출처(쉼표 구분, 예: `chrome-extension://<확장 ID>`). 비우면 CORS를 켜지 않는다.
 - MAX_HISTORY_TURNS: LLM 호출에 포함할 최근 턴 수의 상한. 기본 20(임시 값, 정책 미정).
 - MAX_HISTORY_CHARS: 포함할 이력의 글자 예산(질문+답변 합). 기본 6000(임시 값, 정책 미정). 먼저 걸리는 쪽이 적용된다.
+- PLAN_TIMEOUT_SECONDS: `/v1/plan`의 계획 생성 제한 시간. 기본 3.5(임시 값).
 
 설정은 환경변수가 우선하고, `.env` 파일(`server/.env` 또는 저장소 루트 `.env`)이 있으면 비어 있는 값만 채운다(D-19).
 `server/.env.example`을 복사해서 쓴다.
@@ -14,6 +15,7 @@
 """
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import os
@@ -26,14 +28,16 @@ from fastapi.responses import StreamingResponse
 
 from .auth import TokenStore
 from .generator import Generator, make_generator
-from .prompt import build_generation_input
-from .schemas import ChatRequest
+from .planner import Planner, make_planner
+from .prompt import build_direct_input, build_generation_input
+from .schemas import ChatRequest, PlanRequest
 from .store import ConversationStore, Turn
 
 logger = logging.getLogger("citetrail.server")
 
 DEFAULT_MAX_HISTORY_TURNS = 20
 DEFAULT_MAX_HISTORY_CHARS = 6000
+DEFAULT_PLAN_TIMEOUT_SECONDS = 3.5  # 임시 값. 계획이 늦으면 클라이언트가 기존 검색으로 대체한다.
 
 
 def _sse(payload: dict) -> str:
@@ -47,11 +51,14 @@ def create_app(
     allowed_origins: list[str] | None = None,
     max_history_turns: int = DEFAULT_MAX_HISTORY_TURNS,
     max_history_chars: int = DEFAULT_MAX_HISTORY_CHARS,
+    planner: Planner | None = None,
+    plan_timeout_seconds: float = DEFAULT_PLAN_TIMEOUT_SECONDS,
 ) -> FastAPI:
     app = FastAPI(title="Cite-Path-Tracer generation server")
     tokens = token_store or TokenStore()
     conversations = conversation_store or ConversationStore()
     gen = generator or make_generator(os.environ.get("GENERATOR", "stub"))
+    plan_with = planner or make_planner(gen)
 
     if allowed_origins:
         app.add_middleware(
@@ -113,6 +120,68 @@ def create_app(
             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
         )
 
+    @app.post("/v1/plan")
+    async def plan(request: PlanRequest, user_key: str = Depends(current_user)):
+        """질의 계획. 항상 SSE로 응답한다.
+
+        - 첫 이벤트 `{"plan": {...}}`.
+        - action이 `retrieve`면 `{"done": true}`로 끝낸다. 대화 이력에는 아무것도 쓰지 않는다
+          (근거를 붙여 `/v1/chat`으로 다시 올 때 질문이 한 번만 기록된다).
+        - action이 `no_retrieval`이면 같은 스트림에서 근거 없는 직접 답변을 이어 보내고, 질문·답변을 이력에 남긴다.
+        - 계획 실패(타임아웃, 해석 불가)는 `{"error": ...}`. 클라이언트는 기존 검색 흐름으로 대체한다.
+        """
+        history = conversations.history(
+            user_key, request.conversationId, max_history_turns, max_history_chars
+        )
+        logger.info(
+            "plan conversation=%s question_chars=%d history_turns=%d planner=%s",
+            request.conversationId,
+            len(request.question),
+            len(history),
+            plan_with.name,
+        )
+
+        async def events() -> AsyncIterator[str]:
+            try:
+                result = await asyncio.wait_for(
+                    plan_with.plan(request.question, history), timeout=plan_timeout_seconds
+                )
+            except Exception as exc:  # 타임아웃 포함. 질문 본문이 섞일 수 있어 예외 메시지는 남기지 않는다.
+                logger.error("plan failed: %s", type(exc).__name__)
+                yield _sse({"error": "검색 계획을 만들지 못했습니다."})
+                return
+            logger.info(
+                "plan result action=%s queries=%d scopes=%s",
+                result.action,
+                len(result.queries),
+                ",".join(q.scope for q in result.queries),
+            )
+            yield _sse({"plan": result.to_json()})
+            if result.action != "no_retrieval":
+                yield _sse({"done": True})
+                return
+            parts: list[str] = []
+            try:
+                async for piece in gen.stream(build_direct_input(request.question, history)):
+                    parts.append(piece)
+                    yield _sse({"chunk": piece})
+            except Exception as exc:
+                logger.error("direct generation failed: %s", type(exc).__name__)
+                yield _sse({"error": "답변을 생성하는 중 오류가 발생했습니다."})
+                return
+            answer = "".join(parts)
+            if answer.strip():
+                conversations.append(
+                    user_key, request.conversationId, Turn(request.question, answer)
+                )
+            yield _sse({"done": True})
+
+        return StreamingResponse(
+            events(),
+            media_type="text/event-stream",
+            headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        )
+
     return app
 
 
@@ -133,7 +202,13 @@ def _app_from_env() -> FastAPI:
     origins = [o.strip() for o in os.environ.get("ALLOWED_ORIGINS", "").split(",") if o.strip()]
     turns = int(os.environ.get("MAX_HISTORY_TURNS", DEFAULT_MAX_HISTORY_TURNS))
     chars = int(os.environ.get("MAX_HISTORY_CHARS", DEFAULT_MAX_HISTORY_CHARS))
-    return create_app(allowed_origins=origins or None, max_history_turns=turns, max_history_chars=chars)
+    plan_timeout = float(os.environ.get("PLAN_TIMEOUT_SECONDS", DEFAULT_PLAN_TIMEOUT_SECONDS))
+    return create_app(
+        allowed_origins=origins or None,
+        max_history_turns=turns,
+        max_history_chars=chars,
+        plan_timeout_seconds=plan_timeout,
+    )
 
 
 app = _app_from_env()
