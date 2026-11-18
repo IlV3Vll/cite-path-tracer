@@ -1,5 +1,6 @@
 <script>
   import { tick } from 'svelte';
+  import { evidenceNumber, resolveEvidence, splitCitations } from '../citations.ts';
 
   /**
    * @typedef {{ evidenceId: string, paperId: string, paperTitle: string, chunkId: string, sectionHeading?: string, rank: number, score: number, preview: string, source?: 'abstract' }} EvidenceItem
@@ -8,13 +9,23 @@
 
   /**
    * @type {{
-   *   messages: MessageItem[]
+   *   messages: MessageItem[],
+   *   onLocate?: (item: EvidenceItem) => void
    * }}
    */
-  let { messages = [] } = $props();
+  let { messages = [], onLocate = () => {} } = $props();
 
   /** @type {HTMLDivElement | undefined} */
   let listElement = $state();
+
+  /** 근거 창(details)이 열린 메시지. 사용자가 직접 여닫은 것도 여기에 반영된다. @type {Record<string, boolean>} */
+  let openMap = $state({});
+  /** 배지를 눌러 이동한 근거 줄을 잠깐 강조한다. */
+  let flashKey = $state('');
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let flashTimer;
+  /** 배지 위에 커서를 올렸을 때의 세부 내용 위치. @type {{ item: EvidenceItem, left: number, width: number, top?: number, bottom?: number } | null} */
+  let hover = $state(null);
 
   $effect(() => {
     // messages 배열의 변경을 추적
@@ -27,19 +38,73 @@
       });
     }
   });
+
+  /**
+   * @param {string} messageId
+   * @param {string} evidenceId
+   */
+  function evidenceKey(messageId, evidenceId) {
+    return `${messageId}:${evidenceId}`;
+  }
+
+  /**
+   * 배지 클릭: 근거 창을 열고 그 줄로 이동해 강조한다.
+   * @param {string} messageId 근거가 들어 있는 메시지
+   * @param {string} evidenceId
+   */
+  async function showEvidence(messageId, evidenceId) {
+    hover = null;
+    openMap[messageId] = true;
+    const key = evidenceKey(messageId, evidenceId);
+    flashKey = key;
+    await tick();
+    const row = listElement
+      ? Array.from(listElement.querySelectorAll('[data-ev]')).find((el) => /** @type {HTMLElement} */ (el).dataset.ev === key)
+      : undefined;
+    row?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    clearTimeout(flashTimer);
+    flashTimer = setTimeout(() => {
+      if (flashKey === key) flashKey = '';
+    }, 2000);
+  }
+
+  /**
+   * @param {Event} event
+   * @param {EvidenceItem} item
+   */
+  function showHover(event, item) {
+    const rect = /** @type {HTMLElement} */ (event.currentTarget).getBoundingClientRect();
+    const width = Math.min(320, window.innerWidth - 16);
+    const left = Math.min(Math.max(8, rect.left), Math.max(8, window.innerWidth - width - 8));
+    // 아래 공간이 모자라면 배지 위쪽에 띄운다.
+    hover =
+      window.innerHeight - rect.bottom > 170
+        ? { item, left, width, top: rect.bottom + 6 }
+        : { item, left, width, bottom: window.innerHeight - rect.top + 6 };
+  }
+
+  function hideHover() {
+    hover = null;
+  }
+
+  /** @param {KeyboardEvent} event @param {EvidenceItem} item */
+  function onRowKey(event, item) {
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      onLocate(item);
+    }
+  }
 </script>
 
 <div class="message-list" bind:this={listElement}>
   {#each messages as msg (msg.id)}
     <div class="message {msg.role === 'user' ? 'msg-user' : 'msg-bot'}">
-      <div class="bubble-content">
-        {msg.content}
-      </div>
+      <div class="bubble-content">{#if msg.role === 'bot'}{#each splitCitations(msg.content.trim()) as seg}{#if seg.kind === 'text'}{seg.text}{:else}{@const found = resolveEvidence(seg.evidenceId, msg.id, messages)}{#if found}<button type="button" class="cite-badge" aria-label={`근거 ${evidenceNumber(seg.evidenceId)}번`} onclick={() => showEvidence(found.messageId, seg.evidenceId)} onmouseenter={(e) => showHover(e, found.item)} onmouseleave={hideHover} onfocus={(e) => showHover(e, found.item)} onblur={hideHover}>{evidenceNumber(seg.evidenceId)}</button>{:else}<span class="cite-badge unknown" title="이 근거는 현재 대화의 근거 목록에 없습니다">{evidenceNumber(seg.evidenceId)}</span>{/if}{/if}{/each}{:else}{msg.content.trim()}{/if}</div>
       {#if msg.noEvidence}
         <div class="evidence-note">논문 근거 없이 일반 지식으로 답한 내용입니다.</div>
       {/if}
       {#if msg.evidence && msg.evidence.length > 0}
-        <details class="evidence">
+        <details class="evidence" bind:open={openMap[msg.id]}>
           <summary>
             {msg.evidenceSent
               ? `서버로 보낸 근거 ${msg.evidence.length}건`
@@ -50,22 +115,50 @@
           {:else if msg.planFallback}
             <div class="evidence-note">검색 계획을 받지 못해 질문 그대로 검색했습니다.</div>
           {/if}
-          <ol>
+          <ul class="evidence-list">
             {#each msg.evidence as item (item.paperId + '#' + item.chunkId)}
-              <li>
-                <div class="evidence-meta">
-                  [{item.evidenceId}] {item.paperTitle}{item.sectionHeading ? ` · ${item.sectionHeading}` : ''}
-                  <span class="evidence-score">{item.source === 'abstract' ? '초록' : `유사도 ${item.score.toFixed(3)}`}</span>
+              <li class="evidence-row" class:flash={flashKey === evidenceKey(msg.id, item.evidenceId)} data-ev={evidenceKey(msg.id, item.evidenceId)}>
+                <div
+                  class="evidence-open"
+                  role="button"
+                  tabindex="0"
+                  title="클릭하면 논문 페이지의 이 위치로 이동합니다"
+                  onclick={() => onLocate(item)}
+                  onkeydown={(e) => onRowKey(e, item)}
+                >
+                  <span class="ev-num">{evidenceNumber(item.evidenceId)}</span>
+                  <div class="ev-body">
+                    <div class="evidence-meta">
+                      {item.paperTitle}{item.sectionHeading ? ` · ${item.sectionHeading}` : ''}
+                      <span class="evidence-score">{item.source === 'abstract' ? '초록' : `유사도 ${item.score.toFixed(3)}`}</span>
+                    </div>
+                    <div class="evidence-text">{item.preview}</div>
+                  </div>
                 </div>
-                <div class="evidence-text">{item.preview}</div>
               </li>
             {/each}
-          </ol>
+          </ul>
         </details>
       {/if}
     </div>
   {/each}
 </div>
+
+{#if hover}
+  <div
+    class="cite-tooltip"
+    role="tooltip"
+    style:left="{hover.left}px"
+    style:width="{hover.width}px"
+    style:top={hover.top !== undefined ? `${hover.top}px` : undefined}
+    style:bottom={hover.bottom !== undefined ? `${hover.bottom}px` : undefined}
+  >
+    <div class="tip-title">{hover.item.paperTitle}{hover.item.sectionHeading ? ` · ${hover.item.sectionHeading}` : ''}</div>
+    <div class="tip-meta">{hover.item.source === 'abstract' ? '초록' : `유사도 ${hover.item.score.toFixed(3)}`}</div>
+    <div class="tip-text">{hover.item.preview}</div>
+    <div class="tip-hint">클릭하면 아래 근거 목록의 해당 줄로 이동합니다</div>
+  </div>
+{/if}
 
 <style>
   .message-list {
@@ -83,7 +176,38 @@
     font-size: 13px;
     line-height: 1.5;
     word-break: break-word;
+  }
+  /* 줄바꿈 보존은 본문에만 건다. 말풍선 전체에 걸면 템플릿의 공백 텍스트 노드가 빈 줄로 그려진다. */
+  .bubble-content {
     white-space: pre-wrap;
+  }
+  .cite-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 17px;
+    height: 17px;
+    padding: 0 5px;
+    margin: 0 1px;
+    border: none;
+    border-radius: 9px;
+    background: #e0e7ff;
+    color: #3730a3;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1;
+    vertical-align: 1px;
+    cursor: pointer;
+  }
+  .cite-badge:hover,
+  .cite-badge:focus-visible {
+    background: #c7d2fe;
+    outline: none;
+  }
+  .cite-badge.unknown {
+    background: #f1f5f9;
+    color: #94a3b8;
+    cursor: default;
   }
   .evidence {
     margin-top: 8px;
@@ -94,12 +218,49 @@
   .evidence summary {
     cursor: pointer;
   }
-  .evidence ol {
+  .evidence-list {
     margin: 6px 0 0;
-    padding-left: 18px;
+    padding: 0;
+    list-style: none;
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 4px;
+  }
+  .evidence-row {
+    border-radius: 6px;
+    transition: background-color 0.4s;
+  }
+  .evidence-row.flash {
+    background: #fef3c7;
+  }
+  .evidence-open {
+    display: flex;
+    gap: 8px;
+    padding: 4px 6px;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .evidence-open:hover,
+  .evidence-open:focus-visible {
+    background: #f1f5f9;
+    outline: none;
+  }
+  .ev-num {
+    flex: none;
+    min-width: 17px;
+    height: 17px;
+    padding: 0 5px;
+    border-radius: 9px;
+    background: #e0e7ff;
+    color: #3730a3;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 17px;
+    text-align: center;
+    box-sizing: border-box;
+  }
+  .ev-body {
+    min-width: 0;
   }
   .evidence-note {
     margin-top: 6px;
@@ -117,6 +278,34 @@
   }
   .evidence-text {
     color: #334155;
+  }
+  .cite-tooltip {
+    position: fixed;
+    z-index: 10;
+    box-sizing: border-box;
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: #1e293b;
+    color: #f8fafc;
+    font-size: 12px;
+    line-height: 1.45;
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.25);
+    pointer-events: none;
+  }
+  .tip-title {
+    font-weight: 700;
+  }
+  .tip-meta {
+    margin: 1px 0 4px;
+    color: #cbd5e1;
+  }
+  .tip-text {
+    color: #e2e8f0;
+  }
+  .tip-hint {
+    margin-top: 5px;
+    font-size: 11px;
+    color: #94a3b8;
   }
   .msg-user {
     align-self: flex-end;
