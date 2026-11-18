@@ -1,6 +1,6 @@
 <script>
   /**
-   * @typedef {'IDLE' | 'LOCAL_SEARCH' | 'GENERATING'} RagStatus
+   * @typedef {'IDLE' | 'PLANNING' | 'LOCAL_SEARCH' | 'GENERATING'} RagStatus
    */
 
   /**
@@ -12,6 +12,7 @@
 
   /** @type {Record<string, string>} */
   const statusMap = {
+    PLANNING: '🧭 검색 계획을 세우는 중...',
     LOCAL_SEARCH: '🔎 로컬에서 근거를 검색하는 중...',
     GENERATING: '✍️ 답변 생성 중...'
   };

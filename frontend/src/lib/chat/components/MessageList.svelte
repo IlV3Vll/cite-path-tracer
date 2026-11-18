@@ -2,8 +2,8 @@
   import { tick } from 'svelte';
 
   /**
-   * @typedef {{ evidenceId: string, paperId: string, paperTitle: string, chunkId: string, sectionHeading?: string, rank: number, score: number, preview: string }} EvidenceItem
-   * @typedef {{ id: string, role: 'user' | 'bot', content: string, evidence?: EvidenceItem[], evidenceSent?: boolean }} MessageItem
+   * @typedef {{ evidenceId: string, paperId: string, paperTitle: string, chunkId: string, sectionHeading?: string, rank: number, score: number, preview: string, source?: 'abstract' }} EvidenceItem
+   * @typedef {{ id: string, role: 'user' | 'bot', content: string, evidence?: EvidenceItem[], evidenceSent?: boolean, noEvidence?: boolean, searchQueries?: string[], planFallback?: boolean }} MessageItem
    */
 
   /**
@@ -35,6 +35,9 @@
       <div class="bubble-content">
         {msg.content}
       </div>
+      {#if msg.noEvidence}
+        <div class="evidence-note">논문 근거 없이 일반 지식으로 답한 내용입니다.</div>
+      {/if}
       {#if msg.evidence && msg.evidence.length > 0}
         <details class="evidence">
           <summary>
@@ -42,12 +45,17 @@
               ? `서버로 보낸 근거 ${msg.evidence.length}건`
               : `검색된 근거 ${msg.evidence.length}건 (서버로 전송되지 않음)`}
           </summary>
+          {#if msg.searchQueries && msg.searchQueries.length > 0}
+            <div class="evidence-note">검색어: {msg.searchQueries.join(' · ')}</div>
+          {:else if msg.planFallback}
+            <div class="evidence-note">검색 계획을 받지 못해 질문 그대로 검색했습니다.</div>
+          {/if}
           <ol>
             {#each msg.evidence as item (item.paperId + '#' + item.chunkId)}
               <li>
                 <div class="evidence-meta">
                   [{item.evidenceId}] {item.paperTitle}{item.sectionHeading ? ` · ${item.sectionHeading}` : ''}
-                  <span class="evidence-score">유사도 {item.score.toFixed(3)}</span>
+                  <span class="evidence-score">{item.source === 'abstract' ? '초록' : `유사도 ${item.score.toFixed(3)}`}</span>
                 </div>
                 <div class="evidence-text">{item.preview}</div>
               </li>
@@ -92,6 +100,12 @@
     display: flex;
     flex-direction: column;
     gap: 6px;
+  }
+  .evidence-note {
+    margin-top: 6px;
+    font-size: 12px;
+    color: #64748b;
+    white-space: normal;
   }
   .evidence-meta {
     font-weight: 600;
