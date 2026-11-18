@@ -42,6 +42,7 @@ DEFAULT_LLM_MODEL = "openai/gpt-oss-120b"
 DEFAULT_LLM_BASE_URL = "https://api.groq.com/openai/v1"
 PLANNER_MAX_TOKENS = 1024
 TOKEN_PARAMS = ("max_tokens", "max_completion_tokens")
+SERVICE_TIERS = ("auto", "default", "flex", "priority")
 
 
 class OpenAICompatibleGenerator:
@@ -60,9 +61,13 @@ class OpenAICompatibleGenerator:
         token_param: str = "max_tokens",
         send_temperature: bool = True,
         temperature_override: float | None = None,
+        service_tier: str | None = None,
+        flex_fallback: bool = False,
     ) -> None:
         if token_param not in TOKEN_PARAMS:
             raise ValueError(f"token_param은 {TOKEN_PARAMS} 중 하나여야 합니다: {token_param!r}")
+        if service_tier is not None and service_tier not in SERVICE_TIERS:
+            raise ValueError(f"service_tier는 {SERVICE_TIERS} 중 하나여야 합니다: {service_tier!r}")
         if client is None:
             from openai import AsyncOpenAI  # 지연 import: stub만 쓸 때는 SDK가 없어도 된다
 
@@ -74,6 +79,8 @@ class OpenAICompatibleGenerator:
         self._token_param = token_param
         self._send_temperature = send_temperature
         self._temperature_override = temperature_override
+        self._service_tier = service_tier
+        self._flex_fallback = flex_fallback
 
     def request_params(self, max_tokens: int, temperature: float) -> dict[str, Any]:
         """제공자별 파라미터 차이를 한 곳에서 처리한다. 일부 모델(OpenAI 신형 등)은 `max_tokens` 대신
@@ -82,10 +89,26 @@ class OpenAICompatibleGenerator:
         params: dict[str, Any] = {self._token_param: max_tokens}
         if self._send_temperature:
             params["temperature"] = temperature if self._temperature_override is None else self._temperature_override
+        if self._service_tier:
+            params["service_tier"] = self._service_tier
         return params
 
+    async def _create(self, **kwargs: Any) -> Any:
+        """chat completions 호출. Flex에서 자원 부족(429)이면, 설정했을 때만 같은 요청을 표준 처리로 한 번 다시 보낸다.
+
+        Flex의 429는 과금되지 않지만 표준으로 재시도하면 표준 단가가 든다. 사용자가 보는 경로(답변 스트리밍)에서
+        Flex를 쓰면 느려지므로 오프라인 평가용이다(`LLM_SERVICE_TIER=flex`). 기본값은 서비스 등급을 보내지 않는다.
+        """
+        try:
+            return await self._client.chat.completions.create(**kwargs)
+        except Exception as exc:
+            if not (self._flex_fallback and self._service_tier == "flex" and getattr(exc, "status_code", None) == 429):
+                raise
+        kwargs.pop("service_tier", None)
+        return await self._client.chat.completions.create(**kwargs)
+
     async def stream(self, generation: GenerationInput) -> AsyncIterator[str]:
-        response = await self._client.chat.completions.create(
+        response = await self._create(
             model=self._model,
             messages=generation.messages,
             stream=True,
@@ -105,7 +128,7 @@ class OpenAICompatibleGenerator:
 
         추론 모델은 reasoning 토큰도 max_tokens를 쓰므로 답변 생성보다 작게 잡되 너무 작지 않게 둔다(임시 값).
         """
-        response = await self._client.chat.completions.create(
+        response = await self._create(
             model=self._model,
             messages=messages,
             stream=False,
@@ -141,6 +164,8 @@ def make_generator(name: str) -> Generator:
             api_key=api_key,
             base_url=os.environ.get("LLM_BASE_URL") or DEFAULT_LLM_BASE_URL,
             token_param=os.environ.get("LLM_TOKEN_PARAM") or "max_tokens",
+            service_tier=(os.environ.get("LLM_SERVICE_TIER") or "").strip().lower() or None,
+            flex_fallback=(os.environ.get("LLM_FLEX_FALLBACK") or "").strip().lower() in ("1", "true", "yes"),
             **_temperature_options(os.environ.get("LLM_TEMPERATURE")),
         )
     raise ValueError(f"지원하지 않는 생성기: {name!r} ('stub', 'openai')")
