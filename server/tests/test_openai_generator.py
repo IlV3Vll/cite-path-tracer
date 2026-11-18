@@ -64,6 +64,39 @@ class OpenAICompatibleGeneratorTest(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(sent["body"]["stream"])
 
 
+class RequestParamsTest(unittest.TestCase):
+    def gen(self, **kw):
+        return OpenAICompatibleGenerator(model="m", api_key="k", base_url="http://localhost:9/v1", **kw)
+
+    def test_default_keeps_existing_behavior(self):
+        self.assertEqual(self.gen().request_params(100, 0), {"max_tokens": 100, "temperature": 0})
+
+    def test_max_completion_tokens_and_no_temperature(self):
+        gen = self.gen(token_param="max_completion_tokens", send_temperature=False)
+        self.assertEqual(gen.request_params(100, 0), {"max_completion_tokens": 100})
+
+    def test_rejects_unknown_token_param(self):
+        with self.assertRaises(ValueError):
+            self.gen(token_param="max_new_tokens")
+
+    def test_temperature_override_applies_to_every_call(self):
+        gen = self.gen(token_param="max_completion_tokens", temperature_override=1)
+        self.assertEqual(gen.request_params(100, 0), {"max_completion_tokens": 100, "temperature": 1})
+
+    def test_env_configures_options(self):
+        env = {"LLM_API_KEY": "k", "LLM_TOKEN_PARAM": "max_completion_tokens", "LLM_TEMPERATURE": "1"}
+        with mock.patch.dict(os.environ, env, clear=True):
+            gen = make_generator("openai")
+        self.assertEqual(gen.request_params(5, 0), {"max_completion_tokens": 5, "temperature": 1.0})
+        with mock.patch.dict(os.environ, {"LLM_API_KEY": "k", "LLM_TEMPERATURE": "omit"}, clear=True):
+            self.assertEqual(make_generator("openai").request_params(5, 0), {"max_tokens": 5})
+        with mock.patch.dict(os.environ, {"LLM_API_KEY": "k"}, clear=True):
+            self.assertEqual(make_generator("openai").request_params(5, 0), {"max_tokens": 5, "temperature": 0})
+        with mock.patch.dict(os.environ, {"LLM_API_KEY": "k", "LLM_TEMPERATURE": "abc"}, clear=True):
+            with self.assertRaises(ValueError):
+                make_generator("openai")
+
+
 class MakeGeneratorTest(unittest.TestCase):
     def test_stub(self):
         self.assertEqual(make_generator("stub").name, "stub")
@@ -89,9 +122,6 @@ class MakeGeneratorTest(unittest.TestCase):
             make_generator("nope")
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class CompleteTest(unittest.IsolatedAsyncioTestCase):
     async def test_complete_is_non_streaming_same_model(self):
@@ -114,3 +144,20 @@ class CompleteTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(captured[0]["model"], "openai/gpt-oss-120b")
         self.assertFalse(captured[0].get("stream"))
         self.assertEqual(captured[0]["temperature"], 0)
+
+
+    async def test_complete_and_stream_use_configured_parameters(self):
+        captured = []
+        with live_server(fake_provider(captured)) as base:
+            gen = OpenAICompatibleGenerator(
+                model="m", api_key="k", base_url=base + "/v1", token_param="max_completion_tokens", send_temperature=False
+            )
+            _ = [p async for p in gen.stream(GenerationInput(messages=[{"role": "user", "content": "q"}], evidence_ids=[]))]
+        body = captured[0]["body"]
+        self.assertEqual(body["max_completion_tokens"], 4096)
+        self.assertNotIn("max_tokens", body)
+        self.assertNotIn("temperature", body)
+
+
+if __name__ == "__main__":
+    unittest.main()
