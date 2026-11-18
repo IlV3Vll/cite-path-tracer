@@ -7,6 +7,9 @@
 - MAX_HISTORY_TURNS: LLM 호출에 포함할 최근 턴 수의 상한. 기본 20(임시 값, 정책 미정).
 - MAX_HISTORY_CHARS: 포함할 이력의 글자 예산(질문+답변 합). 기본 6000(임시 값, 정책 미정). 먼저 걸리는 쪽이 적용된다.
 
+설정은 환경변수가 우선하고, `.env` 파일(`server/.env` 또는 저장소 루트 `.env`)이 있으면 비어 있는 값만 채운다(D-19).
+`server/.env.example`을 복사해서 쓴다.
+
 로그에는 질문, 근거 본문, 참고문헌 메타데이터를 남기지 않는다(D-14). 개수와 길이만 남긴다.
 """
 from __future__ import annotations
@@ -16,6 +19,7 @@ import logging
 import os
 from collections.abc import AsyncIterator
 
+from dotenv import find_dotenv, load_dotenv
 from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
@@ -112,7 +116,20 @@ def create_app(
     return app
 
 
+def load_env_file(path: str | None = None) -> str | None:
+    """`.env`를 읽어 환경변수를 채운다. 이미 설정된 환경변수는 덮어쓰지 않는다(호스팅 환경의 값이 우선).
+
+    path가 없으면 이 파일 위치에서 위로 올라가며 찾는다(server/.env, 저장소 루트 .env). 찾은 경로를 돌려준다.
+    """
+    found = path or find_dotenv()
+    if not found:
+        return None
+    load_dotenv(found, override=False)
+    return found
+
+
 def _app_from_env() -> FastAPI:
+    load_env_file()
     origins = [o.strip() for o in os.environ.get("ALLOWED_ORIGINS", "").split(",") if o.strip()]
     turns = int(os.environ.get("MAX_HISTORY_TURNS", DEFAULT_MAX_HISTORY_TURNS))
     chars = int(os.environ.get("MAX_HISTORY_CHARS", DEFAULT_MAX_HISTORY_CHARS))
