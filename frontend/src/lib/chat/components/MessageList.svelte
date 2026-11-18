@@ -1,9 +1,11 @@
 <script>
   import { tick } from 'svelte';
   import { evidenceNumber, resolveEvidence, splitCitations } from '../citations.ts';
+  import { referenceOpenTarget } from '../../retrieval/evidence.ts';
 
   /**
-   * @typedef {{ evidenceId: string, paperId: string, paperTitle: string, chunkId: string, sectionHeading?: string, rank: number, score: number, preview: string, source?: 'abstract' }} EvidenceItem
+   * @typedef {{ refKey: string, title: string, authors: string[], year?: string, link?: string }} EvidenceReference
+   * @typedef {{ evidenceId: string, paperId: string, paperTitle: string, chunkId: string, sectionHeading?: string, rank: number, score: number, preview: string, source?: 'abstract', references?: EvidenceReference[] }} EvidenceItem
    * @typedef {{ id: string, role: 'user' | 'bot', content: string, evidence?: EvidenceItem[], evidenceSent?: boolean, noEvidence?: boolean, searchQueries?: string[], planFallback?: boolean, planFallbackReason?: string }} MessageItem
    */
 
@@ -135,6 +137,35 @@
                     <div class="evidence-text">{item.preview}</div>
                   </div>
                 </div>
+                {#if item.references && item.references.length > 0}
+                  <details class="ev-refs">
+                    <summary>이 근거가 인용한 문헌 {item.references.length}건</summary>
+                    <ul class="ev-ref-list">
+                      {#each item.references as ref (ref.refKey)}
+                        {@const target = referenceOpenTarget(ref)}
+                        <li>
+                          {#if target}
+                            <a
+                              class="ev-ref"
+                              href={target.href}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title={target.kind === 'direct'
+                                ? '인용 문헌 링크 (새 탭에서 열기)'
+                                : '링크를 찾지 못해 arXiv에서 제목으로 검색합니다 (새 탭에서 열기)'}
+                            >
+                              <span class="ev-ref-title">{ref.title}{ref.year ? ` (${ref.year})` : ''}</span>
+                              <span class="ev-ref-kind" aria-hidden="true">{target.kind === 'direct' ? '↗' : '🔍'}</span>
+                            </a>
+                          {:else}
+                            <span class="ev-ref nolink"><span class="ev-ref-title">{ref.title}{ref.year ? ` (${ref.year})` : ''}</span></span>
+                          {/if}
+                          {#if ref.authors.length > 0}<div class="ev-ref-authors">{ref.authors.join(', ')}</div>{/if}
+                        </li>
+                      {/each}
+                    </ul>
+                  </details>
+                {/if}
               </li>
             {/each}
           </ul>
@@ -244,6 +275,43 @@
   .evidence-open:focus-visible {
     background: #f1f5f9;
     outline: none;
+  }
+  .ev-refs {
+    margin: 2px 0 4px 31px;
+    font-size: 11px;
+    color: #475569;
+  }
+  .ev-refs summary {
+    cursor: pointer;
+    color: #3730a3;
+  }
+  .ev-ref-list {
+    margin: 4px 0 0;
+    padding: 0;
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .ev-ref {
+    display: inline-flex;
+    gap: 4px;
+    align-items: baseline;
+    color: #1d4ed8;
+    text-decoration: none;
+  }
+  .ev-ref:hover,
+  .ev-ref:focus-visible {
+    text-decoration: underline;
+  }
+  .ev-ref.nolink {
+    color: #475569;
+  }
+  .ev-ref-kind {
+    flex: none;
+  }
+  .ev-ref-authors {
+    color: #64748b;
   }
   .ev-num {
     flex: none;
