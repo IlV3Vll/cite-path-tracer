@@ -1,6 +1,6 @@
 import type { ChatPayload } from './chatPayload';
-import { parsePlan, type QueryPlan } from './queryPlan';
-import { consumeSse, type ChatEvent } from './sse';
+import { parsePlan, type QueryPlan } from './queryPlan.ts';
+import { consumeSse, type ChatEvent } from './sse.ts';
 
 export type RagStatus = 'IDLE' | 'PLANNING' | 'LOCAL_SEARCH' | 'GENERATING';
 
@@ -12,6 +12,8 @@ export interface StreamCallbacks {
   onStatusChange?: (status: RagStatus) => void;
   /** /v1/chat 요청이 서버에 도달해 HTTP 응답(401·5xx 포함)을 받은 뒤 호출한다(재시도 때 다시 호출될 수 있다). 주소 미설정, 세션 발급 실패, 네트워크·CORS 오류로 응답이 없으면 호출되지 않는다. */
   onRequestSent?: () => void;
+  /** 서버가 토큰을 거절해(401) 세션을 새로 발급받은 뒤 호출한다. 서버 재시작 등으로 서버에 쌓인 대화 이력이 사라졌다는 뜻이다. */
+  onSessionReset?: () => void;
 }
 
 // 서버 주소는 빌드 환경변수로 주입한다 (frontend/.env.example 참고).
@@ -68,8 +70,11 @@ async function clearSession(): Promise<void> {
   }
 }
 
-async function issueSession(baseUrl: string): Promise<string> {
-  const response = await fetch(`${baseUrl}/v1/session`, { method: 'POST' });
+async function issueSession(baseUrl: string, timeoutMs?: number): Promise<string> {
+  const response = await fetch(`${baseUrl}/v1/session`, {
+    method: 'POST',
+    signal: timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined,
+  });
   if (!response.ok) {
     throw new Error(`세션 발급 실패 (${response.status}): ${response.statusText}`);
   }
@@ -101,20 +106,29 @@ async function postJson(
 /**
  * 세션 토큰으로 POST한다. 401이면 서버가 재시작되었거나 토큰이 지워진 경우라 새로 발급받아 한 번만 재시도한다
  * (이전 대화는 이어지지 않는다). HTTP 응답을 받을 때마다 onResponse를 호출한다(재시도 때 다시 호출될 수 있다).
+ *
+ * 요청 시도마다 `newSignal()`로 새 중단 신호를 받는다. 호출 측이 시도마다 제한 시간을 새로 시작할 수 있게 하려는 것이며,
+ * 세션 발급·재발급 시간은 어느 시도의 제한 시간에도 들어가지 않는다(대신 `sessionTimeoutMs`로 따로 제한한다).
  */
 async function postWithSession(
   baseUrl: string,
   path: string,
   body: unknown,
-  options: { signal?: AbortSignal; onResponse?: () => void } = {}
+  options: {
+    newSignal?: () => AbortSignal;
+    sessionTimeoutMs?: number;
+    onResponse?: () => void;
+    onSessionReset?: () => void;
+  } = {}
 ): Promise<Response> {
-  let token = (await loadSession(baseUrl)) ?? (await issueSession(baseUrl));
-  let response = await postJson(baseUrl, path, token, body, options.signal);
+  let token = (await loadSession(baseUrl)) ?? (await issueSession(baseUrl, options.sessionTimeoutMs));
+  let response = await postJson(baseUrl, path, token, body, options.newSignal?.());
   options.onResponse?.();
   if (response.status === 401) {
     await clearSession();
-    token = await issueSession(baseUrl);
-    response = await postJson(baseUrl, path, token, body, options.signal);
+    token = await issueSession(baseUrl, options.sessionTimeoutMs);
+    options.onSessionReset?.();
+    response = await postJson(baseUrl, path, token, body, options.newSignal?.());
     options.onResponse?.();
   }
   return response;
@@ -159,6 +173,7 @@ export async function sendChat({
   const baseUrl = getApiBaseUrl();
   const response = await postWithSession(baseUrl, '/v1/chat', payload, {
     onResponse: callbacks.onRequestSent,
+    onSessionReset: callbacks.onSessionReset,
   });
   if (!response.ok) {
     throw new Error(`서버 응답 에러 (${response.status}): ${response.statusText}`);
@@ -195,6 +210,8 @@ export type PlanOutcome =
 /**
  * 질문만 서버로 보내 검색 계획을 받는다(`POST /v1/plan`, docs/02 §2.9). 근거·논문 정보는 보내지 않는다.
  * 계획을 받기까지만 시간 제한(`timeoutMs`)을 두고, 계획이 `no_retrieval`이면 이어지는 직접 답변은 제한 없이 스트리밍한다.
+ * 제한 시간은 요청 시도마다 새로 시작한다. 서버 재시작 뒤 401로 세션을 다시 발급받는 시간은 제한 시간에 포함하지 않으므로,
+ * 복구 뒤의 계획 요청도 온전한 제한 시간을 갖는다(세션 발급 자체는 같은 길이로 따로 제한한다).
  * 계획 단계의 실패는 던지지 않고 fallback으로 돌려준다. 직접 답변 도중의 오류만 던진다.
  */
 export async function requestPlan({
@@ -202,23 +219,36 @@ export async function requestPlan({
   question,
   callbacks,
   timeoutMs = PLAN_TIMEOUT_MS,
+  baseUrl,
 }: {
   conversationId: string;
   question: string;
-  callbacks: Pick<StreamCallbacks, 'onChunk' | 'onStatusChange'>;
+  callbacks: Pick<StreamCallbacks, 'onChunk' | 'onStatusChange' | 'onSessionReset'>;
   timeoutMs?: number;
+  /** 지정하지 않으면 빌드 환경변수(`VITE_API_BASE_URL`)를 쓴다. 테스트에서 주입한다. */
+  baseUrl?: string;
 }): Promise<PlanOutcome> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  let controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let timedOut = false;
+  const startAttempt = (): AbortSignal => {
+    clearTimeout(timer);
+    controller = new AbortController();
+    timedOut = false;
+    timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, timeoutMs);
+    return controller.signal;
+  };
   let plan: QueryPlan | null = null;
   let events: AsyncGenerator<ChatEvent> | null = null;
   try {
-    const baseUrl = getApiBaseUrl();
     const response = await postWithSession(
-      baseUrl,
+      baseUrl ?? getApiBaseUrl(),
       '/v1/plan',
       { conversationId, question },
-      { signal: controller.signal }
+      { newSignal: startAttempt, sessionTimeoutMs: timeoutMs, onSessionReset: callbacks.onSessionReset }
     );
     events = readEvents(response);
     // for await + break는 제너레이터를 닫아 버리므로, 직접 답변을 이어 읽을 수 있게 next()로 읽는다.
@@ -242,7 +272,7 @@ export async function requestPlan({
       return { kind: 'retrieve', plan };
     }
   } catch (err) {
-    const reason = controller.signal.aborted ? 'timeout' : 'request-failed';
+    const reason = timedOut || (err as { name?: string })?.name === 'TimeoutError' ? 'timeout' : 'request-failed';
     console.warn('[ragClient] 검색 계획을 받지 못해 기존 검색으로 대체합니다:', reason, err);
     return { kind: 'fallback', reason };
   } finally {
