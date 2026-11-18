@@ -1,4 +1,4 @@
-import type { EvidenceItem } from "../retrieval/evidence.ts";
+import { isHttpUrl, MAX_EVIDENCE_REFERENCES, type EvidenceItem, type EvidenceReference } from "../retrieval/evidence.ts";
 
 /*
  * 대화 기록의 로컬 저장·복원(사이드패널을 닫았다 열어도 대화가 남도록).
@@ -57,6 +57,26 @@ export interface SessionStorage {
 const isString = (v: unknown): v is string => typeof v === "string";
 const isFiniteNumber = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 
+/** 저장된 인용 문헌을 읽는다. 열 수 있는 링크는 http(s)만 남기고, 형식이 맞지 않는 항목은 버린다. */
+function parseEvidenceReferences(value: unknown): EvidenceReference[] {
+  if (!Array.isArray(value)) return [];
+  const out: EvidenceReference[] = [];
+  for (const raw of value) {
+    if (typeof raw !== "object" || raw === null) continue;
+    const r = raw as Record<string, unknown>;
+    if (!isString(r.refKey) || !isString(r.title) || r.title.length === 0) continue;
+    out.push({
+      refKey: r.refKey,
+      title: r.title.slice(0, 200),
+      authors: Array.isArray(r.authors) ? r.authors.filter(isString).slice(0, 3) : [],
+      ...(isString(r.year) ? { year: r.year.slice(0, 16) } : {}),
+      ...(isHttpUrl(r.link) ? { link: r.link } : {}),
+    });
+    if (out.length >= MAX_EVIDENCE_REFERENCES) break;
+  }
+  return out;
+}
+
 function parseEvidence(value: unknown): EvidenceItem | null {
   if (typeof value !== "object" || value === null) return null;
   const e = value as Record<string, unknown>;
@@ -71,6 +91,7 @@ function parseEvidence(value: unknown): EvidenceItem | null {
   ) {
     return null;
   }
+  const references = parseEvidenceReferences(e.references);
   return {
     evidenceId: e.evidenceId,
     paperId: e.paperId,
@@ -81,6 +102,7 @@ function parseEvidence(value: unknown): EvidenceItem | null {
     preview: e.preview,
     ...(isString(e.sectionHeading) ? { sectionHeading: e.sectionHeading } : {}),
     ...(e.source === "abstract" ? { source: "abstract" as const } : {}),
+    ...(references.length > 0 ? { references } : {}),
   };
 }
 
