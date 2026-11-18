@@ -25,6 +25,7 @@ export interface StoredMessage {
   noEvidence?: boolean;
   searchQueries?: string[];
   planFallback?: boolean;
+  planFallbackReason?: string;
 }
 
 export interface StoredTrailNode {
@@ -100,6 +101,7 @@ function parseMessage(value: unknown): StoredMessage | null {
     ...(m.noEvidence === true ? { noEvidence: true } : {}),
     ...(queries.length > 0 ? { searchQueries: queries } : {}),
     ...(m.planFallback === true ? { planFallback: true } : {}),
+    ...(isString(m.planFallbackReason) ? { planFallbackReason: m.planFallbackReason.slice(0, 200) } : {}),
   };
 }
 
