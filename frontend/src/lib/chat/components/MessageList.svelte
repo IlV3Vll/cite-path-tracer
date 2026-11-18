@@ -3,7 +3,7 @@
 
   /**
    * @typedef {{ evidenceId: string, paperId: string, paperTitle: string, chunkId: string, sectionHeading?: string, rank: number, score: number, preview: string }} EvidenceItem
-   * @typedef {{ id: string, role: 'user' | 'bot', content: string, evidence?: EvidenceItem[] }} MessageItem
+   * @typedef {{ id: string, role: 'user' | 'bot', content: string, evidence?: EvidenceItem[], evidenceSent?: boolean }} MessageItem
    */
 
   /**
@@ -37,7 +37,11 @@
       </div>
       {#if msg.evidence && msg.evidence.length > 0}
         <details class="evidence">
-          <summary>서버로 보낸 근거 {msg.evidence.length}건</summary>
+          <summary>
+            {msg.evidenceSent
+              ? `서버로 보낸 근거 ${msg.evidence.length}건`
+              : `검색된 근거 ${msg.evidence.length}건 (서버로 전송되지 않음)`}
+          </summary>
           <ol>
             {#each msg.evidence as item (item.paperId + '#' + item.chunkId)}
               <li>
