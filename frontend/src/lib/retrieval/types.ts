@@ -43,6 +43,11 @@ export interface RetrievedContext {
   score: number;
   /** 1부터 시작하는 순위 */
   rank: number;
+  /**
+   * 검색 점수 없이 규칙으로 붙인 근거의 출처. 지금은 논문 전체를 묻는 질문(scope global)에 붙이는 초록만 있다.
+   * 이 경우 score는 의미가 없다(0). UI는 유사도를 표시하지 않는다.
+   */
+  source?: "abstract";
 }
 
 export interface RetrievalResult {
