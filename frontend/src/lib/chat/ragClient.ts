@@ -205,7 +205,25 @@ export type PlanOutcome =
   /** 근거가 필요 없는 질문. 같은 스트림으로 답변까지 받았다(서버가 질문·답변을 이력에 기록했다). */
   | { kind: 'direct'; plan: QueryPlan; answer: string }
   /** 계획을 얻지 못했다(주소 미설정, 네트워크·시간 초과, 서버 오류, 해석 불가). 호출 측이 기존 검색으로 대체한다. */
-  | { kind: 'fallback'; reason: string };
+  | { kind: 'fallback'; reason: PlanFallbackReason; detail?: string };
+
+/** 계획을 받지 못한 이유. 화면에 보여 줄 수 있도록 구분한다(콘솔을 열지 않아도 원인을 알 수 있게). */
+export type PlanFallbackReason = 'timeout' | 'request-failed' | 'server-error' | 'invalid-or-missing-plan';
+
+/** 계획 대체 사유를 화면용 한국어 문구로 바꾼다. 질문·검색어 본문은 담지 않는다. */
+export function describePlanFallback(outcome: { reason: PlanFallbackReason; detail?: string }): string {
+  const detail = outcome.detail ? ` (${outcome.detail})` : '';
+  switch (outcome.reason) {
+    case 'timeout':
+      return '계획 응답이 제한 시간 안에 오지 않음';
+    case 'request-failed':
+      return `서버에 요청하지 못함${detail}`;
+    case 'server-error':
+      return '서버가 계획을 만들지 못함(서버 로그의 "plan failed" 확인)';
+    case 'invalid-or-missing-plan':
+      return '계획 응답을 해석하지 못함';
+  }
+}
 
 /**
  * 질문만 서버로 보내 검색 계획을 받는다(`POST /v1/plan`, docs/02 §2.9). 근거·논문 정보는 보내지 않는다.
@@ -242,6 +260,7 @@ export async function requestPlan({
     return controller.signal;
   };
   let plan: QueryPlan | null = null;
+  let serverError: string | null = null;
   let events: AsyncGenerator<ChatEvent> | null = null;
   try {
     const response = await postWithSession(
@@ -259,11 +278,17 @@ export async function requestPlan({
         plan = parsePlan(event.plan);
         break;
       }
-      if (event.kind === 'error' || event.kind === 'done') break;
+      if (event.kind === 'error') {
+        serverError = event.message;
+        break;
+      }
+      if (event.kind === 'done') break;
     }
     if (!plan) {
       await events.return(undefined);
-      return { kind: 'fallback', reason: 'invalid-or-missing-plan' };
+      return serverError !== null
+        ? { kind: 'fallback', reason: 'server-error' }
+        : { kind: 'fallback', reason: 'invalid-or-missing-plan' };
     }
     if (plan.action === 'retrieve') {
       // 서버는 plan 뒤에 done만 보낸다. 남은 응답은 기다리지 않는다.
@@ -272,9 +297,12 @@ export async function requestPlan({
       return { kind: 'retrieve', plan };
     }
   } catch (err) {
-    const reason = timedOut || (err as { name?: string })?.name === 'TimeoutError' ? 'timeout' : 'request-failed';
+    const timeout = timedOut || (err as { name?: string })?.name === 'TimeoutError';
+    const reason: PlanFallbackReason = timeout ? 'timeout' : 'request-failed';
     console.warn('[ragClient] 검색 계획을 받지 못해 기존 검색으로 대체합니다:', reason, err);
-    return { kind: 'fallback', reason };
+    // 서버 응답 오류("서버 응답 에러 (404)")와 네트워크 오류 메시지는 일반 문구라 사유에 덧붙여도 질문 내용이 새지 않는다.
+    const detail = !timeout && err instanceof Error ? err.message.slice(0, 80) : undefined;
+    return { kind: 'fallback', reason, ...(detail ? { detail } : {}) };
   } finally {
     clearTimeout(timer);
   }
