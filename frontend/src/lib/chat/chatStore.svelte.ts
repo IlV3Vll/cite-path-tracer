@@ -1,4 +1,4 @@
-import { requestPlan, sendChat } from './ragClient';
+import { describePlanFallback, requestPlan, sendChat } from './ragClient';
 import { buildChatPayload } from './chatPayload';
 import type { CitationItem, PaperSection } from '../hopper/arxiv/arxivParser';
 import { globalPaperCache } from '../store/globalPaperCache';
@@ -32,6 +32,8 @@ export interface ChatMessage {
   searchQueries?: string[];
   /** 검색 계획을 받지 못해 질문 그대로 검색했는지. */
   planFallback?: boolean;
+  /** 계획을 받지 못한 이유(화면 표시용 문구). */
+  planFallbackReason?: string;
 }
 
 export interface TrailNode {
@@ -295,7 +297,10 @@ function createTrailChatStore(): TrailChatStore {
       const target = messages.find((m) => m.id === botMsgId);
       if (target) {
         if (searchQueries) target.searchQueries = searchQueries;
-        if (outcome.kind === 'fallback') target.planFallback = true;
+        if (outcome.kind === 'fallback') {
+          target.planFallback = true;
+          target.planFallbackReason = describePlanFallback(outcome);
+        }
       }
 
       if (contexts.length === 0) {

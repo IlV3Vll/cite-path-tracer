@@ -1,6 +1,6 @@
 import { afterEach, test } from "node:test";
 import assert from "node:assert/strict";
-import { requestPlan } from "../src/lib/chat/ragClient.ts";
+import { describePlanFallback, requestPlan } from "../src/lib/chat/ragClient.ts";
 
 /*
  * requestPlan의 제한 시간과 401 복구. 가짜 fetch로 서버를 흉내 낸다(실제 서버·네트워크 없음).
@@ -148,13 +148,25 @@ test("세션 발급이 멈추면 제한 시간 뒤 timeout으로 대체한다", 
   assert.deepEqual(outcome, { kind: "fallback", reason: "timeout" });
 });
 
-test("계획이 해석되지 않으면 fallback(invalid-or-missing-plan)", async () => {
+test("서버가 계획 대신 오류 이벤트를 보내면 fallback(server-error)", async () => {
   installFakeServer({ planBody: 'data: {"error":"검색 계획을 만들지 못했습니다."}\n\n' });
   const outcome = await requestPlan({
     conversationId: "c5",
     question: "q",
     callbacks: noopCallbacks,
     baseUrl: "http://t5.test",
+    timeoutMs: 500,
+  });
+  assert.deepEqual(outcome, { kind: "fallback", reason: "server-error" });
+});
+
+test("계획 본문이 이상하면 invalid-or-missing-plan", async () => {
+  installFakeServer({ planBody: 'data: {"plan":{"action":"unknown"}}\n\n' });
+  const outcome = await requestPlan({
+    conversationId: "c5b",
+    question: "q",
+    callbacks: noopCallbacks,
+    baseUrl: "http://t5b.test",
     timeoutMs: 500,
   });
   assert.deepEqual(outcome, { kind: "fallback", reason: "invalid-or-missing-plan" });
@@ -172,7 +184,14 @@ test("서버에 닿지 못하면 request-failed", async () => {
     baseUrl: "http://t6.test",
     timeoutMs: 500,
   });
-  assert.deepEqual(outcome, { kind: "fallback", reason: "request-failed" });
+  assert.deepEqual(outcome, { kind: "fallback", reason: "request-failed", detail: "fetch failed" });
+});
+
+test("대체 사유 문구: 질문 내용 없이 원인만 담는다", () => {
+  assert.match(describePlanFallback({ reason: "timeout" }), /제한 시간/);
+  assert.match(describePlanFallback({ reason: "request-failed", detail: "서버 응답 에러 (404): Not Found" }), /404/);
+  assert.match(describePlanFallback({ reason: "server-error" }), /plan failed/);
+  assert.match(describePlanFallback({ reason: "invalid-or-missing-plan" }), /해석/);
 });
 
 test("근거 불필요 계획이면 같은 스트림의 직접 답변을 제한 시간 없이 읽는다", async () => {
