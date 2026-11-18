@@ -14,8 +14,10 @@ export interface ChatMessage {
   id: string;
   role: 'user' | 'bot';
   content: string;
-  /** 로컬 검색으로 찾아 서버로 보낸 근거. 모델 답변과 구분해 표시한다. */
+  /** 로컬 검색으로 찾은 근거. 모델 답변과 구분해 표시한다. */
   evidence?: EvidenceItem[];
+  /** 위 근거가 담긴 요청이 서버로 실제 나갔는지. 요청 전에 실패하면 false다. */
+  evidenceSent?: boolean;
 }
 
 export interface TrailNode {
@@ -182,11 +184,12 @@ function createTrailChatStore(): TrailChatStore {
           papers[i]?.references ?? {},
         ])
       );
-      turn += 1;
+      // turn은 요청이 실제로 나간 뒤에만 소모한다(주소 미설정 등으로 못 보낸 질문이 순번을 쓰지 않도록).
+      const requestTurn = turn + 1;
       const chatPayload = buildChatPayload({
         conversationId,
         question: trimmedPrompt,
-        turn,
+        turn: requestTurn,
         contexts: retrieval.contexts,
         referencesByPaper,
       });
@@ -210,6 +213,11 @@ function createTrailChatStore(): TrailChatStore {
         callbacks: {
           onStatusChange: (status) => {
             ragStatus = status;
+          },
+          onRequestSent: () => {
+            turn = requestTurn;
+            const sent = messages.find((m) => m.id === botMsgId);
+            if (sent) sent.evidenceSent = true;
           },
           onChunk: (chunk: string) => {
             // Svelte 5 반응형: 해당 메시지 content에 청크 실시간 누적
