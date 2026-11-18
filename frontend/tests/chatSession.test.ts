@@ -30,6 +30,8 @@ const messages: StoredMessage[] = [
     evidence: [evidence(1), { ...evidence(2), source: "abstract" }],
     evidenceSent: true,
     searchQueries: ["main topic"],
+    planFallback: true,
+    planFallbackReason: "계획 응답이 제한 시간 안에 오지 않음",
   },
 ];
 const nodes = [{ paperId: "1706.03762", title: "Attention", url: "https://arxiv.org/html/1706.03762v7", visitedAt: 1 }];

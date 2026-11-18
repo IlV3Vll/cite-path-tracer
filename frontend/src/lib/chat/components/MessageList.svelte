@@ -4,7 +4,7 @@
 
   /**
    * @typedef {{ evidenceId: string, paperId: string, paperTitle: string, chunkId: string, sectionHeading?: string, rank: number, score: number, preview: string, source?: 'abstract' }} EvidenceItem
-   * @typedef {{ id: string, role: 'user' | 'bot', content: string, evidence?: EvidenceItem[], evidenceSent?: boolean, noEvidence?: boolean, searchQueries?: string[], planFallback?: boolean }} MessageItem
+   * @typedef {{ id: string, role: 'user' | 'bot', content: string, evidence?: EvidenceItem[], evidenceSent?: boolean, noEvidence?: boolean, searchQueries?: string[], planFallback?: boolean, planFallbackReason?: string }} MessageItem
    */
 
   /**
@@ -113,7 +113,7 @@
           {#if msg.searchQueries && msg.searchQueries.length > 0}
             <div class="evidence-note">검색어: {msg.searchQueries.join(' · ')}</div>
           {:else if msg.planFallback}
-            <div class="evidence-note">검색 계획을 받지 못해 질문 그대로 검색했습니다.</div>
+            <div class="evidence-note">검색 계획을 받지 못해 질문 그대로 검색했습니다.{msg.planFallbackReason ? ` (사유: ${msg.planFallbackReason})` : ''}</div>
           {/if}
           <ul class="evidence-list">
             {#each msg.evidence as item (item.paperId + '#' + item.chunkId)}
