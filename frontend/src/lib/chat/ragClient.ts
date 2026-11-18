@@ -6,6 +6,8 @@ export type RagStatus = 'IDLE' | 'LOCAL_SEARCH' | 'GENERATING';
 export interface StreamCallbacks {
   onChunk: (chunk: string) => void;
   onStatusChange?: (status: RagStatus) => void;
+  /** /v1/chat 요청이 서버에 도달해 HTTP 응답(401·5xx 포함)을 받은 뒤 호출한다(재시도 때 다시 호출될 수 있다). 주소 미설정, 세션 발급 실패, 네트워크·CORS 오류로 응답이 없으면 호출되지 않는다. */
+  onRequestSent?: () => void;
 }
 
 // 서버 주소는 빌드 환경변수로 주입한다 (frontend/.env.example 참고).
@@ -73,8 +75,13 @@ async function issueSession(baseUrl: string): Promise<string> {
   return token;
 }
 
-async function postChat(baseUrl: string, token: string, payload: ChatPayload): Promise<Response> {
-  return fetch(`${baseUrl}/v1/chat`, {
+async function postChat(
+  baseUrl: string,
+  token: string,
+  payload: ChatPayload,
+  onRequestSent?: () => void
+): Promise<Response> {
+  const response = await fetch(`${baseUrl}/v1/chat`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -83,6 +90,8 @@ async function postChat(baseUrl: string, token: string, payload: ChatPayload): P
     },
     body: JSON.stringify(payload),
   });
+  onRequestSent?.();
+  return response;
 }
 
 /**
@@ -99,12 +108,12 @@ export async function sendChat({
   const baseUrl = getApiBaseUrl();
 
   let token = (await loadSession(baseUrl)) ?? (await issueSession(baseUrl));
-  let response = await postChat(baseUrl, token, payload);
+  let response = await postChat(baseUrl, token, payload, callbacks.onRequestSent);
   if (response.status === 401) {
     // 서버가 재시작되었거나 토큰이 지워진 경우. 새로 발급받아 한 번만 재시도한다(이전 대화는 이어지지 않는다).
     await clearSession();
     token = await issueSession(baseUrl);
-    response = await postChat(baseUrl, token, payload);
+    response = await postChat(baseUrl, token, payload, callbacks.onRequestSent);
   }
 
   if (!response.ok) {
