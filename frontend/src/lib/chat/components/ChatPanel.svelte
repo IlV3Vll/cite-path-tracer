@@ -6,6 +6,7 @@
   import StatusBadge from './StatusBadge.svelte';
   import InputArea from './InputArea.svelte';
   import ReferencePopover from './references/ReferencePopover.svelte';
+  import { locateEvidenceInPage } from '../pageLocator.ts';
 
   /**
    * @type {{
@@ -51,6 +52,44 @@
   function handleSend(text) {
     trailChatStore.askQuestion(text);
   }
+
+  /** 근거 줄을 눌렀을 때 이동에 실패했거나 정확한 위치를 못 찾은 경우의 안내. 몇 초 뒤 사라진다. */
+  let locateNotice = $state('');
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let noticeTimer;
+
+  /** @param {string} text */
+  function showNotice(text) {
+    locateNotice = text;
+    clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(() => (locateNotice = ''), 5000);
+  }
+
+  /**
+   * 근거의 원문 위치로 논문 페이지를 이동한다. 열린 탭이 있으면 그 탭에서, 없으면 새 탭으로 연다.
+   * @param {{ paperId: string, chunkId: string, preview: string }} item
+   */
+  async function handleLocate(item) {
+    const url = trailChatStore.trailNodes.find((node) => node.paperId === item.paperId)?.url;
+    const result = await locateEvidenceInPage({
+      paperId: item.paperId,
+      chunkId: item.chunkId,
+      preview: item.preview,
+      url,
+    });
+    if (result.ok) {
+      locateNotice = '';
+      if (result.how === 'section') showNotice('문단을 정확히 찾지 못해 해당 섹션으로 이동했습니다.');
+      return;
+    }
+    const messages = {
+      unavailable: '확장 프로그램 환경에서만 논문 페이지로 이동할 수 있습니다.',
+      'bad-chunk': '근거의 위치 정보를 해석하지 못했습니다.',
+      'not-found': '논문 페이지에서 해당 문단을 찾지 못했습니다. 페이지를 새로고침한 뒤 다시 시도해 주세요.',
+      failed: '논문 페이지로 이동하지 못했습니다. 논문 탭이 열려 있는지 확인해 주세요.',
+    };
+    showNotice(messages[result.reason]);
+  }
 </script>
 
 <div class="chat-panel">
@@ -85,7 +124,11 @@
   </header>
 
   <!-- 4. Trail 세션에 누적된 대화와 상태 바인딩 -->
-  <MessageList messages={trailChatStore.messages} />
+  <MessageList messages={trailChatStore.messages} onLocate={handleLocate} />
+
+  {#if locateNotice}
+    <div class="locate-notice" role="status">{locateNotice}</div>
+  {/if}
 
   <StatusBadge status={trailChatStore.ragStatus} />
 
@@ -158,6 +201,13 @@
     font-size: 10px;
     color: #94a3b8;
   }
+  .locate-notice {
+    padding: 6px 14px;
+    font-size: 12px;
+    color: #92400e;
+    background: #fffbeb;
+    border-top: 1px solid #fde68a;
+  }
   .paper-title {
     font-size: 13px;
     font-weight: 700;
@@ -167,4 +217,4 @@
     white-space: nowrap;
     margin-top: 6px;
   }
-</style>
+</style>

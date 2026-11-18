@@ -7,6 +7,14 @@ import { searchTrail, searchTrailByPlan } from '../retrieval/localSearch';
 import { toEvidenceItems, type EvidenceItem } from '../retrieval/evidence';
 import { chunkKey, type RetrievedContext } from '../retrieval/types';
 import type { ReferenceItem } from '../types';
+import {
+  buildSnapshot,
+  chromeSessionStorage,
+  parseStoredSession,
+  WELCOME_MESSAGE_ID,
+  type StoredMessage,
+  type StoredTrailNode,
+} from './chatSession.ts';
 
 export type RagStatus = 'IDLE' | 'PLANNING' | 'LOCAL_SEARCH' | 'GENERATING';
 
@@ -63,7 +71,7 @@ const DISCLOSURE =
 function createTrailChatStore(): TrailChatStore {
   let messages = $state<ChatMessage[]>([
     {
-      id: 'welcome',
+      id: WELCOME_MESSAGE_ID,
       role: 'bot',
       content: `탐색 세션이 시작되었습니다. 현재 읽고 있는 논문에 대해 질문해보세요.\n${DISCLOSURE}`,
     },
@@ -77,6 +85,57 @@ function createTrailChatStore(): TrailChatStore {
   let conversationId = crypto.randomUUID();
   let turn = 0;
 
+  // ── 대화 기록의 로컬 저장·복원. 이 기기의 chrome.storage.local에만 저장하고 서버로 보내지 않는다(chatSession.ts).
+  const storage = chromeSessionStorage();
+  /** 지금 생성 중인 봇 메시지. 미완성이라 저장하지 않는다. */
+  const inFlight = new Set<string>();
+  let saveTimer: ReturnType<typeof setTimeout> | undefined;
+  let restoreSettled = false;
+  /** 복원이 끝나기 전에 사용자가 새 Trail을 시작하면 복원이 그 초기화를 덮어쓰지 않게 한다. */
+  let skipRestore = false;
+
+  async function persistNow(): Promise<void> {
+    clearTimeout(saveTimer);
+    if (!storage) return;
+    try {
+      const snapshot = buildSnapshot({
+        conversationId,
+        turn,
+        messages: $state.snapshot(messages) as StoredMessage[],
+        trailNodes: $state.snapshot(trailNodes) as StoredTrailNode[],
+        excludeIds: inFlight,
+        now: Date.now(),
+      });
+      if (snapshot) await storage.save(snapshot);
+      else await storage.clear();
+    } catch (err) {
+      console.warn('[trailChatStore] 대화 기록 저장 실패:', err);
+    }
+  }
+
+  function persistSoon(): void {
+    if (!storage) return;
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => void persistNow(), 300);
+  }
+
+  /** 시작할 때 한 번 저장된 대화를 불러온다. 그 사이 이미 쌓인 상태가 있으면 덮어쓰지 않는다. */
+  const restored: Promise<void> = (async () => {
+    if (!storage) return;
+    try {
+      const stored = parseStoredSession(await storage.load());
+      if (!stored || skipRestore || messages.length > 1 || trailNodes.length > 0) return;
+      conversationId = stored.conversationId;
+      turn = stored.turn;
+      messages = [messages[0], ...stored.messages];
+      trailNodes = stored.trailNodes;
+    } catch (err) {
+      console.warn('[trailChatStore] 대화 기록 복원 실패:', err);
+    }
+  })().finally(() => {
+    restoreSettled = true;
+  });
+
   /**
    * 새 논문 탭 진입 시 호출:
    * 대화 기록을 초기화하지 않고, 전역 IndexedDB 캐시 등록 및 Trail 궤적 갱신
@@ -85,6 +144,7 @@ function createTrailChatStore(): TrailChatStore {
     const { paperId, doi, title, sourceUrl } = payload;
 
     if (!paperId) return;
+    if (!restoreSettled) await restored;
 
     activePaperId = paperId;
 
@@ -122,6 +182,7 @@ function createTrailChatStore(): TrailChatStore {
           content: `새로운 논문(${title || paperId})이 Trail에 추가되었습니다.`,
         });
       }
+      persistSoon();
     }
   }
 
@@ -137,10 +198,29 @@ function createTrailChatStore(): TrailChatStore {
   async function askQuestion(userPrompt: string): Promise<void> {
     const trimmedPrompt = userPrompt.trim();
     if (!trimmedPrompt || ragStatus !== 'IDLE') return;
+    if (!restoreSettled) await restored;
+
+    // 서버가 이 대화의 이력을 이미 갖고 있어야 하는 질문인지(이전 질문이 있었는지). 서버가 이력을 잃었는지 알릴 때 쓴다.
+    const hadHistory = messages.some((m) => m.role === 'user');
+    const userMsgId = `user_${Date.now()}`;
+    let resetNoted = false;
+    const noteServerHistoryLost = () => {
+      if (!hadHistory || resetNoted) return;
+      resetNoted = true;
+      const note: ChatMessage = {
+        id: `sys_reset_${Date.now()}`,
+        role: 'bot',
+        content:
+          '서버가 재시작되어 이전 대화 내용이 서버에서 사라졌습니다. 화면에는 이전 대화가 남아 있지만, 이후 답변은 이전 질문과 답변을 기억하지 못합니다.',
+      };
+      const at = messages.findIndex((m) => m.id === userMsgId);
+      if (at >= 0) messages.splice(at, 0, note);
+      else messages.push(note);
+    };
 
     // 1. 사용자 메시지 추가
     messages.push({
-      id: `user_${Date.now()}`,
+      id: userMsgId,
       role: 'user',
       content: trimmedPrompt,
     });
@@ -152,6 +232,8 @@ function createTrailChatStore(): TrailChatStore {
       role: 'bot',
       content: '',
     });
+    inFlight.add(botMsgId);
+    persistSoon();
 
     try {
       // 3. 검색 계획: 질문만 서버로 보낸다. 근거·논문 정보는 보내지 않는다.
@@ -160,6 +242,7 @@ function createTrailChatStore(): TrailChatStore {
         conversationId,
         question: trimmedPrompt,
         callbacks: {
+          onSessionReset: noteServerHistoryLost,
           onStatusChange: (status) => {
             ragStatus = status;
           },
@@ -260,6 +343,7 @@ function createTrailChatStore(): TrailChatStore {
       await sendChat({
         payload: chatPayload,
         callbacks: {
+          onSessionReset: noteServerHistoryLost,
           onStatusChange: (status) => {
             ragStatus = status;
           },
@@ -285,13 +369,15 @@ function createTrailChatStore(): TrailChatStore {
       }
     } finally {
       ragStatus = 'IDLE';
+      inFlight.delete(botMsgId);
+      void persistNow();
     }
   }
 
   function resetTrail(): void {
     messages = [
       {
-        id: 'welcome',
+        id: WELCOME_MESSAGE_ID,
         role: 'bot',
         content: `새로운 탐색 세션이 시작되었습니다. 질문을 입력해주세요.\n${DISCLOSURE}`,
       },
@@ -301,6 +387,9 @@ function createTrailChatStore(): TrailChatStore {
     conversationId = crypto.randomUUID();
     turn = 0;
     ragStatus = 'IDLE';
+    inFlight.clear();
+    skipRestore = true;
+    void persistNow(); // 비어 있으면 저장된 대화도 지운다
   }
 
   return {
