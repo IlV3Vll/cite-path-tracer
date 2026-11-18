@@ -14,8 +14,11 @@
 ```bash
 cd server
 pip install -r requirements.txt
-ALLOWED_ORIGINS=chrome-extension://<확장 ID> uvicorn app.main:app --port 8000
+cp .env.example .env   # 값을 채운다 (.env는 커밋되지 않는다)
+uvicorn app.main:app --port 8000
 ```
+
+`.env`는 `server/.env` 또는 저장소 루트 `.env`를 읽고, 이미 설정된 환경변수는 덮어쓰지 않는다. `.env` 없이 `ALLOWED_ORIGINS=... uvicorn app.main:app` 처럼 환경변수만으로도 실행된다(PowerShell은 `$env:ALLOWED_ORIGINS="..."`).
 
 | 환경변수 | 의미 |
 |---|---|
