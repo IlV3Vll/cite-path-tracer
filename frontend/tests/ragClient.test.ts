@@ -1,6 +1,6 @@
 import { afterEach, test } from "node:test";
 import assert from "node:assert/strict";
-import { describePlanFallback, requestPlan } from "../src/lib/chat/ragClient.ts";
+import { PLAN_TIMEOUT_MS, describePlanFallback, requestPlan } from "../src/lib/chat/ragClient.ts";
 
 /*
  * requestPlan의 제한 시간과 401 복구. 가짜 fetch로 서버를 흉내 낸다(실제 서버·네트워크 없음).
@@ -227,4 +227,10 @@ test("401로 세션을 새로 받으면 onSessionReset을 한 번 알리고, 정
   const afterRestart = await requestPlan({ conversationId: "c8", question: "q3", callbacks, baseUrl: "http://t8.test", timeoutMs: 500 });
   assert.equal(afterRestart.kind, "retrieve");
   assert.equal(resets, 1);
+});
+
+test("클라이언트 계획 제한 시간은 서버 기본값(8초)보다 1.5초 이상 길다", () => {
+  // 서버가 먼저 끊고 오류 이벤트를 보내야 사유가 timeout이 아니라 server-error로 구분된다(server/app/main.py의 DEFAULT_PLAN_TIMEOUT_SECONDS).
+  const serverDefaultMs = 8000;
+  assert.ok(PLAN_TIMEOUT_MS >= serverDefaultMs + 1500);
 });

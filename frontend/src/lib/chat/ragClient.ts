@@ -4,8 +4,12 @@ import { consumeSse, type ChatEvent } from './sse.ts';
 
 export type RagStatus = 'IDLE' | 'PLANNING' | 'LOCAL_SEARCH' | 'GENERATING';
 
-/** 검색 계획을 기다리는 시간. 넘기면 기존 검색(질문 그대로 top-5)으로 대체한다. 임시 값이며 평가 스크립트의 지연 측정으로 조정한다. */
-export const PLAN_TIMEOUT_MS = 4000;
+/**
+ * 검색 계획을 기다리는 시간. 넘기면 기존 검색(질문 그대로 top-5)으로 대체한다. 임시 값이며 평가 스크립트의 지연 측정으로 조정한다.
+ * 서버 제한 시간(`PLAN_TIMEOUT_SECONDS`, 기본 8초)보다 1.5초 이상 길게 둔다. CORS preflight와 터널 왕복이 여유를 쓰면
+ * 서버가 보낸 오류 이벤트가 도착하기 전에 이 타이머가 먼저 끊어 사유가 `timeout`으로 보이기 때문이다(4초/3.5초 때의 가설).
+ */
+export const PLAN_TIMEOUT_MS = 10000;
 
 export interface StreamCallbacks {
   onChunk: (chunk: string) => void;
