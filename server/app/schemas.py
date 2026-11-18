@@ -74,3 +74,17 @@ class ChatRequest(_Strict):
                 raise ValueError("참고문헌이 중복된다")
             seen.add(pair)
         return self
+
+
+class PlanRequest(_Strict):
+    """`POST /v1/plan` 요청. 질문과 conversationId만 보낸다(근거·참고문헌·논문 메타데이터는 보내지 않는다)."""
+
+    conversationId: str = Field(min_length=8, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
+    question: str = Field(min_length=1, max_length=MAX_QUESTION)
+
+    @field_validator("question")
+    @classmethod
+    def _question_not_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("질문이 비어 있다")
+        return value

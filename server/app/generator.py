@@ -40,6 +40,7 @@ class StubGenerator:
 
 DEFAULT_LLM_MODEL = "openai/gpt-oss-120b"
 DEFAULT_LLM_BASE_URL = "https://api.groq.com/openai/v1"
+PLANNER_MAX_TOKENS = 1024
 
 
 class OpenAICompatibleGenerator:
@@ -80,6 +81,23 @@ class OpenAICompatibleGenerator:
             piece = event.choices[0].delta.content
             if piece:
                 yield piece
+
+
+    async def complete(self, messages: list[dict[str, str]], max_tokens: int = PLANNER_MAX_TOKENS) -> str:
+        """스트리밍 없이 한 번에 완성된 텍스트를 받는다(질의 계획기용, 같은 모델·다른 시그니처).
+
+        추론 모델은 reasoning 토큰도 max_tokens를 쓰므로 답변 생성보다 작게 잡되 너무 작지 않게 둔다(임시 값).
+        """
+        response = await self._client.chat.completions.create(
+            model=self._model,
+            messages=messages,
+            temperature=0,
+            max_tokens=max_tokens,
+            stream=False,
+        )
+        if not response.choices:
+            return ""
+        return response.choices[0].message.content or ""
 
 
 def make_generator(name: str) -> Generator:
