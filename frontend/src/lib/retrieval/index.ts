@@ -7,3 +7,4 @@ export * from "./fusion.ts";
 export * from "./rerank.ts";
 export * from "./evaluation.ts";
 export * from "./evidence.ts";
+export * from "./chunkFilter.ts";
