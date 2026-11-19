@@ -46,6 +46,8 @@ export interface ArxivParseResult {
     bibItems: number;
     citationLinks: number;
     unmatchedCitations: number;
+    /** 표(`_t`) chunk 수. 이 필드가 없으면 표 chunk를 만들지 않는 예전 파서가 돈 것이다 */
+    tableChunks: number;
     errors: string[];
   };
 }
@@ -340,6 +342,7 @@ export class ArxivDocumentExtractor {
         bibItems: bibItems.length,
         citationLinks,
         unmatchedCitations,
+        tableChunks: sections.reduce((n, sec) => n + sec.paragraphs.filter((p) => /_t\d+$/.test(p.chunkId)).length, 0),
         errors,
       },
     };
