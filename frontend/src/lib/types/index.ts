@@ -46,7 +46,7 @@ export interface ReferenceItem {
 }
 
 export interface PaperChunk {
-  /** 논문 내에서 유일한 문단 ID (`${sectionId}_p${paragraphIndex}`). 논문 간 유일성은 paperId와 함께 보장 */
+  /** 논문 내에서 유일한 chunk ID (문단 `${sectionId}_p${순번}`, 표 `${sectionId}_t${순번}`). 논문 간 유일성은 paperId와 함께 보장 */
   chunkId: string;
   section: string;
 
@@ -79,7 +79,7 @@ export interface CachedCitation {
   /** 인용이 속한 섹션. 섹션 요소를 찾지 못하면 null */
   sectionId: string | null;
   sectionHeading: string;
-  /** 인용이 속한 문단 chunk. 표·목록·캡션 등 chunk가 아닌 블록에 있으면 null */
+  /** 인용이 속한 chunk(문단 또는 표). 목록·그림 캡션 등 chunk가 아닌 블록에 있으면 null */
   chunkId: string | null;
 }
 
@@ -87,6 +87,7 @@ export interface CachedCitation {
  * 파서 출력 모델의 버전.
  *   1 (또는 없음): 레거시. chunk에 sectionId/paragraphIndex/referenceIds가 없고 citations가 저장되지 않음
  *   2: chunk.referenceIds, CachedPaper.citations 도입, paperId에서 arXiv 버전 접미사 제거
+ *   3: 표(`figure.ltx_table`)를 chunk로 추가(chunkId `${sectionId}_t${순번}`). 2 이하 레코드에는 표 chunk가 없다
  */
 export type ParserVersion = number;
 

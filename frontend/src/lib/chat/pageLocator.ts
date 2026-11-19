@@ -39,19 +39,24 @@ export function scrollToChunkInPage(
   index: number,
   textHead: string,
   sectionSelector: string,
-  headChars: number
+  headChars: number,
+  kind: "paragraph" | "table" = "paragraph"
 ): LocateHow | null {
   const collapse = (t: string) => t.replace(/\s+/g, " ").trim();
   const head = collapse(textHead).slice(0, headChars).toLowerCase();
-  const startsWithHead = (p: Element) => head !== "" && collapse(p.textContent || "").toLowerCase().startsWith(head);
+  // 문단은 앞부분이 같은지, 표는 캡션이 앞이든 뒤든 앞부분이 들어 있는지로 본다.
+  const startsWithHead = (p: Element) =>
+    head !== "" &&
+    (kind === "table" ? collapse(p.textContent || "").toLowerCase().includes(head) : collapse(p.textContent || "").toLowerCase().startsWith(head));
+  const blockSelector = kind === "table" ? "figure.ltx_table" : "p.ltx_p";
 
   let target: Element | null = null;
   let how: LocateHow | null = null;
   const section = sectionId ? document.getElementById(sectionId) : null;
 
   if (section) {
-    // 파서와 같은 조건: 이 섹션에 직접 속하고(하위 섹션 제외) 글자가 있는 p.ltx_p
-    const paragraphs = Array.from(section.querySelectorAll("p.ltx_p")).filter(
+    // 파서와 같은 조건: 이 섹션에 직접 속하고(하위 섹션 제외) 글자가 있는 p.ltx_p(표 chunk는 figure.ltx_table)
+    const paragraphs = Array.from(section.querySelectorAll(blockSelector)).filter(
       (p) => p.closest(sectionSelector) === section && collapse(p.textContent || "") !== ""
     );
     const byIndex = paragraphs[index];
@@ -70,7 +75,7 @@ export function scrollToChunkInPage(
     }
   }
   if (!target && head !== "") {
-    const byText = Array.from(document.querySelectorAll("p.ltx_p")).find(startsWithHead);
+    const byText = Array.from(document.querySelectorAll(blockSelector)).find(startsWithHead);
     if (byText) {
       target = byText;
       how = "text";
@@ -147,6 +152,8 @@ export async function locateEvidenceInPage(target: LocateTarget, browser: Locato
     target.preview,
     SECTION_SELECTOR,
     TEXT_HEAD_CHARS,
+    // 문단 chunk는 기존 5개 인자 그대로 두고, 표일 때만 종류를 덧붙인다.
+    ...(location.kind === "table" ? (["table"] as const) : []),
   ];
 
   try {

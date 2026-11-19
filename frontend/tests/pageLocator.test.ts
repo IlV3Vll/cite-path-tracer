@@ -123,3 +123,13 @@ test("확장 환경이 아니면 unavailable, chunkId가 이상하면 bad-chunk"
   const { browser } = fakeBrowser({});
   assert.deepEqual(await locateEvidenceInPage({ ...target, chunkId: "nopara" }, browser), { ok: false, reason: "bad-chunk" });
 });
+
+test("표 chunk는 인자에 \"table\"을 덧붙여 이동하고, 문단 chunk의 인자는 그대로다", async () => {
+  const tabs = [{ id: 7, url: "https://arxiv.org/html/1706.03762v7", active: true }];
+  const table = fakeBrowser({ tabs });
+  await locateEvidenceInPage({ ...target, chunkId: "S6.SS3_t0", preview: "Table 4: The Transformer generalizes" }, table.browser);
+  assert.deepEqual(table.calls.scrolled[0].args, ["S6.SS3", 0, "Table 4: The Transformer generalizes", SECTION_SELECTOR, TEXT_HEAD_CHARS, "table"]);
+  const paragraph = fakeBrowser({ tabs });
+  await locateEvidenceInPage(target, paragraph.browser);
+  assert.equal(paragraph.calls.scrolled[0].args.length, 5);
+});

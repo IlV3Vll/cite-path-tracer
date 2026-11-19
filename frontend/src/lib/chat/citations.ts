@@ -46,21 +46,25 @@ export function evidenceNumber(evidenceId: string): string {
 export interface ChunkLocation {
   /** arXiv HTML 섹션 요소의 id. 파서가 id 없는 섹션에 붙인 임시 값(`sec-N`)이면 null이다. */
   sectionId: string | null;
-  /** 섹션 안에서 비어 있지 않은 `p.ltx_p`의 0부터 센 순번. */
+  /** 섹션 안에서 문단이면 비어 있지 않은 `p.ltx_p`의, 표이면 `figure.ltx_table`의 0부터 센 순번. */
   index: number;
+  /** 표 chunk(`_t`)일 때만 "table"이다. 문단 chunk에는 이 필드가 없다. */
+  kind?: "table";
 }
 
 /**
- * 파서가 만든 chunkId(`{sectionId}_p{순번}`, arxivParser.ts)를 위치로 푼다.
+ * 파서가 만든 chunkId(문단 `{sectionId}_p{순번}`, 표 `{sectionId}_t{순번}`, arxivParser.ts)를 위치로 푼다.
  * 모양이 다르면 null이다. 섹션 id가 `sec-N`이면 DOM에서 찾을 수 없으므로 sectionId를 null로 둔다.
  */
 export function parseChunkId(chunkId: string): ChunkLocation | null {
-  const cut = chunkId.lastIndexOf("_p");
-  if (cut <= 0) return null;
-  const tail = chunkId.slice(cut + 2);
-  if (!/^\d+$/.test(tail)) return null;
-  const sectionId = chunkId.slice(0, cut);
-  return { sectionId: /^sec-\d+$/.test(sectionId) ? null : sectionId, index: Number(tail) };
+  const match = /^(.+)_([pt])(\d+)$/.exec(chunkId);
+  if (!match) return null;
+  const [, sectionId, marker, tail] = match;
+  return {
+    sectionId: /^sec-\d+$/.test(sectionId) ? null : sectionId,
+    index: Number(tail),
+    ...(marker === "t" ? { kind: "table" as const } : {}),
+  };
 }
 
 /** 근거 한 건을 찾는 데 필요한 최소 정보(메시지 모델과 분리해 테스트하기 쉽게 한다). */
