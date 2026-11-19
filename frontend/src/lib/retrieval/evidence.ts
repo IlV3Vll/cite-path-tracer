@@ -1,4 +1,5 @@
 import { chunkKey, type RetrievedContext } from "./types.ts";
+import { printedReferenceNumber } from "../hopper/references/referenceLabel.ts";
 
 /**
  * 근거 chunk가 인용한 참고문헌 한 건(UI용). 근거를 만들 때의 서지정보 스냅샷이다.
@@ -7,6 +8,8 @@ import { chunkKey, type RetrievedContext } from "./types.ts";
 export interface EvidenceReference {
   /** 그 논문의 references 키. */
   refKey: string;
+  /** 논문이 붙인 참고문헌 번호(예: "23"). 본문의 "[23]"과 맞춰 보는 값이며, 번호 방식이 아니면 생략한다. */
+  number?: string;
   /** 제목. 파싱하지 못했으면 원문 참고문헌 텍스트 앞부분. */
   title: string;
   /** 저자(앞 3명까지). */
@@ -88,6 +91,8 @@ export interface ReferenceSource {
   year: string | null;
   rawText: string;
   externalLink: string | null;
+  /** 논문이 붙인 번호 표기(예: "[23]"). */
+  label?: string | null;
 }
 
 /** http(s) 링크만 허용한다. 저장소에서 복원한 값을 열 때 javascript: 같은 스킴이 섞이지 않게 한다. */
@@ -116,8 +121,10 @@ export function buildEvidenceReferences(
     if (!ref) continue;
     const flat = (ref.title || ref.rawText || "").replace(/\s+/g, " ").trim();
     if (!flat) continue;
+    const number = printedReferenceNumber(ref.label);
     out.push({
       refKey,
+      ...(number ? { number } : {}),
       title: flat.length > REFERENCE_TITLE_CHARS ? `${flat.slice(0, REFERENCE_TITLE_CHARS).trimEnd()}…` : flat,
       authors: (ref.authors ?? []).slice(0, REFERENCE_AUTHORS),
       ...(ref.year ? { year: ref.year } : {}),

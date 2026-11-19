@@ -4,7 +4,7 @@
   import { referenceOpenTarget } from '../../retrieval/evidence.ts';
 
   /**
-   * @typedef {{ refKey: string, title: string, authors: string[], year?: string, link?: string }} EvidenceReference
+   * @typedef {{ refKey: string, number?: string, title: string, authors: string[], year?: string, link?: string }} EvidenceReference
    * @typedef {{ evidenceId: string, paperId: string, paperTitle: string, chunkId: string, sectionHeading?: string, rank: number, score: number, preview: string, source?: 'abstract', references?: EvidenceReference[] }} EvidenceItem
    * @typedef {{ id: string, role: 'user' | 'bot', content: string, evidence?: EvidenceItem[], evidenceSent?: boolean, noEvidence?: boolean, searchQueries?: string[], planFallback?: boolean, planFallbackReason?: string }} MessageItem
    */
@@ -154,11 +154,11 @@
                                 ? '인용 문헌 링크 (새 탭에서 열기)'
                                 : '링크를 찾지 못해 arXiv에서 제목으로 검색합니다 (새 탭에서 열기)'}
                             >
-                              <span class="ev-ref-title">{ref.title}{ref.year ? ` (${ref.year})` : ''}</span>
+                              <span class="ev-ref-title">{ref.number ? `[${ref.number}] ` : ''}{ref.title}{ref.year ? ` (${ref.year})` : ''}</span>
                               <span class="ev-ref-kind" aria-hidden="true">{target.kind === 'direct' ? '↗' : '🔍'}</span>
                             </a>
                           {:else}
-                            <span class="ev-ref nolink"><span class="ev-ref-title">{ref.title}{ref.year ? ` (${ref.year})` : ''}</span></span>
+                            <span class="ev-ref nolink"><span class="ev-ref-title">{ref.number ? `[${ref.number}] ` : ''}{ref.title}{ref.year ? ` (${ref.year})` : ''}</span></span>
                           {/if}
                           {#if ref.authors.length > 0}<div class="ev-ref-authors">{ref.authors.join(', ')}</div>{/if}
                         </li>
