@@ -67,6 +67,7 @@ function parseEvidenceReferences(value: unknown): EvidenceReference[] {
     if (!isString(r.refKey) || !isString(r.title) || r.title.length === 0) continue;
     out.push({
       refKey: r.refKey,
+      ...(isString(r.number) && /^\d{1,4}$/.test(r.number) ? { number: r.number } : {}),
       title: r.title.slice(0, 200),
       authors: Array.isArray(r.authors) ? r.authors.filter(isString).slice(0, 3) : [],
       ...(isString(r.year) ? { year: r.year.slice(0, 16) } : {}),
