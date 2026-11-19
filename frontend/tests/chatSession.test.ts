@@ -133,7 +133,8 @@ test("복원: 근거의 인용 문헌은 유지하되 http(s)가 아닌 링크�
     ...evidence(1),
     references: [
       { refKey: "b1", title: "Good", authors: ["A", "B", "C", "D"], year: "2017", link: "https://arxiv.org/abs/1409.0473" },
-      { refKey: "b2", title: "Bad scheme", authors: [], link: "javascript:alert(1)" },
+      { refKey: "b2", number: "23", title: "Bad scheme", authors: [], link: "javascript:alert(1)" },
+      { refKey: "b4", number: "<b>3</b>", title: "Bad number", authors: [] },
       { refKey: "b3", title: "" },
       { title: "키 없음" },
       "이상한값",
@@ -143,7 +144,8 @@ test("복원: 근거의 인용 문헌은 유지하되 http(s)가 아닌 링크�
   const refs = restored?.messages[0].evidence?.[0].references;
   assert.deepEqual(refs, [
     { refKey: "b1", title: "Good", authors: ["A", "B", "C"], year: "2017", link: "https://arxiv.org/abs/1409.0473" },
-    { refKey: "b2", title: "Bad scheme", authors: [] },
+    { refKey: "b2", number: "23", title: "Bad scheme", authors: [] },
+    { refKey: "b4", title: "Bad number", authors: [] },
   ]);
   // 인용 문헌이 없는 이전 형식 기록도 그대로 복원된다.
   const old = parseStoredSession({ ...valid(), messages: [{ id: "m", role: "bot", content: "x", evidence: [evidence(1)] }] });

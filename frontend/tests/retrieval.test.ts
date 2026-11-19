@@ -534,6 +534,16 @@ test("buildEvidenceReferences: 제목이 없으면 원문 텍스트를 쓰고, h
   assert.equal(buildEvidenceReferences(Object.keys(many), many).length, MAX_EVIDENCE_REFERENCES);
 });
 
+test("buildEvidenceReferences: 논문이 붙인 번호는 label에서 읽고, 번호 방식이 아니면 생략한다", () => {
+  const refs = buildEvidenceReferences(["bib3", "bib23", "auth"], {
+    bib3: refItem({ title: "Massive exploration of neural machine translation architectures", label: "[3]" }),
+    bib23: refItem({ title: "Multi-task sequence to sequence learning", label: "[23]" }),
+    auth: refItem({ title: "Author-year style", label: "Vaswani et al. (2017)" }),
+  });
+  assert.deepEqual(refs.map((r) => r.number), ["3", "23", undefined]);
+  assert.equal("number" in refs[2], false);
+});
+
 test("toEvidenceItems: referencesByPaper가 있으면 chunk가 인용한 문헌을 싣고, 인용이 없으면 필드를 만들지 않는다", () => {
   const items = toEvidenceItems(
     [

@@ -1,8 +1,10 @@
 <script>
+  import { printedReferenceNumber } from '../../../hopper/references/referenceLabel.ts';
   /**
    * @type {{
    *   index: number,
    *   reference: {
+   *     label?: string | null,
    *     title?: string | null,
    *     authors?: string[] | null,
    *     publication?: string | null,
@@ -14,6 +16,9 @@
    * }}
    */
   let { index, reference } = $props();
+
+  // 논문이 붙인 번호("[23]")를 우선 쓰고, 번호 방식이 아니면 목록 순번으로 대체한다.
+  let number = $derived(printedReferenceNumber(reference.label) ?? String(index + 1));
 
   let href = $derived(reference.externalLink ?? null);
 
@@ -34,7 +39,7 @@
   rel={href ? 'noopener noreferrer' : undefined}
   title={href ? linkHint : undefined}
 >
-  <span class="reference-number">[{index + 1}]</span>
+  <span class="reference-number">[{number}]</span>
 
   <div class="reference-content">
     <div class="reference-title">
