@@ -95,8 +95,12 @@
     text-decoration: underline;
   }
 
+  /* [3]·[23]·[123]처럼 자릿수가 달라도 제목 시작 위치가 같도록 오른쪽 정렬한 고정 폭을 둔다 */
   .reference-number {
     flex-shrink: 0;
+    min-width: 5ch;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
     color: #059669;
     font-weight: 700;
   }
