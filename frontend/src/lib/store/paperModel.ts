@@ -14,7 +14,7 @@ import type {
  */
 
 /** 현재 파서 출력 모델 버전. 의미는 types/index.ts의 ParserVersion 주석 참고 */
-export const PARSER_VERSION = 2;
+export const PARSER_VERSION = 3;
 
 /** 섹션의 문단을 RAG chunk로 변환한다. */
 export function buildChunks(sections: PaperSection[]): PaperChunk[] {

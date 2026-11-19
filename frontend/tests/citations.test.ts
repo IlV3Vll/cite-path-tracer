@@ -107,3 +107,13 @@ test("근거 찾기: 전송되지 않은 근거와 ID가 겹치면 전송된 것
 test("근거 찾기: 없으면 null", () => {
   assert.equal(resolveEvidence("T9E9", "b1", [{ id: "b1", evidence: [item("T1E1")] }]), null);
 });
+
+test("표 chunkId(_t)는 kind: table로 푼다. 문단에는 kind 필드가 없다", () => {
+  assert.deepEqual(parseChunkId("S6.SS3_t0"), { sectionId: "S6.SS3", index: 0, kind: "table" });
+  assert.deepEqual(parseChunkId("sec-2_t1"), { sectionId: null, index: 1, kind: "table" });
+  // 섹션 id에 _p·_t가 들어 있어도 마지막 표지만 본다.
+  assert.deepEqual(parseChunkId("A_t1_t3"), { sectionId: "A_t1", index: 3, kind: "table" });
+  assert.deepEqual(parseChunkId("A_t1_p3"), { sectionId: "A_t1", index: 3 });
+  assert.equal(parseChunkId("S1_tX"), null);
+  assert.equal(parseChunkId("_t1"), null);
+});
