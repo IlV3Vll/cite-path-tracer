@@ -2,9 +2,12 @@ import type { ReferenceItem } from "../../types";
 import { canonicalArxivId } from "../../ids/arxivId";
 import { ArxivReferenceParser } from "../references/arxivReferenceParser";
 
-/** 텍스트가 있는 `p.ltx_p` 한 개. RAG chunk의 원본 단위 */
+/**
+ * RAG chunk의 원본 단위. 텍스트가 있는 `p.ltx_p` 한 개, 또는 표(`figure.ltx_table`) 한 개(캡션과 행을 이어 붙인 텍스트).
+ * 표 chunk는 섹션의 문단 chunk 뒤에 붙는다.
+ */
 export interface ParagraphItem {
-  /** `${sectionId}_p${섹션 내 순번}`. CitationItem.chunkId가 같은 값을 가리킨다 */
+  /** 문단은 `${sectionId}_p${섹션 내 순번}`, 표는 `${sectionId}_t${섹션 내 표 순번}`. CitationItem.chunkId가 같은 값을 가리킨다 */
   chunkId: string;
   text: string;
   /** 이 문단이 인용한 참고문헌 키 (ArxivParseResult.references의 키). 등장 순서, 중복 없음 */
@@ -28,7 +31,7 @@ export interface CitationItem {
   /** 인용이 속한 섹션 요소의 ID. 섹션 안이 아니면 null */
   sectionId: string | null;
   sectionHeading: string;
-  /** 인용이 속한 `p.ltx_p` chunk. 표·목록·캡션 등 chunk가 아닌 블록이면 null */
+  /** 인용이 속한 chunk(`p.ltx_p` 문단 또는 `figure.ltx_table` 표). 목록·그림 캡션 등 chunk가 아닌 블록이면 null */
   chunkId: string | null;
   targetRef: ReferenceItem | null;
 }
@@ -69,6 +72,10 @@ export class ArxivDocumentExtractor {
     const TITLE_SELECTOR = ':scope > .ltx_title, :scope > h2, :scope > h3, :scope > h4, :scope > h5, :scope > h6';
     const BIB_SELECTOR = '.ltx_bibliography, section.ltx_bibliography, ul.ltx_biblist';
     const BLOCK_SELECTOR = 'p.ltx_p, p, li, tr, td, figcaption, div.ltx_para';
+    // 수식 표(table.ltx_equation 등)는 포함하지 않는다. 데이터 표는 figure.ltx_table 안에 있다.
+    const TABLE_SELECTOR = 'figure.ltx_table';
+    /** 표 chunk 텍스트 길이 상한. 임베딩 입력 한도를 크게 넘는 거대한 표가 한 chunk를 차지하지 않게 한다 */
+    const MAX_TABLE_CHARS = 2000;
 
     const ABBREVIATIONS = new Set([
       'al', 'i.e', 'e.g', 'fig', 'figs', 'eq', 'eqs', 'sec', 'secs', 'tab', 'vs', 'cf',
@@ -200,6 +207,8 @@ export class ArxivDocumentExtractor {
     const sections: PaperSection[] = [];
     /** `p.ltx_p` 요소 → chunkId. 본문 인용을 chunk에 연결할 때 쓴다 */
     const chunkIdByParagraph = new Map<Element, string>();
+    /** `figure.ltx_table` 요소 → chunkId */
+    const chunkIdByTable = new Map<Element, string>();
     /** chunk가 있는 섹션 요소 → sectionId */
     const sectionIdByNode = new Map<Element, string>();
 
@@ -233,6 +242,36 @@ export class ArxivDocumentExtractor {
             chunkIdByParagraph.set(p, chunkId);
             paragraphs.push({ chunkId, text, referenceIds });
           }
+        });
+
+        // 표 chunk는 문단 chunk 뒤에 붙인다. 문단 순번(`_p`)이 표 때문에 밀리지 않아야 페이지 이동이 같은 규칙을 쓴다.
+        let tableCount = 0;
+        secNode.querySelectorAll(TABLE_SELECTOR).forEach((fig) => {
+          if (fig.closest(SECTION_SELECTOR) !== secNode) return;
+
+          const caption = getText(fig.querySelector('figcaption'));
+          const rows: string[] = [];
+          fig.querySelectorAll('tr').forEach((tr) => {
+            const cells = Array.from(tr.querySelectorAll('td, th'))
+              .map((cell) => getText(cell))
+              .filter((cellText) => cellText !== '');
+            if (cells.length > 0) rows.push(cells.join(' | '));
+          });
+          let text = [caption, ...rows].filter((part) => part !== '').join('\n');
+          if (!text) return;
+          if (text.length > MAX_TABLE_CHARS) text = `${text.slice(0, MAX_TABLE_CHARS).trimEnd()}…`;
+
+          const referenceIds: string[] = [];
+          fig.querySelectorAll('a[href*="#"]').forEach((a) => {
+            const resolved = resolveCitationLink(a);
+            if (resolved?.refKey && !referenceIds.includes(resolved.refKey)) {
+              referenceIds.push(resolved.refKey);
+            }
+          });
+
+          const chunkId = `${sectionId}_t${tableCount++}`;
+          chunkIdByTable.set(fig, chunkId);
+          paragraphs.push({ chunkId, text, referenceIds });
         });
 
         if (paragraphs.length > 0) {
@@ -270,7 +309,9 @@ export class ArxivDocumentExtractor {
           : null;
 
         const paragraph = link.closest('p.ltx_p');
-        const chunkId = (paragraph && chunkIdByParagraph.get(paragraph)) || null;
+        const table = link.closest(TABLE_SELECTOR);
+        const chunkId =
+          (paragraph && chunkIdByParagraph.get(paragraph)) || (table && chunkIdByTable.get(table)) || null;
 
         const contextSentence = parentBlock ? getContextSentence(parentBlock, link) : '';
 
