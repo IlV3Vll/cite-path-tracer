@@ -1,8 +1,10 @@
 /*
  * 답변 본문용 최소 마크다운 파서. 순수 로직이며 브라우저·Svelte에 의존하지 않는다(런타임 import는 citations.ts뿐).
  * 외부 라이브러리 없이 모델 답변에 자주 나오는 것만 다룬다: 문단, 제목(#), 글머리·번호 목록(들여쓰기 중첩),
- * 코드 블록(```), 인용(>), **굵게**, *기울임*, `코드`, [글자](http(s) 주소).
- * 지원하지 않는 것(표, 이미지, HTML, 수식, _밑줄_ 기울임)은 입력 글자 그대로 둔다.
+ * 코드 블록(```), 인용(>), 표(| 머리글 |, |---|), **굵게**, *기울임*, `코드`, [글자](http(s) 주소), 역슬래시 이스케이프(\*),
+ * 그리고 `\( … \)`·`\[ … \]` 안의 간단한 LaTeX(아래첨자·위첨자·그리스 문자·\text{}·\frac 등)를 글자로 풀어 쓰는 것.
+ * 지원하지 않는 것(이미지, HTML, 복잡한 수식, _밑줄_ 기울임, `$…$` 수식)은 입력 글자 그대로 둔다.
+ * 수식은 렌더링이 아니라 읽을 수 있는 글자로의 변환이다. 변환하지 못하는 명령이 하나라도 있으면 원문을 그대로 보인다.
  *
  * 결과는 HTML 문자열이 아니라 노드 트리다. 화면은 이를 Svelte 요소로 그리므로 모델이 만든 글자가 HTML로 해석되지 않는다.
  * 스트리밍 중에는 닫히지 않은 `**` 같은 표시가 있을 수 있는데, 그대로 글자로 두었다가 닫히면 바뀐다.
@@ -18,6 +20,9 @@ export type InlineNode =
   | { type: "em"; children: InlineNode[] }
   | { type: "code"; text: string }
   | { type: "link"; href: string; children: InlineNode[] }
+  | { type: "sub"; children: InlineNode[] }
+  | { type: "sup"; children: InlineNode[] }
+  | { type: "math"; children: InlineNode[] }
   | { type: "cite"; evidenceId: string };
 
 export interface ListItem {
@@ -34,11 +39,21 @@ export interface ListBlock {
   items: ListItem[];
 }
 
+export type TableAlign = "left" | "right" | "center" | null;
+
+export interface TableBlock {
+  type: "table";
+  header: InlineNode[][];
+  align: TableAlign[];
+  rows: InlineNode[][][];
+}
+
 export type Block =
   | { type: "paragraph"; children: InlineNode[] }
   | { type: "heading"; level: number; children: InlineNode[] }
   | { type: "code"; text: string; lang: string }
   | { type: "quote"; children: InlineNode[] }
+  | TableBlock
   | ListBlock;
 
 // ---------------------------------------------------------------------------
@@ -82,6 +97,117 @@ function literalCitations(text: string, ids: string[]): string {
 }
 
 // ---------------------------------------------------------------------------
+// 간단한 LaTeX → 글자
+// ---------------------------------------------------------------------------
+
+const TEX_SYMBOLS: Record<string, string> = {
+  alpha: "α", beta: "β", gamma: "γ", delta: "δ", epsilon: "ε", varepsilon: "ε", zeta: "ζ", eta: "η", theta: "θ",
+  lambda: "λ", mu: "μ", nu: "ν", xi: "ξ", pi: "π", rho: "ρ", sigma: "σ", tau: "τ", phi: "φ", varphi: "φ",
+  chi: "χ", psi: "ψ", omega: "ω", Gamma: "Γ", Delta: "Δ", Theta: "Θ", Lambda: "Λ", Pi: "Π", Sigma: "Σ",
+  Phi: "Φ", Psi: "Ψ", Omega: "Ω",
+  times: "×", cdot: "·", div: "÷", pm: "±", leq: "≤", le: "≤", geq: "≥", ge: "≥", neq: "≠", ne: "≠",
+  approx: "≈", sim: "∼", propto: "∝", infty: "∞", to: "→", rightarrow: "→", leftarrow: "←", Rightarrow: "⇒",
+  in: "∈", ldots: "…", dots: "…", cdots: "…", sum: "∑", prod: "∏", partial: "∂", nabla: "∇",
+  log: "log", ln: "ln", exp: "exp", max: "max", min: "min", sin: "sin", cos: "cos", softmax: "softmax",
+  "{": "{", "}": "}", "%": "%", "&": "&", "#": "#", _: "_", $: "$",
+};
+const TEX_SPACES = new Set([",", ";", ":", "!", " ", "quad", "qquad"]);
+const TEX_TEXT = new Set(["text", "mathrm", "mathbf", "mathit", "mathcal", "mathbb", "operatorname", "textbf", "textit", "boldsymbol"]);
+const TEX_DROP = new Set(["left", "right", "big", "Big", "bigg", "Bigg"]);
+
+/**
+ * 간단한 LaTeX를 인라인 노드로 바꾼다. 지원하지 않는 명령·환경이 있으면 null(원문을 그대로 보인다).
+ * 아래첨자·위첨자는 sub·sup 노드, 나머지는 글자다. 분수는 `(a)/(b)`, 제곱근은 `√(x)`로 쓴다.
+ */
+export function texToNodes(src: string): InlineNode[] | null {
+  let pos = 0;
+
+  const readName = (): string => {
+    const m = /^[A-Za-z]+/.exec(src.slice(pos));
+    if (m) {
+      pos += m[0].length;
+      return m[0];
+    }
+    return src[pos++] ?? "";
+  };
+
+  /** 중괄호 묶음 하나(`{…}`) 또는 한 글자·한 명령. */
+  const atom = (): InlineNode[] | null => {
+    while (src[pos] === " ") pos++;
+    if (pos >= src.length) return null;
+    if (src[pos] === "{") {
+      pos++;
+      const inner = seq(true);
+      if (inner === null || src[pos] !== "}") return null;
+      pos++;
+      return inner;
+    }
+    return one();
+  };
+
+  /** 글자 하나 또는 명령 하나. 첨자 처리는 호출한 쪽에서 한다. */
+  const one = (): InlineNode[] | null => {
+    const ch = src[pos];
+    if (ch === "\\") {
+      pos++;
+      const name = readName();
+      if (TEX_SPACES.has(name)) return [{ type: "text", text: " " }];
+      if (TEX_DROP.has(name)) return [];
+      if (name === "\\") return [{ type: "text", text: " " }];
+      if (TEX_TEXT.has(name)) return atom();
+      if (name === "frac") {
+        const a = atom();
+        const b = atom();
+        if (!a || !b) return null;
+        return [{ type: "text", text: "(" }, ...a, { type: "text", text: ")/(" }, ...b, { type: "text", text: ")" }];
+      }
+      if (name === "sqrt") {
+        const a = atom();
+        if (!a) return null;
+        return [{ type: "text", text: "√(" }, ...a, { type: "text", text: ")" }];
+      }
+      const sym = TEX_SYMBOLS[name];
+      return sym === undefined ? null : [{ type: "text", text: sym }];
+    }
+    if (ch === "{" || ch === "}" || ch === "^" || ch === "_" || ch === "$") return null;
+    pos++;
+    return [{ type: "text", text: ch }];
+  };
+
+  const seq = (insideBraces: boolean): InlineNode[] | null => {
+    const out: InlineNode[] = [];
+    while (pos < src.length) {
+      const ch = src[pos];
+      if (ch === "}") return insideBraces ? mergeText(out) : null;
+      if (ch === "_" || ch === "^") {
+        pos++;
+        const arg = atom();
+        if (!arg) return null;
+        out.push({ type: ch === "_" ? "sub" : "sup", children: arg });
+        continue;
+      }
+      const node = ch === "{" ? atom() : one();
+      if (!node) return null;
+      out.push(...node);
+    }
+    return insideBraces ? null : mergeText(out);
+  };
+
+  return seq(false);
+}
+
+/** 이웃한 글자 노드를 하나로 합친다. */
+function mergeText(nodes: InlineNode[]): InlineNode[] {
+  const merged: InlineNode[] = [];
+  for (const n of nodes) {
+    const prev = merged[merged.length - 1];
+    if (n.type === "text" && prev?.type === "text") prev.text += n.text;
+    else merged.push(n);
+  }
+  return merged;
+}
+
+// ---------------------------------------------------------------------------
 // 인라인
 // ---------------------------------------------------------------------------
 
@@ -111,6 +237,27 @@ function parseInline(text: string, ids: string[]): InlineNode[] {
         i += end + 1;
         continue;
       }
+    }
+
+    // \( 수식 \) · \[ 수식 \] (변환하지 못하면 원문 그대로 둔다)
+    if (rest[0] === "\\" && (rest[1] === "(" || rest[1] === "[")) {
+      const m = rest[1] === "(" ? /^\\\(([\s\S]+?)\\\)/.exec(rest) : /^\\\[([\s\S]+?)\\\]/.exec(rest);
+      if (m) {
+        const converted = texToNodes(literalCitations(m[1], ids).trim());
+        if (converted && converted.length > 0) {
+          flush();
+          nodes.push({ type: "math", children: converted });
+          i += m[0].length;
+          continue;
+        }
+      }
+    }
+
+    // 역슬래시 이스케이프(\* \_ 등). 괄호는 수식 표시와 겹치므로 제외한다.
+    if (rest[0] === "\\" && /^\\[\\`*_{}#+\-.!|~<>]/.test(rest)) {
+      buffer += rest[1];
+      i += 2;
+      continue;
     }
 
     // **굵게**
@@ -151,6 +298,30 @@ function parseInline(text: string, ids: string[]): InlineNode[] {
   }
   flush();
   return nodes;
+}
+
+// ---------------------------------------------------------------------------
+// 표
+// ---------------------------------------------------------------------------
+
+/** 한 줄을 셀로 나눈다. 앞뒤 `|`는 버리고, `\\|`는 셀 안의 글자 `|`로 둔다. */
+function splitRow(line: string): string[] {
+  let t = line.trim();
+  if (t.startsWith("|")) t = t.slice(1);
+  if (t.endsWith("|") && !t.endsWith("\\|")) t = t.slice(0, -1);
+  return t.split(/(?<!\\)\|/).map((c) => c.replace(/\\\|/g, "|").trim());
+}
+
+/** `|---|:--:|---:|` 같은 구분 줄이면 열 정렬을, 아니면 null을 돌려준다. */
+function parseSeparator(line: string): TableAlign[] | null {
+  if (!line.includes("|") || !line.includes("-")) return null;
+  const cells = splitRow(line);
+  const align: TableAlign[] = [];
+  for (const c of cells) {
+    if (!/^:?-+:?$/.test(c)) return null;
+    align.push(c.startsWith(":") && c.endsWith(":") ? "center" : c.endsWith(":") ? "right" : c.startsWith(":") ? "left" : null);
+  }
+  return align;
 }
 
 // ---------------------------------------------------------------------------
@@ -230,6 +401,28 @@ export function parseMarkdown(source: string): Block[] {
       flushParagraph();
       blocks.push({ type: "heading", level: heading[1].length, children: parseInline(heading[2], ids) });
       continue;
+    }
+
+    // 표: 머리글 줄 다음 줄이 구분 줄이면 시작한다. 구분 줄이 아직 오지 않은 스트리밍 중에는 문단으로 둔다.
+    if (line.includes("|") && i + 1 < lines.length) {
+      const align = parseSeparator(lines[i + 1]);
+      if (align) {
+        const header = splitRow(line);
+        if (header.length === align.length) {
+          flushParagraph();
+          const rows: InlineNode[][][] = [];
+          let j = i + 2;
+          while (j < lines.length && lines[j].trim() !== "" && lines[j].includes("|")) {
+            const cells = splitRow(lines[j]);
+            // 열 수를 머리글에 맞춘다(모자라면 빈 칸, 넘치면 버림).
+            rows.push(align.map((_, c) => parseInline(cells[c] ?? "", ids)));
+            j++;
+          }
+          blocks.push({ type: "table", header: header.map((h) => parseInline(h, ids)), align, rows });
+          i = j - 1;
+          continue;
+        }
+      }
     }
 
     if (LIST_ITEM.test(line)) {

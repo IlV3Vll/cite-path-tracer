@@ -140,7 +140,7 @@
 
 {#snippet cite(/** @type {string} */ evidenceId, /** @type {string} */ messageId)}{@const found = resolveEvidence(evidenceId, messageId, messages)}{#if found}<button type="button" class="cite-badge" aria-label={`근거 ${evidenceNumber(evidenceId)}번`} onclick={() => showEvidence(found.messageId, evidenceId)} onmouseenter={(e) => showHover(e, found.item)} onmouseleave={hideHover} onfocus={(e) => showHover(e, found.item)} onblur={hideHover}>{evidenceNumber(evidenceId)}</button>{:else}<span class="cite-badge unknown" title="이 근거는 현재 대화의 근거 목록에 없습니다">{evidenceNumber(evidenceId)}</span>{/if}{/snippet}
 
-{#snippet inline(/** @type {import('../markdown.ts').InlineNode[]} */ nodes, /** @type {string} */ messageId)}{#each nodes as n}{#if n.type === 'text'}{n.text}{:else if n.type === 'strong'}<strong>{@render inline(n.children, messageId)}</strong>{:else if n.type === 'em'}<em>{@render inline(n.children, messageId)}</em>{:else if n.type === 'code'}<code>{n.text}</code>{:else if n.type === 'link'}<a href={n.href} target="_blank" rel="noopener noreferrer">{@render inline(n.children, messageId)}</a>{:else}{@render cite(n.evidenceId, messageId)}{/if}{/each}{/snippet}
+{#snippet inline(/** @type {import('../markdown.ts').InlineNode[]} */ nodes, /** @type {string} */ messageId)}{#each nodes as n}{#if n.type === 'text'}{n.text}{:else if n.type === 'strong'}<strong>{@render inline(n.children, messageId)}</strong>{:else if n.type === 'em'}<em>{@render inline(n.children, messageId)}</em>{:else if n.type === 'code'}<code>{n.text}</code>{:else if n.type === 'sub'}<sub>{@render inline(n.children, messageId)}</sub>{:else if n.type === 'sup'}<sup>{@render inline(n.children, messageId)}</sup>{:else if n.type === 'math'}<span class="math">{@render inline(n.children, messageId)}</span>{:else if n.type === 'link'}<a href={n.href} target="_blank" rel="noopener noreferrer">{@render inline(n.children, messageId)}</a>{:else}{@render cite(n.evidenceId, messageId)}{/if}{/each}{/snippet}
 
 {#snippet mdList(/** @type {import('../markdown.ts').ListBlock} */ block, /** @type {string} */ messageId)}<svelte:element this={block.ordered ? 'ol' : 'ul'} start={block.ordered && block.start !== 1 ? block.start : undefined}>{#each block.items as item}<li>{@render inline(item.children, messageId)}{#each item.sublists as sub}{@render mdList(sub, messageId)}{/each}</li>{/each}</svelte:element>{/snippet}
 
@@ -148,7 +148,7 @@
   {#each messages as msg (msg.id)}
     <div class="message {msg.role === 'user' ? 'msg-user' : 'msg-bot'}">
       {#if msg.role === 'bot'}
-        <div class="bubble-content md">{#each parseMarkdown(msg.content.trim()) as block}{#if block.type === 'paragraph'}<p>{@render inline(block.children, msg.id)}</p>{:else if block.type === 'heading'}<div class="md-h md-h{block.level}" role="heading" aria-level={block.level}>{@render inline(block.children, msg.id)}</div>{:else if block.type === 'list'}{@render mdList(block, msg.id)}{:else if block.type === 'quote'}<blockquote>{@render inline(block.children, msg.id)}</blockquote>{:else}<pre><code>{block.text}</code></pre>{/if}{/each}</div>
+        <div class="bubble-content md">{#each parseMarkdown(msg.content.trim()) as block}{#if block.type === 'paragraph'}<p>{@render inline(block.children, msg.id)}</p>{:else if block.type === 'heading'}<div class="md-h md-h{block.level}" role="heading" aria-level={block.level}>{@render inline(block.children, msg.id)}</div>{:else if block.type === 'list'}{@render mdList(block, msg.id)}{:else if block.type === 'table'}<div class="md-table-wrap"><table><thead><tr>{#each block.header as cell, c}<th style:text-align={block.align[c] ?? undefined}>{@render inline(cell, msg.id)}</th>{/each}</tr></thead><tbody>{#each block.rows as row}<tr>{#each row as cell, c}<td style:text-align={block.align[c] ?? undefined}>{@render inline(cell, msg.id)}</td>{/each}</tr>{/each}</tbody></table></div>{:else if block.type === 'quote'}<blockquote>{@render inline(block.children, msg.id)}</blockquote>{:else}<pre><code>{block.text}</code></pre>{/if}{/each}</div>
       {:else}
         <div class="bubble-content">{msg.content.trim()}</div>
       {/if}
@@ -256,6 +256,26 @@
     margin-top: 6px;
   }
   .md p,
+  .md .md-table-wrap {
+    overflow-x: auto;
+  }
+  .md table {
+    border-collapse: collapse;
+    font-size: 0.92em;
+  }
+  .md th,
+  .md td {
+    border: 1px solid #d8dce3;
+    padding: 3px 8px;
+    vertical-align: top;
+  }
+  .md th {
+    background: #f3f5f8;
+    font-weight: 600;
+  }
+  .md .math {
+    font-style: italic;
+  }
   .md blockquote {
     margin: 0;
     white-space: pre-wrap;
