@@ -5,8 +5,9 @@ import ortWasmUrl from "onnxruntime-web/ort-wasm-simd-threaded.wasm?url";
 import ortMjsUrl from "onnxruntime-web/ort-wasm-simd-threaded.mjs?url";
 import { filterSearchableChunks } from "./chunkFilter.ts";
 import { DenseRetriever, InMemoryEmbeddingStore } from "./dense.ts";
-import { TransformersEmbedder } from "./transformersEmbedder.ts";
-import type { RetrievalResult, Retriever } from "./types.ts";
+import type { TransformersEmbedderOptions } from "./transformersEmbedder.ts";
+import { WorkerEmbedder } from "./workerEmbedder.ts";
+import type { RetrievalResult } from "./types.ts";
 import {
   executePlan,
   selectAbstractContexts,
@@ -23,7 +24,10 @@ export const LOCAL_EMBEDDING_MODEL = "Xenova/multilingual-e5-small";
 /** 기본 검색 후보 수. 튜닝한 값이 아니다. */
 export const LOCAL_SEARCH_TOP_K = 5;
 
-let retriever: Retriever | null = null;
+/** 임베딩 batch 크기. 튜닝한 값이 아니다(질의가 끼어들 간격을 줄이려는 값). */
+const PREFETCH_BATCH_SIZE = 8;
+
+let retriever: DenseRetriever | null = null;
 
 /** 번들러가 준 경로(`/assets/...`)는 확장 루트 기준이므로 확장 URL로 바꾼다. 이미 절대 URL이면 그대로 둔다. */
 function extensionUrl(path: string): string {
@@ -34,9 +38,9 @@ function extensionUrl(path: string): string {
  * 로컬 Dense 검색기. 첫 호출에서 만들고 재사용한다(모델 로드와 chunk 임베딩 캐시를 공유).
  * 임베딩 캐시는 메모리뿐이라 사이드패널을 닫으면 사라진다. 영속화는 저장 정책이 정해진 뒤에 한다.
  */
-export function getLocalRetriever(): Retriever {
+export function getLocalRetriever(): DenseRetriever {
   if (!retriever) {
-    const embedder = new TransformersEmbedder({
+    const options: TransformersEmbedderOptions = {
       model: LOCAL_EMBEDDING_MODEL,
       dtype: "q8",
       device: "wasm",
@@ -45,6 +49,16 @@ export function getLocalRetriever(): Retriever {
         mjs: extensionUrl(ortMjsUrl),
         wasm: extensionUrl(ortWasmUrl),
       },
+    };
+    // 모델 로드와 추론은 Web Worker에서 한다. 메인 스레드에서 돌리면 임베딩이 끝날 때까지
+    // 사이드패널(이전 답변의 근거·참고문헌 팝오버 포함)이 반응하지 않는다.
+    const embedder = new WorkerEmbedder({
+      options,
+      createWorker: () => new Worker(new URL("./embedWorker.ts", import.meta.url), { type: "module" }),
+      createFallback: async () => {
+        const { TransformersEmbedder } = await import("./transformersEmbedder.ts");
+        return new TransformersEmbedder(options);
+      },
     });
     retriever = new DenseRetriever({
       embedder,
@@ -52,9 +66,21 @@ export function getLocalRetriever(): Retriever {
       // multilingual-e5 계열은 질의와 문서에 서로 다른 접두어를 요구한다.
       queryPrefix: "query: ",
       documentPrefix: "passage: ",
+      // 질의가 진행 중인 batch 하나만 기다리도록 batch를 작게 나눈다.
+      batchSize: PREFETCH_BATCH_SIZE,
     });
   }
   return retriever;
+}
+
+/**
+ * 논문을 열었을 때 chunk 임베딩을 미리 계산한다(서버 전송 없음). 첫 질문의 대기 시간을 줄이는 준비 단계이며,
+ * 실패해도 질문 시 다시 계산하므로 오류는 호출한 쪽에서 무시해도 된다.
+ * 임베딩 캐시는 메모리뿐이다(`getLocalRetriever` 참고).
+ */
+export async function prefetchPaperEmbeddings(paperId: string): Promise<number> {
+  const stored: TrailChunk[] = await globalPaperCache.getChunksForTrail([paperId]);
+  return getLocalRetriever().prepare(filterSearchableChunks(stored));
 }
 
 /**
