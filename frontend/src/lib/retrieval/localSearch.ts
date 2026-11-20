@@ -24,8 +24,15 @@ export const LOCAL_EMBEDDING_MODEL = "Xenova/multilingual-e5-small";
 /** 기본 검색 후보 수. 튜닝한 값이 아니다. */
 export const LOCAL_SEARCH_TOP_K = 5;
 
-/** 임베딩 batch 크기. 튜닝한 값이 아니다(질의가 끼어들 간격을 줄이려는 값). */
-const PREFETCH_BATCH_SIZE = 8;
+/**
+ * 임베딩 batch 크기. 1로 둔다.
+ * - 같은 모델(q8)에서도 batch 구성(패딩)에 따라 chunk 벡터가 달라져(1−cos 평균 약 2.7e-3) 상위 5개 순위가 바뀐다.
+ *   batch 1은 구성과 무관하고 반복 실행 결과가 같다.
+ * - 코어 2개 헤드리스 Chrome(WASM)에서 batch 8보다 약 2.2배, 16보다 약 3배 빨랐다(experiments/e3-relation DESIGN_DRAFT3 §10.2).
+ * - 질의가 끼어들 때 기다리는 간격도 chunk 하나 분량으로 줄어든다.
+ * 측정은 한 환경·한 번이라 다른 PC의 속도는 확인하지 못했다.
+ */
+const PREFETCH_BATCH_SIZE = 1;
 
 let retriever: DenseRetriever | null = null;
 
