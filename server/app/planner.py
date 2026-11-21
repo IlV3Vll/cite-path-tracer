@@ -14,7 +14,7 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Protocol
 
 from .prompt import build_planner_messages
@@ -48,6 +48,8 @@ class Plan:
     action: str
     queries: list[PlanQuery]
     reason: str
+    # 평가·로그용 진단 정보(어느 경로로 만들었는지, 분류 확률). 응답(`to_json`)에는 싣지 않는다.
+    trace: dict[str, Any] | None = field(default=None, compare=False)
 
     def to_json(self) -> dict[str, Any]:
         return {
@@ -142,9 +144,24 @@ class CompletionPlanner:
         return parse_plan(raw)
 
 
-def make_planner(generator: Any) -> Planner:
-    """생성기가 `complete(messages)`를 제공하면(같은 모델) 그것으로 계획하고, 아니면 스텁을 쓴다."""
+PLANNER_MODES = ("generative", "decisions")
+
+
+def make_planner(generator: Any, mode: str = "generative") -> Planner:
+    """생성기가 `complete(messages)`를 제공하면(같은 모델) 그것으로 계획하고, 아니면 스텁을 쓴다.
+
+    mode `decisions`(PROPOSED)는 분류를 Decisions API로 하고 검색어 생성이 필요한 질문만 생성형 계획기에 맡긴다.
+    생성기가 `decide`를 제공하지 않으면(스텁, 다른 제공자 어댑터) 조용히 바꾸지 않고 오류로 알린다.
+    """
+    if mode not in PLANNER_MODES:
+        raise ValueError(f"PLANNER_MODE는 {PLANNER_MODES} 중 하나여야 합니다: {mode!r}")
     complete = getattr(generator, "complete", None)
-    if callable(complete):
-        return CompletionPlanner(complete)
-    return StubPlanner()
+    generative: Planner = CompletionPlanner(complete) if callable(complete) else StubPlanner()
+    if mode == "generative":
+        return generative
+    decide = getattr(generator, "decide", None)
+    if not callable(decide):
+        raise ValueError("PLANNER_MODE=decisions는 Decisions API를 호출할 수 있는 생성기(GENERATOR=openai)가 필요합니다.")
+    from .decider import DecisionPlanner  # 순환 import를 피한다
+
+    return DecisionPlanner(decide, generative)
