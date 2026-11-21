@@ -43,6 +43,7 @@ DEFAULT_LLM_BASE_URL = "https://api.groq.com/openai/v1"
 PLANNER_MAX_TOKENS = 1024
 TOKEN_PARAMS = ("max_tokens", "max_completion_tokens")
 SERVICE_TIERS = ("auto", "default", "flex", "priority")
+DEFAULT_DECISIONS_MODEL = "gpt-6-luna"  # Decisions API가 지원하는 모델(문서 기준 이것 하나)
 
 
 class OpenAICompatibleGenerator:
@@ -63,6 +64,7 @@ class OpenAICompatibleGenerator:
         temperature_override: float | None = None,
         service_tier: str | None = None,
         flex_fallback: bool = False,
+        decisions_model: str = DEFAULT_DECISIONS_MODEL,
     ) -> None:
         if token_param not in TOKEN_PARAMS:
             raise ValueError(f"token_param은 {TOKEN_PARAMS} 중 하나여야 합니다: {token_param!r}")
@@ -81,6 +83,7 @@ class OpenAICompatibleGenerator:
         self._temperature_override = temperature_override
         self._service_tier = service_tier
         self._flex_fallback = flex_fallback
+        self._decisions_model = decisions_model
 
     def request_params(self, max_tokens: int, temperature: float) -> dict[str, Any]:
         """제공자별 파라미터 차이를 한 곳에서 처리한다. 일부 모델(OpenAI 신형 등)은 `max_tokens` 대신
@@ -122,6 +125,22 @@ class OpenAICompatibleGenerator:
             if piece:
                 yield piece
 
+
+    async def decide(self, input_text: str, questions: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """Decisions API(`POST /decisions`)로 질문별 확률을 받는다(분류용, 자유 형식 텍스트는 못 만든다).
+
+        SDK 버전에 `decisions` 메서드가 없어도 되도록 일반 `post`를 쓴다. OpenAI 엔드포인트에서 `gpt-6-luna`만 지원한다고
+        문서에 있어(미검증) 모델은 `LLM_MODEL`과 따로 `DECISIONS_MODEL`로 지정한다. 출력 토큰은 과금되지 않는다고 한다.
+        """
+        response = await self._client.post(
+            "/decisions",
+            cast_to=object,
+            body={"model": self._decisions_model, "input": input_text, "questions": questions},
+        )
+        answers = response.get("answers") if isinstance(response, dict) else None
+        if not isinstance(answers, list):
+            raise ValueError("decisions 응답에 answers가 없다")
+        return answers
 
     async def complete(self, messages: list[dict[str, str]], max_tokens: int = PLANNER_MAX_TOKENS) -> str:
         """스트리밍 없이 한 번에 완성된 텍스트를 받는다(질의 계획기용, 같은 모델·다른 시그니처).
@@ -166,6 +185,7 @@ def make_generator(name: str) -> Generator:
             token_param=os.environ.get("LLM_TOKEN_PARAM") or "max_tokens",
             service_tier=(os.environ.get("LLM_SERVICE_TIER") or "").strip().lower() or None,
             flex_fallback=(os.environ.get("LLM_FLEX_FALLBACK") or "").strip().lower() in ("1", "true", "yes"),
+            decisions_model=os.environ.get("DECISIONS_MODEL") or DEFAULT_DECISIONS_MODEL,
             **_temperature_options(os.environ.get("LLM_TEMPERATURE")),
         )
     raise ValueError(f"지원하지 않는 생성기: {name!r} ('stub', 'openai')")
