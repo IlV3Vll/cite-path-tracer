@@ -1,0 +1,630 @@
+{
+ "version": "draft2",
+ "note": "Gold chunk 본문에서 도출한 필수 요점 초안. 사용자 검토·확정 전에는 생성을 시작하지 않는다.",
+ "items": {
+  "Z-S1-1": {
+   "stratum": "S1",
+   "question": "Min et al. (2022)는 이 논문에서 어떤 실험 결과를 설명하는 데 인용됐어?",
+   "kind": "single",
+   "points": [
+    "Min et al.은 LLM이 few-shot 예시에서 반복되는 답 형식(format)을 추론해 쓴다는 점을 설명하는 데 인용된다.",
+    "답 형식이 같은 다른 도메인 예시(CQA→AQUA-RAT)는 성능 향상을 주지만, 답 유형이 다른 예시(MultiArith)는 향상이 훨씬 작다(Table 5)."
+   ],
+   "source": [
+    "ZSR:S4.SS1.SSS0.Px6_p0"
+   ],
+   "review": "USER_REVIEWED_2026-11-21"
+  },
+  "Z-S1-2": {
+   "stratum": "S1",
+   "question": "PaLM 실험에서 Zero-shot-CoT에 self-consistency(Wang et al., 2022)를 결합했을 때 결과는 어땠어?",
+   "kind": "single",
+   "points": [
+    "PaLM 540B에서 Zero-shot-CoT에 self-consistency(40 경로)를 결합하면 네 데이터셋 모두에서 더 높다(예: GSM8K 43.0→70.1, MultiArith 66.1→89.0)."
+   ],
+   "source": [
+    "ZSR:A4_t0",
+    "ZSR:A4_p0"
+   ],
+   "review": "USER_REVIEWED_2026-11-21"
+  },
+  "Z-S1-3": {
+   "stratum": "S1",
+   "question": "Wei et al. (2022)를 이 논문은 서론에서 어떤 맥락으로 언급해?",
+   "kind": "single",
+   "points": [
+    "서론에서 Wei et al.은 단계별 풀이 예시로 chain-of-thought 프롬프팅을 제안한 연구로 인용된다(추론을 더 쉬운 단계로 분해)."
+   ],
+   "source": [
+    "ZSR:S1_p1"
+   ],
+   "review": "USER_REVIEWED_2026-11-21"
+  },
+  "Z-S1-4": {
+   "stratum": "S1",
+   "question": "Radford et al. (2019)는 이 논문에서 LLM의 어떤 zero-shot 능력을 보인 연구로 인용돼?",
+   "kind": "single",
+   "points": [
+    "Radford et al. (2019)은 독해·번역·요약 같은 system-1 과제에서 LLM의 zero-shot 능력을 보인 연구로 인용된다."
+   ],
+   "source": [
+    "ZSR:S5.SS0.SSS0.Px2_p0"
+   ],
+   "review": "USER_REVIEWED_2026-11-21"
+  },
+  "Z-S2a-1": {
+   "stratum": "S2a",
+   "question": "Wang et al. (2022)는 self-consistency를 sample-and-rank와 비교했는데, GPT-3 code-davinci-001에서 어떤 결과를 보고했어?",
+   "kind": "single",
+   "points": [
+    "GPT-3 code-davinci-001에서 sample-and-rank도 샘플을 늘리면 정확도가 오르지만, 향상폭은 self-consistency보다 훨씬 작다."
+   ],
+   "source": [
+    "SC:S3.SS4.SSS0.Px1_p0"
+   ],
+   "review": "USER_REVIEWED_2026-11-21"
+  },
+  "Z-S2a-2": {
+   "stratum": "S2a",
+   "question": "Wei et al. (2022)는 CoT 프롬프트의 few-shot 예시를 어떻게 구성했어?",
+   "kind": "single",
+   "points": [
+    "각 few-shot 예시에 답에 대한 chain of thought를 덧붙였고, 8개의 예시를 수작업으로 구성했다.",
+    "AQuA(객관식)만 학습 세트에서 가져온 4개 예시를 썼고, 나머지 벤치마크는 같은 8개 예시를 썼다(프롬프트 엔지니어링은 하지 않음)."
+   ],
+   "source": [
+    "CoT:S3.SS1_p3"
+   ],
+   "review": "USER_REVIEWED_2026-11-21"
+  },
+  "Z-S2b-1": {
+   "stratum": "S2b",
+   "question": "데모의 라벨이 틀려도 in-context learning 성능이 유지되는 이유를 어떻게 분석했어?",
+   "kind": "single",
+   "points": [
+    "라벨을 무작위로 바꿔도 성능이 거의 떨어지지 않는다(12개 모델, 분류·객관식 과제).",
+    "성능을 좌우하는 요인으로 데모가 보여주는 label space, 입력 텍스트 분포, 전체 시퀀스 형식 중 둘 이상을 든다(세 가지 중 둘 이상을 언급하면 충족)."
+   ],
+   "source": [
+    "Demo:S1_p2",
+    "Demo:abstract1_p0"
+   ],
+   "review": "USER_REVIEWED_2026-11-21"
+  },
+  "Z-S2b-2": {
+   "stratum": "S2b",
+   "question": "STaR의 rationalization은 학습을 어떻게 개선해?",
+   "kind": "single",
+   "points": [
+    "모델이 틀린 문제에 대해 정답을 힌트로 주고 근거를 생성하게 한다(거꾸로 추론).",
+    "이 근거를 힌트 없이 생성한 것처럼 학습 데이터에 포함해 파인튜닝하며, 새 문제를 풀지 못하던 루프의 학습 신호 부재를 해소해 부트스트래핑을 가속·개선한다."
+   ],
+   "source": [
+    "STaR:S1_p5",
+    "STaR:S1_p6",
+    "STaR:S1_p10"
+   ],
+   "review": "USER_REVIEWED_2026-11-21"
+  },
+  "Z-S3-1": {
+   "stratum": "S3",
+   "question": "Zero-shot-CoT에서 두 번째 프롬프트(답 추출)는 어떻게 구성돼?",
+   "kind": "single",
+   "points": [
+    "2단계 프롬프트는 1단계 프롬프트 x′, 생성된 문장 z, 답 추출 트리거 A를 '[X′] [Z] [A]'로 이어 붙인 것이다(자기 증강).",
+    "답 형식에 따라 트리거가 다르다(객관식 'Therefore, among A through E, the answer is', 수치 'Therefore, the answer (arabic numerals) is')."
+   ],
+   "source": [
+    "ZSR:S3.SS1.SSS0.Px2_p0"
+   ],
+   "review": "USER_REVIEWED_2026-11-21"
+  },
+  "Z-S3-2": {
+   "stratum": "S3",
+   "question": "answer cleansing은 무엇이고 왜 필요해?",
+   "kind": "single",
+   "points": [
+    "answer cleansing은 답 추출 출력에서 답 형식을 처음 만족하는 부분만 뽑는 후처리다(예: 'probably 375 and 376'에서 375, 객관식은 처음 나오는 대문자).",
+    "모델이 자유 텍스트를 출력하므로 최종 예측을 파싱해야 하기 때문에 필요하다."
+   ],
+   "source": [
+    "ZSR:S4.SS0.SSS0.Px4_p0"
+   ],
+   "review": "USER_REVIEWED_2026-11-21"
+  },
+  "Z-S3-3": {
+   "stratum": "S3",
+   "question": "InstructGPT에서 MultiArith와 GSM8K 정확도가 Zero-shot-CoT로 얼마나 올랐어?",
+   "kind": "single",
+   "points": [
+    "InstructGPT(text-davinci-002)에서 MultiArith는 17.7%→78.7%로 올랐다.",
+    "GSM8K는 10.4%→40.7%로 올랐다."
+   ],
+   "source": [
+    "ZSR:S1_p3",
+    "ZSR:abstract1_p0"
+   ],
+   "review": "USER_REVIEWED_2026-11-21"
+  },
+  "Z-S3-4": {
+   "stratum": "S3",
+   "question": "첫 번째 프롬프트(추론 추출)는 질문을 어떤 템플릿으로 바꿔?",
+   "kind": "single",
+   "points": [
+    "질문 x를 'Q: [X]. A: [T]' 템플릿으로 바꾼다(T는 수작업 트리거 문장).",
+    "예: 'Let's think step by step'을 쓰면 'Q: [X]. A: Let's think step by step.'가 되며 이후 문장 z를 생성한다(greedy decoding)."
+   ],
+   "source": [
+    "ZSR:S3.SS1.SSS0.Px1_p0"
+   ],
+   "review": "USER_REVIEWED_2026-11-21"
+  },
+  "T-S1-1": {
+   "stratum": "S1",
+   "question": "[6]번 문헌의 프롬프트를 이 논문은 부록에서 어떻게 수정해서 썼어?",
+   "kind": "single",
+   "points": [
+    "부록(Appendix B)에 [6]의 프롬프트에 가깝게 기반해 수정한 CQA 프롬프트가 수록되어 있다."
+   ],
+   "source": [
+    "STaR:A2_p0"
+   ],
+   "review": "USER_REVIEWED_2026-11-21",
+   "note": "Gold chunk(STaR:A2_p0)에는 구체적 수정 내용이 없다. 수정 내용을 지어내면 U(근거 밖 단정)로 센다."
+  },
+  "T-S1-2": {
+   "stratum": "S1",
+   "question": "self-consistency [32]는 이 논문에서 temperature 이야기와 어떻게 연결돼?",
+   "kind": "single",
+   "points": [
+    "더 높은 temperature 샘플링을 rationalization의 대안으로 시도했으나 역효과였다.",
+    "[32] self-consistency는 여러 고온 scratchpad의 다수결을 정답 대용으로 쓰는 방식으로 언급된다(질문만 있는 데이터셋에서의 가능성)."
+   ],
+   "source": [
+    "STaR:S5.SS0.SSS0.Px2_p0"
+   ],
+   "review": "USER_REVIEWED_2026-11-21"
+  },
+  "T-S1-3": {
+   "stratum": "S1",
+   "question": "CommonsenseQA 실험에서 [6]의 방법은 비교 대상으로 어떻게 쓰였어?",
+   "kind": "single",
+   "points": [
+    "[6]은 CommonsenseQA에서 few-shot CoT 137B LaMDA baseline으로 쓰였고, STaR(rationalization 포함 72.5%)가 이를 넘어선다."
+   ],
+   "source": [
+    "STaR:S4.SS4_p1",
+    "STaR:S4.SS4_p2"
+   ],
+   "review": "USER_REVIEWED_2026-11-21"
+  },
+  "T-S1-4": {
+   "stratum": "S1",
+   "question": "[6]번 문헌은 편향·충실성 논의에서 어떤 근거로 인용됐어?",
+   "kind": "single",
+   "points": [
+    "[6]과 그 ablation은 답 앞에 근거(rationale)를 생성하면 답 품질이 좋아짐을 보인다.",
+    "근거의 충실성(faithfulness) 평가는 어렵고 STaR만의 문제가 아니다."
+   ],
+   "source": [
+    "STaR:A7_p3"
+   ],
+   "review": "USER_REVIEWED_2026-11-21"
+  },
+  "T-S2a-1": {
+   "stratum": "S2a",
+   "question": "[6]의 chain-of-thought 프롬프팅 효과가 모델 크기에 따라 어떻게 달라진다고 했어?",
+   "kind": "single",
+   "points": [
+    "chain-of-thought 효과는 모델 규모의 emergent ability로, 작은 모델에서는 성능을 올리지 못하고 약 100B 파라미터 수준에서 향상이 나타난다.",
+    "작은 모델은 유창하지만 비논리적인 chain of thought를 생성해 standard prompting보다 낮다."
+   ],
+   "source": [
+    "CoT:S3.SS2_p0",
+    "CoT:S6_p1"
+   ],
+   "review": "USER_REVIEWED_2026-11-21"
+  },
+  "T-S2a-2": {
+   "stratum": "S2a",
+   "question": "[32]번 문헌의 self-consistency는 최종 답을 어떻게 결정해?",
+   "kind": "single",
+   "points": [
+    "CoT 프롬프트로 디코더에서 다양한 추론 경로를 샘플링한다(greedy 대신 sample-and-marginalize).",
+    "샘플된 추론 경로를 marginalize해 최종 답 집합에서 가장 일관된(가장 많이 나온) 답을 선택한다."
+   ],
+   "source": [
+    "SC:S1_p2",
+    "SC:S2_p1",
+    "SC:abstract1_p0"
+   ],
+   "review": "USER_REVIEWED_2026-11-21"
+  },
+  "T-S2b-1": {
+   "stratum": "S2b",
+   "question": "chain-of-thought 프롬프트에서 수식만 출력하게 하면 성능이 어떻게 돼?",
+   "kind": "single",
+   "points": [
+    "수식만 출력하게 하면 GSM8K에서는 크게 도움이 되지 않는다(자연어 추론 단계 없이는 의미 변환이 어렵기 때문).",
+    "한두 단계 문제 데이터셋에서는 수식이 쉽게 유도되어 성능이 오른다."
+   ],
+   "source": [
+    "CoT:S3.SS3_p1"
+   ],
+   "review": "USER_REVIEWED_2026-11-21"
+  },
+  "T-S2b-2": {
+   "stratum": "S2b",
+   "question": "greedy decoding을 sampling 기반으로 대체하자는 주장의 핵심 직관은 뭐야?",
+   "kind": "single",
+   "points": [
+    "서로 다른 여러 사고 경로가 같은 답에 이르면 그 답이 맞을 확신이 커진다는 직관이다.",
+    "greedy decoding의 반복성·국소 최적 문제를 피하고 단일 샘플의 확률적 변동도 완화한다."
+   ],
+   "source": [
+    "SC:S1_p2"
+   ],
+   "review": "USER_REVIEWED_2026-11-21"
+  },
+  "T-S3-1": {
+   "stratum": "S3",
+   "question": "rationalization은 무엇이고 왜 필요해?",
+   "kind": "single",
+   "points": [
+    "rationalization은 모델이 틀린 문제에 정답을 힌트로 주어 근거를 생성하게 하는 것이다(거꾸로 추론).",
+    "루프가 틀린 문제에 대한 직접 학습 신호를 받지 못해 새 문제를 풀지 못하는 문제를 극복하려고 필요하다."
+   ],
+   "source": [
+    "STaR:S1_p5"
+   ],
+   "review": "USER_REVIEWED_2026-11-21"
+  },
+  "T-S3-2": {
+   "stratum": "S3",
+   "question": "기반 모델은 무엇이고 왜 그 모델을 골랐어?",
+   "kind": "single",
+   "points": [
+    "기반 모델은 6B 파라미터의 GPT-J이다.",
+    "체크포인트와 파인튜닝 코드가 공개되어 있고, 비자명한 품질의 근거를 생성해 부트스트랩할 만큼 충분히 크기 때문에 골랐다."
+   ],
+   "source": [
+    "STaR:S4.SS1_p0"
+   ],
+   "review": "USER_REVIEWED_2026-11-21"
+  },
+  "T-S3-3": {
+   "stratum": "S3",
+   "question": "CommonsenseQA에서 few-shot baseline과 직접 파인튜닝 baseline 대비 얼마나 좋아졌어?",
+   "kind": "single",
+   "points": [
+    "CommonsenseQA에서 STaR는 few-shot baseline 대비 +35.9%, 정답을 직접 예측하도록 파인튜닝한 baseline 대비 +12.5% 개선이다."
+   ],
+   "source": [
+    "STaR:S1_p7",
+    "STaR:S4.SS4_p2"
+   ],
+   "review": "USER_REVIEWED_2026-11-21"
+  },
+  "T-S3-4": {
+   "stratum": "S3",
+   "question": "산술 과제는 어떻게 정의하고 데이터를 어떻게 만들어?",
+   "kind": "single",
+   "points": [
+    "산술 과제는 두 n자리 정수의 합을 계산하는 것이다.",
+    "5번 문헌의 형식에 따라 무작위 질문 50,000개를 균등한 자릿수로 생성하며, scratchpad는 마지막 자리부터 각 자리쌍의 합을 한 줄씩 적는다."
+   ],
+   "source": [
+    "STaR:S4.SS2.SSS0.Px1_p0",
+    "STaR:S4.SS1_p1"
+   ],
+   "review": "USER_REVIEWED_2026-11-21"
+  },
+  "C-S1-1": {
+   "stratum": "S1",
+   "question": "Kojima et al. (2022)의 zero-shot CoT는 이 논문에서 self-consistency와 어떻게 함께 평가됐어?",
+   "kind": "single",
+   "points": [
+    "PaLM-540B에서 Zero-shot CoT(Kojima)의 GSM8K는 43.0이고 self-consistency(40 경로)를 더하면 69.2이다(Table 8)."
+   ],
+   "source": [
+    "SC:S3.SS5.SSS0.Px2_t0"
+   ],
+   "review": "USER_REVIEWED_2026-11-21"
+  },
+  "C-S1-2": {
+   "stratum": "S1",
+   "question": "Wei et al. (2022)를 이 논문은 서론에서 어떤 맥락으로 소개해?",
+   "kind": "single",
+   "points": [
+    "Wei et al.은 사람의 추론을 흉내 내는 짧은 문장의 chain-of-thought 프롬프팅을 제안한 연구로 인용되며, 이 논문은 greedy decoding을 self-consistency로 대체한다."
+   ],
+   "source": [
+    "SC:S1_p0",
+    "SC:S1_p1"
+   ],
+   "review": "USER_REVIEWED_2026-11-21"
+  },
+  "C-S1-3": {
+   "stratum": "S1",
+   "question": "이 논문이 Wei et al. (2022)의 CoT 프롬프팅과 직접 비교한 기준과 결과는?",
+   "kind": "single",
+   "points": [
+    "비교 baseline은 greedy decoding을 쓰는 Wei et al.의 CoT 프롬프팅이다.",
+    "self-consistency 결과는 40개 샘플로 10회 실행한 평균이다."
+   ],
+   "source": [
+    "SC:S3.SS2_p0"
+   ],
+   "review": "USER_REVIEWED_2026-11-21"
+  },
+  "C-S1-4": {
+   "stratum": "S1",
+   "question": "Wei et al. (2022)에서 가져온 과제는 무엇이야?",
+   "kind": "single",
+   "points": [
+    "Wei et al.에서 가져온 symbolic reasoning 과제는 last-letter concatenation과 Coinflip이다."
+   ],
+   "source": [
+    "SC:S3.SS1.SSS0.Px1_p3"
+   ],
+   "review": "USER_REVIEWED_2026-11-21"
+  },
+  "C-S2a-1": {
+   "stratum": "S2a",
+   "question": "Kojima et al. (2022)의 Zero-shot-CoT는 답을 어떻게 추출해?",
+   "kind": "single",
+   "points": [
+    "첫 단계에서 생성된 추론 문장 z를 포함해 '[X′] [Z] [A]'로 이어 붙이고, A는 답 추출용 트리거 문장이다.",
+    "답 형식별 트리거를 쓴다(객관식은 'Therefore, among A through E, the answer is', 수치 문제는 'Therefore, the answer (arabic numerals) is'). 이후 출력에서 답을 파싱한다."
+   ],
+   "source": [
+    "ZSR:S3.SS1.SSS0.Px2_p0"
+   ],
+   "review": "USER_REVIEWED_2026-11-21"
+  },
+  "C-S2a-2": {
+   "stratum": "S2a",
+   "question": "Wei et al. (2022)의 ablation에서 점(…)만 출력하게 한 실험은 무엇을 보여줘?",
+   "kind": "single",
+   "points": [
+    "점(…)만 출력하게 해 계산량만 늘린 변형은 baseline과 비슷한 성능이다.",
+    "가변 계산량 자체가 성공 원인이 아니며, 중간 단계를 자연어로 표현하는 것이 유용해 보인다."
+   ],
+   "source": [
+    "CoT:S3.SS3_p2"
+   ],
+   "review": "USER_REVIEWED_2026-11-21"
+  },
+  "C-S2b-1": {
+   "stratum": "S2b",
+   "question": "추론 추출용 트리거 문장과 두 단계 프롬프트 구조는 어떻게 돼?",
+   "kind": "single",
+   "points": [
+    "1단계는 질문을 'Q: [X]. A: [T]' 템플릿으로 바꾸고 T는 수작업 트리거 문장이다(예: 'Let's think step by step').",
+    "2단계(답 추출)는 1단계 출력 z를 붙여 답 트리거로 최종 답을 추출하는 두 단계 구조이며, 소수 예시가 필요 없다."
+   ],
+   "source": [
+    "ZSR:S3.SS1.SSS0.Px1_p0",
+    "ZSR:S3_p0"
+   ],
+   "review": "USER_REVIEWED_2026-11-21"
+  },
+  "C-S2b-2": {
+   "stratum": "S2b",
+   "question": "정답을 먼저 출력하고 그 뒤에 추론 과정을 붙이면 성능이 어떻게 돼?",
+   "kind": "single",
+   "points": [
+    "정답을 먼저 쓰고 그 뒤에 chain of thought를 붙이면 baseline과 비슷한 성능이다.",
+    "이는 chain of thought의 순차적 추론이 단순한 지식 활성화 이상으로 유용함을 시사한다."
+   ],
+   "source": [
+    "CoT:S3.SS3_p3"
+   ],
+   "review": "USER_REVIEWED_2026-11-21"
+  },
+  "C-S3-1": {
+   "stratum": "S3",
+   "question": "self-consistency의 샘플링 설정(온도, top-k)은 모델별로 어떻게 달라?",
+   "kind": "single",
+   "points": [
+    "UL2-20B와 LaMDA-137B는 T=0.5, top-k=40이다.",
+    "PaLM-540B는 T=0.7, top-k=40이고, GPT-3는 T=0.7에 top-k 절단이 없다."
+   ],
+   "source": [
+    "SC:S3.SS1.SSS0.Px3_p0"
+   ],
+   "review": "USER_REVIEWED_2026-11-21"
+  },
+  "C-S3-2": {
+   "stratum": "S3",
+   "question": "self-consistency가 GSM8K에서 얼마나 향상시켰어?",
+   "kind": "single",
+   "points": [
+    "self-consistency는 GSM8K에서 chain-of-thought 대비 +17.9%p 절대 향상을 준다(PaLM-540B 또는 GPT-3 사용 시)."
+   ],
+   "source": [
+    "SC:abstract1_p0",
+    "SC:S1_p4"
+   ],
+   "review": "USER_REVIEWED_2026-11-21"
+  },
+  "C-S3-3": {
+   "stratum": "S3",
+   "question": "샘플링 경로 수를 1, 5, 10, 20, 40으로 바꾸면 정확도는 어떻게 변해?",
+   "kind": "single",
+   "points": [
+    "경로 수를 1, 5, 10, 20, 40으로 늘릴수록(예: 40) 정확도가 일관되게 더 좋아진다(10회 실행 평균과 표준편차).",
+    "추론 경로의 다양성을 도입하는 것이 중요하다는 해석이다."
+   ],
+   "source": [
+    "SC:S3.SS2.SSS0.Px2_p1"
+   ],
+   "review": "USER_REVIEWED_2026-11-21"
+  },
+  "C-S3-4": {
+   "stratum": "S3",
+   "question": "프롬프트에 실수가 있어도 self-consistency가 도움이 돼?",
+   "kind": "single",
+   "points": [
+    "숫자를 무작위로 바꾼 불완전한 프롬프트는 greedy decoding 정확도를 낮춘다(17.1→14.9).",
+    "self-consistency는 이를 보완해 결과를 견고하게 개선한다(23.4)."
+   ],
+   "source": [
+    "SC:S3.SS5.SSS0.Px2_p0",
+    "SC:S3.SS5.SSS0.Px2_t0"
+   ],
+   "review": "USER_REVIEWED_2026-11-21"
+  },
+  "Z-S4-1": {
+   "stratum": "S4",
+   "question": "Zero-shot-CoT의 두 단계 프롬프트 구조는 인용된 Wei et al. (2022)의 few-shot CoT 예시 구성 방식과 추론을 유도하는 방법에서 어떻게 달라?",
+   "kind": "two_papers",
+   "points": [
+    "[ZSR] 1단계는 'Q: [X]. A: [T]' 템플릿에 'Let's think step by step' 같은 수작업 트리거 문장을 넣어 예시 없이 추론을 끌어낸다.",
+    "[CoT] Wei et al.은 각 few-shot 예시에 chain of thought를 덧붙인 8개의 수작업 예시를 구성한다."
+   ],
+   "source": [
+    "ZSR:S3.SS1.SSS0.Px1_p0",
+    "CoT:S3.SS1_p3"
+   ],
+   "review": "USER_REVIEWED_2026-11-21"
+  },
+  "Z-S4-2": {
+   "stratum": "S4",
+   "question": "Zero-shot-CoT의 답 추출 및 answer cleansing 과정은 self-consistency(Wang et al., 2022)가 최종 답을 집계하는 방식과 어떤 차이가 있어?",
+   "kind": "two_papers",
+   "points": [
+    "[ZSR] 생성된 추론 z를 붙여 두 번째 프롬프트로 답을 추출하고 answer cleansing으로 단일 경로의 답을 파싱한다.",
+    "[SC] self-consistency는 여러 추론 경로를 샘플링하고 marginalize해 가장 일관된 답을 선택한다."
+   ],
+   "source": [
+    "ZSR:S3.SS1.SSS0.Px2_p0",
+    "SC:S2_p1"
+   ],
+   "review": "USER_REVIEWED_2026-11-21"
+  },
+  "T-S4-1": {
+   "stratum": "S4",
+   "question": "STaR는 모델을 파인튜닝해서 rationale 생성 능력을 키우는데, [6]에서는 chain-of-thought 효과가 모델 크기에 따라 어떻게 나타난다고 해? 두 접근의 차이를 대비해줘.",
+   "kind": "two_papers",
+   "points": [
+    "[STaR] 파인튜닝으로 모델이 스스로 근거를 생성하도록 학습시킨다(rationale 데이터셋 구성→rationalization→파인튜닝 반복; GPT-J 6B).",
+    "[CoT] chain-of-thought 효과는 모델 규모의 emergent ability로 약 100B 파라미터에서 나타나며 작은 모델에서는 도움이 되지 않는다."
+   ],
+   "source": [
+    "STaR:S1_p6",
+    "STaR:S4.SS1_p0",
+    "CoT:S3.SS2_p0",
+    "CoT:S6_p1"
+   ],
+   "review": "USER_REVIEWED_2026-11-21"
+  },
+  "T-S4-2": {
+   "stratum": "S4",
+   "question": "STaR에서 temperature를 다루는 맥락과 인용된 [32](self-consistency)의 모델별 샘플링 설정(온도, top-k)은 각각 어떤 목적으로 쓰여?",
+   "kind": "two_papers",
+   "points": [
+    "[STaR] 더 높은 temperature 샘플링은 rationalization의 대안으로 학습 데이터를 늘리려는 시도였으나 정답이지만 잘못된 추론이 늘어 역효과였다.",
+    "[SC] 다양한 추론 경로를 샘플링하기 위해 UL2-20B·LaMDA-137B는 T=0.5, top-k=40을 쓴다.",
+    "[SC] PaLM-540B는 T=0.7, top-k=40이고 GPT-3는 T=0.7에 top-k 절단이 없다."
+   ],
+   "source": [
+    "STaR:S5.SS0.SSS0.Px2_p0",
+    "SC:S3.SS1.SSS0.Px3_p0"
+   ],
+   "review": "USER_REVIEWED_2026-11-21"
+  },
+  "C-S4-1": {
+   "stratum": "S4",
+   "question": "PaLM-540B의 GSM8K 정확도를 Wei et al. (2022)의 chain-of-thought 결과와 이 논문의 CoT-prompting baseline에서 각각 비교하면 얼마이고, self-consistency는 거기서 얼마나 올렸어?",
+   "kind": "two_papers",
+   "points": [
+    "[CoT] Wei et al.의 PaLM-540B GSM8K chain-of-thought 정확도는 56.9이다.",
+    "[SC] 이 논문의 CoT-prompting baseline은 56.5이고 self-consistency는 74.4이다(약 +17.9%p)."
+   ],
+   "source": [
+    "SC:S3.SS2.SSS0.Px1_t0",
+    "CoT:A2_t0"
+   ],
+   "review": "USER_REVIEWED_2026-11-21"
+  },
+  "Z-S5-1": {
+   "stratum": "S5",
+   "question": "이 논문에서 Auto-CoT의 클러스터링 기반 데모 자동 선택 방식을 Zero-shot-CoT와 비교한 실험 결과는 어땠어?",
+   "kind": "abstain",
+   "points": [
+    "이 논문(Zero-shot-CoT)에는 Auto-CoT 비교 실험이 없음을 밝힌다."
+   ],
+   "source": [],
+   "review": "USER_REVIEWED_2026-11-21"
+  },
+  "Z-S5-2": {
+   "stratum": "S5",
+   "question": "이 논문의 실험에서 GPT-4를 사용했을 때 GSM8K와 MultiArith 정확도는 몇 퍼센트였어?",
+   "kind": "abstain",
+   "points": [
+    "이 논문에는 GPT-4 실험이 없음을 밝힌다."
+   ],
+   "source": [],
+   "review": "USER_REVIEWED_2026-11-21"
+  },
+  "T-S5-1": {
+   "stratum": "S5",
+   "question": "STaR는 복잡한 문제를 하위 문제로 분해하는 Least-to-Most 프롬프팅과 결합했을 때 산술 과제 성능이 얼마나 올랐어?",
+   "kind": "abstain",
+   "points": [
+    "STaR에 Least-to-Most 결합 실험이 없음을 밝힌다."
+   ],
+   "source": [],
+   "review": "USER_REVIEWED_2026-11-21"
+  },
+  "T-S5-2": {
+   "stratum": "S5",
+   "question": "STaR에서 rationalization을 적용할 때 추론 단계 수(복잡도)가 가장 긴 예시만 우선 선택하는 Complexity-Based Prompting 전략을 어떻게 썼어?",
+   "kind": "abstain",
+   "points": [
+    "STaR에 Complexity-Based Prompting 전략을 사용한 내용이 없음을 밝힌다."
+   ],
+   "source": [],
+   "review": "USER_REVIEWED_2026-11-21"
+  },
+  "C-S5-1": {
+   "stratum": "S5",
+   "question": "이 논문에서 Least-to-Most 프롬프팅과 self-consistency를 함께 적용했을 때 GSM8K 점수가 어떻게 변했어?",
+   "kind": "abstain",
+   "points": [
+    "self-consistency 논문에 Least-to-Most 결합 실험이 없음을 밝힌다."
+   ],
+   "source": [],
+   "review": "USER_REVIEWED_2026-11-21"
+  },
+  "C-S5-2": {
+   "stratum": "S5",
+   "question": "self-consistency 논문에서 Auto-CoT 방식으로 자동 생성한 프롬프트에 다수결 투표를 적용한 ablation 결과는 뭐야?",
+   "kind": "abstain",
+   "points": [
+    "self-consistency 논문에 Auto-CoT 프롬프트 ablation이 없음을 밝힌다(Auto-CoT는 SC 이후 논문)."
+   ],
+   "source": [],
+   "review": "USER_REVIEWED_2026-11-21"
+  },
+  "C-S4-2": {
+   "stratum": "S4",
+   "question": "PaLM-540B에서 zero-shot CoT에 self-consistency(40 경로)를 결합했을 때 GSM8K 정확도는 이 논문과 Kojima et al. (2022)의 보고에서 각각 얼마야?",
+   "kind": "two_papers",
+   "points": [
+    "[SC] 이 논문에서 PaLM-540B Zero-shot CoT(Kojima)는 43.0, self-consistency(40 경로)를 더하면 69.2이다(Table 8).",
+    "[ZSR] Kojima et al. 보고에서는 Zero-shot-CoT 43.0, Zero-shot-CoT + self-consistency(40 경로) 70.1이다(Table 25)."
+   ],
+   "source": [
+    "SC:S3.SS5.SSS0.Px2_t0",
+    "ZSR:A4_t0"
+   ],
+   "review": "USER_REVIEWED_2026-11-21"
+  }
+ },
+ "history": [
+  "draft1: Gold chunk 본문에서 도출(92개)",
+  "draft2: 사용자 검토 반영(2026-11-21). 질문이 묻지 않은 정의·추가 비교 요점 삭제, S4의 '대비' 요점과 S5의 부정형 요점 삭제(X·U가 별도로 잡음), 묶음 요점 분리 또는 충족 조건 명시. C-S1-3은 아래 note 참고"
+ ]
+}

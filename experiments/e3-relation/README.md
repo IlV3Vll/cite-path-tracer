@@ -16,6 +16,12 @@ RQ3(E3) 평가를 위한 코퍼스·질문·기준선 하네스와 C1·C2 측정
 | `make_b8_cache.mjs` | `batch_check.mjs`의 batch 8(제품과 같은 논문 단위) 벡터를 하네스 캐시(`.work/emb_cache_b8.json`)로 변환 | §10.1 |
 | `bench_browser.mjs` + `bench_browser/` | 브라우저(WASM)에서 제품 `TransformersEmbedder`로 batch 크기별 속도·벡터 측정(헤드리스 Chrome, puppeteer-core는 저장소 밖 로컬 설치). `vite build -c ../experiments/e3-relation/bench_browser/vite.bench.config.js` 후 `PUPPETEER_DIR=/tmp/pptr node bench_browser.mjs` | `DESIGN_DRAFT3.md` §10.2 |
 | `product_browser.mjs` | 제품 `searchTrail`을 헤드리스 Chrome(WASM, 제품 Worker·batch 1)에서 그대로 호출해 A·B를 측정하고 Node 하네스(batch_<크기>.json 벡터)와 상위 5개·hit을 대조. `bench_browser/product_main.ts`가 페이지 쪽 코드 | `DESIGN_DRAFT3.md` §10.3, 결과 `.work/product_results.json` |
+| `answer_inputs.mjs` | 제품 경로 상위 5개(A·B)를 제품 `buildChatPayload`로 `/v1/chat` 요청 본문으로 만든다(LLM 호출 없음). 근거 안 Gold 포함 여부도 계산 | `ANSWER_STAGE_DRAFT.md`, 출력 `.work/answer_inputs.json` |
+| `answer_inputs_check.py` | 위 입력을 서버 `ChatRequest` 스키마로 검증하고 프롬프트 글자 수를 센다 | `python3 answer_inputs_check.py` |
+| `answer_run.py` | 고유 입력(내용 해시 기준 107개)을 서버 어댑터로 3회씩 생성한다. 재개·재시도, `finish_reason`·토큰 기록. 사용자 실행(실제 제공자 필요) | `python3 answer_run.py --reps 3 [--dry-run]`, 출력 `.work/answer_runs.jsonl` |
+| `answer_smoke.py` | 소량(층별 1건, `--long`은 가장 긴 프롬프트)으로 `finish_reason`·인용 형식을 확인한다. 사용자 실행 | `python3 answer_smoke.py --n 5 --long`, 출력 `.work/smoke_out.json` |
+| `test_answer_run.py` | 위 두 스크립트의 가짜 제공자 단위 테스트 9건 | `python3 -m unittest test_answer_run -v` |
+| `required_points_draft.json` | 문항별 필수 요점 초안(48문항·92개, DRAFT_UNREVIEWED). 사용자 검토 후 고정 | `ANSWER_STAGE_DRAFT.md` §3 |
 | `score_stats.mjs` | 정답 라벨 없이 점수 분포(1위−5위 폭)만 계산. C2의 λ 고정 근거 | `DESIGN_DRAFT3.md` §9 |
 | `c1.mjs` | 조건 C1(키 해석 + 인용 문맥·인용 논문 슬롯)과 C2(이웃 prior λ)를 A·B·B+cur와 함께 측정. 질문은 1개씩 캐시 없이 임베딩하고 A/B/B+cur를 baseline과 자체 대조한다. 파라미터는 `DESIGN_DRAFT3.md` §9에서 사전 고정 | 결과는 §10. 탐색 실험이며 제품 성능 주장이 아님 |
 | `questions_draft3.json` | 질문 48개(S1–S5), Gold chunk 후보(S4는 `gold_groups`), 대체 Gold 칸, 영어 문항 칸, 인용 연결 태그, 검토 기록. 사용자 검토 반영본 | 48문항 모두 사용자 승인(수정 6문항은 2026-11-20 재검토 승인). chunk 본문 대조 여부는 미확인 |
