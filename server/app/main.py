@@ -6,6 +6,7 @@
 - ALLOWED_ORIGINS: CORS 허용 출처(쉼표 구분, 예: `chrome-extension://<확장 ID>`). 비우면 CORS를 켜지 않는다.
 - MAX_HISTORY_TURNS: LLM 호출에 포함할 최근 턴 수의 상한. 기본 20(임시 값, 정책 미정).
 - MAX_HISTORY_CHARS: 포함할 이력의 글자 예산(질문+답변 합). 기본 6000(임시 값, 정책 미정). 먼저 걸리는 쪽이 적용된다.
+- PLANNER_MODE: `generative`(기본) 또는 `decisions`(PROPOSED, Decisions API로 분류하고 필요할 때만 생성형 계획기를 부른다).
 - PLAN_TIMEOUT_SECONDS: `/v1/plan`의 계획 생성 제한 시간. 기본 8(임시 값). 클라이언트 제한 시간(10초)이 이 값보다 1.5초 이상 길어야 서버의 오류 이벤트가 먼저 도착한다.
 
 설정은 환경변수가 우선하고, `.env` 파일(`server/.env` 또는 저장소 루트 `.env`)이 있으면 비어 있는 값만 채운다(D-19).
@@ -53,12 +54,13 @@ def create_app(
     max_history_chars: int = DEFAULT_MAX_HISTORY_CHARS,
     planner: Planner | None = None,
     plan_timeout_seconds: float = DEFAULT_PLAN_TIMEOUT_SECONDS,
+    planner_mode: str = "generative",
 ) -> FastAPI:
     app = FastAPI(title="Cite-Path-Tracer generation server")
     tokens = token_store or TokenStore()
     conversations = conversation_store or ConversationStore()
     gen = generator or make_generator(os.environ.get("GENERATOR", "stub"))
-    plan_with = planner or make_planner(gen)
+    plan_with = planner or make_planner(gen, planner_mode)
 
     if allowed_origins:
         app.add_middleware(
@@ -151,10 +153,11 @@ def create_app(
                 yield _sse({"error": "검색 계획을 만들지 못했습니다."})
                 return
             logger.info(
-                "plan result action=%s queries=%d scopes=%s",
+                "plan result action=%s queries=%d scopes=%s path=%s",
                 result.action,
                 len(result.queries),
                 ",".join(q.scope for q in result.queries),
+                (result.trace or {}).get("path", "-"),
             )
             yield _sse({"plan": result.to_json()})
             if result.action != "no_retrieval":
@@ -208,6 +211,7 @@ def _app_from_env() -> FastAPI:
         max_history_turns=turns,
         max_history_chars=chars,
         plan_timeout_seconds=plan_timeout,
+        planner_mode=(os.environ.get("PLANNER_MODE") or "generative").strip().lower(),
     )
 
 
