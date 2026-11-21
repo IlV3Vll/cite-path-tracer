@@ -137,6 +137,87 @@ export class DenseRetriever implements Retriever {
     return `${this.embedder.modelId}|doc:${this.documentPrefix}`;
   }
 
+  /** 아직 임베딩 중인 chunk 키 → 벡터. 같은 chunk를 prepare와 retrieve가 동시에 계산하지 않게 한다. */
+  private readonly pending = new Map<string, Promise<number[]>>();
+
+  private toDocs(chunks: TrailChunk[]): Array<{ chunk: TrailChunk; order: number; key: string }> {
+    return chunks
+      .map((chunk, order) => ({
+        chunk,
+        order,
+        key: `${chunkKey(chunk)}@${textFingerprint(chunk.text)}`,
+      }))
+      .filter((d) => d.chunk.text.trim().length > 0);
+  }
+
+  /**
+   * docs의 임베딩을 모두 준비해 키별 벡터로 돌려준다.
+   * 캐시에 있으면 재사용하고, 다른 호출이 계산 중이면 그 결과를 기다리며, 나머지만 batchSize씩 계산한다.
+   * batch는 순차로 계산하므로 임베더가 큐를 쓰는 경우(Worker) 사이에 다른 요청(질의)이 끼어들 수 있다.
+   */
+  private async ensureEmbedded(
+    docs: Array<{ chunk: TrailChunk; key: string }>
+  ): Promise<Map<string, number[]>> {
+    const uniqueKeys = [...new Set(docs.map((d) => d.key))];
+    const vectors = await this.store.getMany(this.namespace, uniqueKeys);
+
+    const waits: Array<Promise<void>> = [];
+    const waiting = new Set<string>();
+    const mine: Array<{ chunk: TrailChunk; key: string }> = [];
+    const settle = new Map<string, { resolve: (v: number[]) => void; reject: (e: unknown) => void }>();
+    for (const d of docs) {
+      if (vectors.has(d.key) || settle.has(d.key) || waiting.has(d.key)) continue;
+      const running = this.pending.get(d.key);
+      if (running) {
+        waiting.add(d.key);
+        waits.push(running.then((v) => void vectors.set(d.key, v)));
+        continue;
+      }
+      const promise = new Promise<number[]>((resolve, reject) => settle.set(d.key, { resolve, reject }));
+      promise.catch(() => {}); // 기다리는 쪽이 없어도 unhandled rejection이 되지 않게 한다
+      this.pending.set(d.key, promise);
+      mine.push(d);
+    }
+
+    try {
+      for (let i = 0; i < mine.length; i += this.batchSize) {
+        const batch = mine.slice(i, i + this.batchSize);
+        const out = await this.embedder.embed(batch.map((d) => this.documentPrefix + d.chunk.text));
+        if (out.length !== batch.length) {
+          throw new Error(`embed가 ${batch.length}개 입력에 ${out.length}개 벡터를 반환했다`);
+        }
+        const batchFresh: Array<[string, number[]]> = [];
+        out.forEach((vector, j) => {
+          assertVector(vector, `chunk ${batch[j].key}`);
+          vectors.set(batch[j].key, vector);
+          batchFresh.push([batch[j].key, vector]);
+        });
+        await this.store.putMany(this.namespace, batchFresh);
+        for (const [key, vector] of batchFresh) settle.get(key)?.resolve(vector);
+      }
+    } catch (err) {
+      for (const [key, s] of settle) if (this.pending.has(key)) s.reject(err);
+      throw err;
+    } finally {
+      for (const key of settle.keys()) this.pending.delete(key);
+    }
+
+    await Promise.all(waits);
+    return vectors;
+  }
+
+  /**
+   * 질문이 오기 전에 chunk 임베딩을 미리 계산해 캐시에 넣는다(결과 순위와 무관한 준비 단계).
+   * 이미 캐시된 chunk는 건너뛴다. 계산한 chunk 수를 반환한다.
+   */
+  async prepare(chunks: TrailChunk[]): Promise<number> {
+    const docs = this.toDocs(chunks);
+    if (docs.length === 0) return 0;
+    const before = await this.store.getMany(this.namespace, [...new Set(docs.map((d) => d.key))]);
+    await this.ensureEmbedded(docs);
+    return new Set(docs.map((d) => d.key)).size - before.size;
+  }
+
   async retrieve(
     query: RetrievalQuery,
     chunks: TrailChunk[]
@@ -144,42 +225,10 @@ export class DenseRetriever implements Retriever {
     const topK = resolveTopK(query);
 
     const { value: contexts, elapsedMs } = await timed(async () => {
-      const docs = chunks
-        .map((chunk, order) => ({
-          chunk,
-          order,
-          key: `${chunkKey(chunk)}@${textFingerprint(chunk.text)}`,
-        }))
-        .filter((d) => d.chunk.text.trim().length > 0);
+      const docs = this.toDocs(chunks);
       if (docs.length === 0) return [];
 
-      const uniqueKeys = [...new Set(docs.map((d) => d.key))];
-      const cached = await this.store.getMany(this.namespace, uniqueKeys);
-
-      const queued = new Set<string>();
-      const missing = docs.filter((d) => {
-        if (cached.has(d.key) || queued.has(d.key)) return false;
-        queued.add(d.key);
-        return true;
-      });
-      const fresh: Array<[string, number[]]> = [];
-      for (let i = 0; i < missing.length; i += this.batchSize) {
-        const batch = missing.slice(i, i + this.batchSize);
-        const vectors = await this.embedder.embed(
-          batch.map((d) => this.documentPrefix + d.chunk.text)
-        );
-        if (vectors.length !== batch.length) {
-          throw new Error(
-            `embed가 ${batch.length}개 입력에 ${vectors.length}개 벡터를 반환했다`
-          );
-        }
-        vectors.forEach((vector, j) => {
-          assertVector(vector, `chunk ${batch[j].key}`);
-          fresh.push([batch[j].key, vector]);
-          cached.set(batch[j].key, vector);
-        });
-      }
-      if (fresh.length > 0) await this.store.putMany(this.namespace, fresh);
+      const cached = await this.ensureEmbedded(docs);
 
       const [queryVector] = await this.embedder.embed([this.queryPrefix + query.text]);
       assertVector(queryVector, "질의");

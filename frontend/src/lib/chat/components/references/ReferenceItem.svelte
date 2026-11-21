@@ -1,8 +1,10 @@
 <script>
+  import { printedReferenceNumber } from '../../../hopper/references/referenceLabel.ts';
   /**
    * @type {{
    *   index: number,
    *   reference: {
+   *     label?: string | null,
    *     title?: string | null,
    *     authors?: string[] | null,
    *     publication?: string | null,
@@ -14,6 +16,9 @@
    * }}
    */
   let { index, reference } = $props();
+
+  // 논문이 붙인 번호("[23]")를 우선 쓰고, 번호 방식이 아니면 목록 순번으로 대체한다.
+  let number = $derived(printedReferenceNumber(reference.label) ?? String(index + 1));
 
   let href = $derived(reference.externalLink ?? null);
 
@@ -34,7 +39,7 @@
   rel={href ? 'noopener noreferrer' : undefined}
   title={href ? linkHint : undefined}
 >
-  <span class="reference-number">[{index + 1}]</span>
+  <span class="reference-number">[{number}]</span>
 
   <div class="reference-content">
     <div class="reference-title">
@@ -90,8 +95,12 @@
     text-decoration: underline;
   }
 
+  /* [3]·[23]·[123]처럼 자릿수가 달라도 제목 시작 위치가 같도록 오른쪽 정렬한 고정 폭을 둔다 */
   .reference-number {
     flex-shrink: 0;
+    min-width: 5ch;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
     color: #059669;
     font-weight: 700;
   }

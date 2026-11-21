@@ -18,6 +18,9 @@ import {
   reciprocalRankFusion,
   textFingerprint,
   toEvidenceItems,
+  buildEvidenceReferences,
+  referenceOpenTarget,
+  MAX_EVIDENCE_REFERENCES,
   EVIDENCE_PREVIEW_CHARS,
   type Embedder,
   type EvalCase,
@@ -487,4 +490,80 @@ test("toEvidenceItems: 전송하지 않은 chunk는 제외하고, 긴 본문은 
   assert.equal(items[0].preview.length, EVIDENCE_PREVIEW_CHARS + 1);
   assert.ok(items[0].preview.endsWith("…"));
   assert.deepEqual(toEvidenceItems([], new Map(), new Map()), []);
+});
+
+const refItem = (over: Record<string, unknown> = {}) => ({
+  title: "Neural Machine Translation by Jointly Learning to Align and Translate",
+  authors: ["Bahdanau", "Cho", "Bengio", "Extra Author"],
+  year: "2014",
+  rawText: "raw",
+  externalLink: "https://arxiv.org/abs/1409.0473",
+  ...over,
+});
+
+test("buildEvidenceReferences: referenceIds 순서를 유지하고 저자는 3명까지, 없는 키는 건너뛴다", () => {
+  const refs = buildEvidenceReferences(["b2", "missing", "b1"], {
+    b1: refItem(),
+    b2: refItem({ title: "Second", authors: ["A"], year: null, externalLink: null }),
+  });
+  assert.deepEqual(refs, [
+    { refKey: "b2", title: "Second", authors: ["A"] },
+    {
+      refKey: "b1",
+      title: "Neural Machine Translation by Jointly Learning to Align and Translate",
+      authors: ["Bahdanau", "Cho", "Bengio"],
+      year: "2014",
+      link: "https://arxiv.org/abs/1409.0473",
+    },
+  ]);
+  assert.deepEqual(buildEvidenceReferences(["b1"], undefined), []);
+});
+
+test("buildEvidenceReferences: 제목이 없으면 원문 텍스트를 쓰고, http(s)가 아닌 링크는 버리며, 개수를 제한한다", () => {
+  const refs = buildEvidenceReferences(["a", "b", "c"], {
+    a: refItem({ title: null, rawText: "  Raw   citation text  ", externalLink: "javascript:alert(1)" }),
+    b: refItem({ title: null, rawText: "" }),
+    c: refItem({ externalLink: "not a url" }),
+  });
+  assert.equal(refs.length, 2);
+  assert.equal(refs[0].title, "Raw citation text");
+  assert.equal("link" in refs[0], false);
+  assert.equal("link" in refs[1], false);
+
+  const many = Object.fromEntries(Array.from({ length: 30 }, (_, i) => [`r${i}`, refItem({ title: `Title ${i} long enough` })]));
+  assert.equal(buildEvidenceReferences(Object.keys(many), many).length, MAX_EVIDENCE_REFERENCES);
+});
+
+test("buildEvidenceReferences: 논문이 붙인 번호는 label에서 읽고, 번호 방식이 아니면 생략한다", () => {
+  const refs = buildEvidenceReferences(["bib3", "bib23", "auth"], {
+    bib3: refItem({ title: "Massive exploration of neural machine translation architectures", label: "[3]" }),
+    bib23: refItem({ title: "Multi-task sequence to sequence learning", label: "[23]" }),
+    auth: refItem({ title: "Author-year style", label: "Vaswani et al. (2017)" }),
+  });
+  assert.deepEqual(refs.map((r) => r.number), ["3", "23", undefined]);
+  assert.equal("number" in refs[2], false);
+});
+
+test("toEvidenceItems: referencesByPaper가 있으면 chunk가 인용한 문헌을 싣고, 인용이 없으면 필드를 만들지 않는다", () => {
+  const items = toEvidenceItems(
+    [
+      { paperId: "p1", chunkId: "c1", text: "t", referenceIds: ["b1"], score: 0.9, rank: 1 },
+      { paperId: "p1", chunkId: "c2", text: "t", referenceIds: [], score: 0.8, rank: 2 },
+    ],
+    new Map(),
+    new Map([["p1#c1", "T1E1"], ["p1#c2", "T1E2"]]),
+    new Map([["p1", { b1: refItem() }]])
+  );
+  assert.equal(items[0].references?.[0].refKey, "b1");
+  assert.equal("references" in items[1], false);
+});
+
+test("referenceOpenTarget: 링크가 있으면 그대로, 없으면 arXiv 제목 검색, 제목이 너무 짧으면 없음", () => {
+  assert.deepEqual(referenceOpenTarget({ title: "x", link: "https://doi.org/10.1/abc" }), { href: "https://doi.org/10.1/abc", kind: "direct" });
+  const search = referenceOpenTarget({ title: "Attention is all you need" });
+  assert.equal(search?.kind, "search");
+  assert.equal(search?.href, "https://arxiv.org/search/?searchtype=title&query=Attention%20is%20all%20you%20need");
+  assert.equal(referenceOpenTarget({ title: "Short" }), null);
+  // 허용하지 않는 스킴은 링크로 취급하지 않고 제목 검색으로 대체한다
+  assert.equal(referenceOpenTarget({ title: "Some long enough title", link: "javascript:alert(1)" })?.kind, "search");
 });

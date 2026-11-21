@@ -1,0 +1,14 @@
+{
+  "note": "E3 코퍼스 명세. 논문 본문은 저장소에 두지 않는다(arXiv 논문별 라이선스가 다름). 사용자가 arxiv.org/html 페이지를 '페이지 저장'한 HTML을 로컬에서 파싱한다.",
+  "papers": [
+    { "key": "CoT",     "arxivId": "2201.11903", "titlePrefix": "chainofthoughtprompting",          "role": "core" },
+    { "key": "ZSR",     "arxivId": "2205.11916", "titlePrefix": "largelanguagemodelsarezeroshot",   "role": "core" },
+    { "key": "SC",      "arxivId": "2203.11171", "titlePrefix": "selfconsistencyimproveschain",     "role": "core" },
+    { "key": "Demo",    "arxivId": "2202.12837", "titlePrefix": "rethinkingtheroleofdemonstrations","role": "core" },
+    { "key": "STaR",    "arxivId": "2203.14465", "titlePrefix": "starselftaught",                   "role": "core" },
+    { "key": "L2M",     "arxivId": "2205.10625", "titlePrefix": "leasttomostprompting",             "role": "distractor" },
+    { "key": "AutoCoT", "arxivId": "2210.03493", "titlePrefix": "automaticchainofthought",          "role": "distractor" },
+    { "key": "Cplx",    "arxivId": "2210.00720", "titlePrefix": "complexitybasedprompting",         "role": "distractor" }
+  ],
+  "currentPapers": ["ZSR", "STaR", "SC"]
+}
