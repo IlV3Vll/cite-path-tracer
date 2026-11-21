@@ -22,7 +22,7 @@ const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf(`--${n}`); return i >= 0 ? args[i + 1] : d; };
 const qFile = opt("questions", here("questions_draft3.json"));
 const parsedDir = opt("parsed", here(".work/parsed"));
-const outFile = opt("out", here(".work/baseline_results.json"));
+const outFile = opt("out", here(process.env.E3_BASELINE ?? ".work/baseline_results.json"));
 const K = 5, CUR_RESERVE = 2, MIN_CHARS = 50;
 mkdirSync(here(".work"), { recursive: true });
 
@@ -38,11 +38,13 @@ if (missing.length) { console.error("파싱 결과가 없는 논문:", missing.j
 env.allowRemoteModels = false;
 env.localModelPath = fileURLToPath(new URL("../../frontend/public/models/", import.meta.url));
 const extractor = await pipeline("feature-extraction", "Xenova/multilingual-e5-small", { dtype: "q8", device: "cpu" });
-const cachePath = here(".work/emb_cache.json");
+const cachePath = here(process.env.E3_EMB_CACHE ?? ".work/emb_cache.json");
+const PRODUCT_BATCH = !!process.env.E3_EMB_CACHE; // 제품 batch(8, 논문 단위)로 미리 만든 캐시만 쓴다. 없는 passage는 새로 계산하지 않고 오류로 멈춘다.
 const cache = existsSync(cachePath) ? JSON.parse(readFileSync(cachePath, "utf8")) : {};
 const h = (s) => createHash("sha1").update(s).digest("hex");
 async function embed(texts) {
   const need = [...new Set(texts.filter((t) => !cache[h(t)]))];
+  if (PRODUCT_BATCH && need.some((t) => t.startsWith("passage: "))) throw new Error("제품 batch 캐시에 없는 passage 벡터가 있다(batch_check.mjs로 .work/batch_8.json을 만든 뒤 make_b8_cache.mjs 실행)");
   for (let i = 0; i < need.length; i += 16) {
     const vs = (await extractor(need.slice(i, i + 16), { pooling: "mean", normalize: true })).tolist();
     vs.forEach((v, j) => { cache[h(need[i + j])] = v.map((x) => +x.toFixed(6)); });

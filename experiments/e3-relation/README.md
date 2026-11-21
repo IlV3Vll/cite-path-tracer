@@ -1,6 +1,6 @@
 # e3-relation (claude/wip 전용, dev·progressed에 올리지 않음)
 
-RQ3(E3) 평가를 위한 코퍼스·질문·기준선 하네스. **조건 C(관계 인식 검색)는 아직 구현되지 않았다.**
+RQ3(E3) 평가를 위한 코퍼스·질문·기준선 하네스와 C1·C2 측정 하네스. 제품 코드에는 조건 C(관계 인식 검색)가 구현되어 있지 않다(`c1.mjs`는 오프라인 측정용 재구현).
 `docs/03` 평가 설계에는 아직 반영하지 않았다(반영은 승인됐으나 Decision 모델 메타데이터 전달안의 방향을 받은 뒤로 미룸). 결과는 제품 성능 주장에 쓰지 않는다.
 
 ## 구성
@@ -12,6 +12,12 @@ RQ3(E3) 평가를 위한 코퍼스·질문·기준선 하네스. **조건 C(관�
 | `parse_html.mjs` | 저장된 arXiv HTML을 제품 파서로 파싱해 `.work/parsed/`에 저장 | 동작 확인(puppeteer-core 로컬 설치 필요, 저장소 의존성 아님) |
 | `baseline.mjs` | A, B, B+cur의 검색 결과·방해 chunk 유입 측정 | 아래 결과 |
 | `o1.mjs` | 보조 탐색 O1(제목+초록 임베딩으로 논문 단위 라우팅) δ 스윕. `baseline.mjs`의 B와 δ=∞ 일치를 자체 검증 | 결과는 `DESIGN_DRAFT3.md` §6. 탐색 실험이며 δ를 고르지 않음 |
+| `batch_check.mjs` | 임베딩 batch 크기(1·8·16)가 벡터·상위 5개·hit에 주는 영향 측정. 공유 캐시와 분리 | `DESIGN_DRAFT3.md` §10.1 |
+| `make_b8_cache.mjs` | `batch_check.mjs`의 batch 8(제품과 같은 논문 단위) 벡터를 하네스 캐시(`.work/emb_cache_b8.json`)로 변환 | §10.1 |
+| `bench_browser.mjs` + `bench_browser/` | 브라우저(WASM)에서 제품 `TransformersEmbedder`로 batch 크기별 속도·벡터 측정(헤드리스 Chrome, puppeteer-core는 저장소 밖 로컬 설치). `vite build -c ../experiments/e3-relation/bench_browser/vite.bench.config.js` 후 `PUPPETEER_DIR=/tmp/pptr node bench_browser.mjs` | `DESIGN_DRAFT3.md` §10.2 |
+| `product_browser.mjs` | 제품 `searchTrail`을 헤드리스 Chrome(WASM, 제품 Worker·batch 1)에서 그대로 호출해 A·B를 측정하고 Node 하네스(batch_<크기>.json 벡터)와 상위 5개·hit을 대조. `bench_browser/product_main.ts`가 페이지 쪽 코드 | `DESIGN_DRAFT3.md` §10.3, 결과 `.work/product_results.json` |
+| `score_stats.mjs` | 정답 라벨 없이 점수 분포(1위−5위 폭)만 계산. C2의 λ 고정 근거 | `DESIGN_DRAFT3.md` §9 |
+| `c1.mjs` | 조건 C1(키 해석 + 인용 문맥·인용 논문 슬롯)과 C2(이웃 prior λ)를 A·B·B+cur와 함께 측정. 질문은 1개씩 캐시 없이 임베딩하고 A/B/B+cur를 baseline과 자체 대조한다. 파라미터는 `DESIGN_DRAFT3.md` §9에서 사전 고정 | 결과는 §10. 탐색 실험이며 제품 성능 주장이 아님 |
 | `questions_draft3.json` | 질문 48개(S1–S5), Gold chunk 후보(S4는 `gold_groups`), 대체 Gold 칸, 영어 문항 칸, 인용 연결 태그, 검토 기록. 사용자 검토 반영본 | 48문항 모두 사용자 승인(수정 6문항은 2026-11-20 재검토 승인). chunk 본문 대조 여부는 미확인 |
 | `questions_draft2.json` | 검토 전 버전(기록용) | 대체됨 |
 | `DESIGN_DRAFT3.md` | 설계·결정 기록·가설 매트릭스·Gold 검토 기준(draft-2에 사용자 결정 반영) | 03 미반영 |
@@ -33,7 +39,21 @@ PUPPETEER_DIR=/tmp/pptr node parse_html.mjs <html 폴더>
 node baseline.mjs   # 기본값 questions_draft3.json
 # 4) 보조 탐색 O1 (baseline.mjs 뒤에 실행하면 자체 검증이 baseline 결과와 대조한다. 임베딩 캐시를 공유해 수 초)
 node o1.mjs
+# 5) C1·C2 (질문 벡터를 캐시에 넣지 않으므로 baseline 캐시와 안전하게 공유)
+node c1.mjs
+# 6) 제품 batch(8) 조건으로 재측정: batch_check로 batch_8.json을 만든 뒤
+node batch_check.mjs --sizes 1,8,16 && node make_b8_cache.mjs
+E3_EMB_CACHE=.work/emb_cache_b8.json node baseline.mjs --out .work/baseline_results_b8.json
+E3_EMB_CACHE=.work/emb_cache_b8.json E3_BASELINE=.work/baseline_results_b8.json node c1.mjs --out .work/c1_results_b8.json
 ```
+## 제품 경로 측정 (브라우저)
+
+```bash
+cd frontend && npx vite build -c ../experiments/e3-relation/bench_browser/vite.bench.config.js
+cd ../experiments/e3-relation && PUPPETEER_DIR=/tmp/pptr node product_browser.mjs --node-batch 1   # 약 4분(코어 2개)
+```
+
+`E3_EMB_CACHE`를 주면 passage는 그 캐시에 있는 벡터만 쓰고 없으면 오류로 멈춘다(배치 구성이 순위를 바꾸므로 제품과 같은 batch로 만든 벡터만 쓰기 위함).
 
 ## 기준선 결과 (2026-11-20)
 

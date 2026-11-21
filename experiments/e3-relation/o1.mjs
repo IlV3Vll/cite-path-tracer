@@ -40,11 +40,13 @@ if (missing.length) { console.error("파싱 결과가 없는 논문:", missing.j
 env.allowRemoteModels = false;
 env.localModelPath = fileURLToPath(new URL("../../frontend/public/models/", import.meta.url));
 const extractor = await pipeline("feature-extraction", "Xenova/multilingual-e5-small", { dtype: "q8", device: "cpu" });
-const cachePath = here(".work/emb_cache.json");
+const cachePath = here(process.env.E3_EMB_CACHE ?? ".work/emb_cache.json");
+const PRODUCT_BATCH = !!process.env.E3_EMB_CACHE; // 제품 batch(8, 논문 단위)로 미리 만든 캐시만 쓴다. 없는 passage는 새로 계산하지 않고 오류로 멈춘다.
 const cache = existsSync(cachePath) ? JSON.parse(readFileSync(cachePath, "utf8")) : {};
 const h = (s) => createHash("sha1").update(s).digest("hex");
 async function embed(texts) {
   const need = [...new Set(texts.filter((t) => !cache[h(t)]))];
+  if (PRODUCT_BATCH && need.some((t) => t.startsWith("passage: "))) throw new Error("제품 batch 캐시에 없는 passage 벡터가 있다(batch_check.mjs로 .work/batch_8.json을 만든 뒤 make_b8_cache.mjs 실행)");
   for (let i = 0; i < need.length; i += 16) {
     const vs = (await extractor(need.slice(i, i + 16), { pooling: "mean", normalize: true })).tolist();
     vs.forEach((v, j) => { cache[h(need[i + j])] = v.map((x) => +x.toFixed(6)); });
@@ -136,7 +138,7 @@ const find = (id, d, variant, delta) => rows.find((r) => r.id === id && r.trail 
 console.log("논문 벡터 입력(앞 80자):");
 for (const k of Object.keys(paperText)) console.log(" ", k.padEnd(7), paperText[k].slice(0, 80).replace(/\n/g, " "));
 // 자체 검증: δ=∞는 라우팅이 없으므로 baseline.mjs의 B와 hit이 같아야 한다. 같은 질의·pool이므로 .work/baseline_results.json이 있으면 대조한다.
-const bpath = here(".work/baseline_results.json");
+const bpath = here(process.env.E3_BASELINE ?? ".work/baseline_results.json");
 if (existsSync(bpath)) {
   const base = JSON.parse(readFileSync(bpath, "utf8")).rows;
   let diff = 0;
