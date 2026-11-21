@@ -3,7 +3,7 @@ import { buildChatPayload } from './chatPayload';
 import type { CitationItem, PaperSection } from '../hopper/arxiv/arxivParser';
 import { globalPaperCache } from '../store/globalPaperCache';
 import { buildCachedPaper } from '../store/paperModel';
-import { searchTrail, searchTrailByPlan } from '../retrieval/localSearch';
+import { prefetchPaperEmbeddings, searchTrail, searchTrailByPlan } from '../retrieval/localSearch';
 import { toEvidenceItems, type EvidenceItem } from '../retrieval/evidence';
 import { chunkKey, type RetrievedContext } from '../retrieval/types';
 import type { ReferenceItem } from '../types';
@@ -162,6 +162,11 @@ function createTrailChatStore(): TrailChatStore {
         err
       );
     }
+
+    // 2-1. 질문 전에 chunk 임베딩을 미리 계산(백그라운드, 실패해도 질문 시 다시 계산)
+    prefetchPaperEmbeddings(paperId).catch((err) => {
+      console.warn('[trailChatStore] 임베딩 사전 계산 실패(질문 시 다시 시도):', err);
+    });
 
     // 3. Trail 궤적 갱신
     const exists = trailNodes.some(
@@ -339,7 +344,8 @@ function createTrailChatStore(): TrailChatStore {
           ),
           new Map<string, string>(
             chatPayload.evidence.map((e): [string, string] => [chunkKey(e), e.evidenceId])
-          )
+          ),
+          referencesByPaper
         );
       }
 
