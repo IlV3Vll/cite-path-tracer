@@ -1,11 +1,13 @@
 
 <script>
   import ReferenceItem from './ReferenceItem.svelte';
+  import { sortByPrintedNumber } from '../../../hopper/references/referenceLabel.ts';
 
   let { references = {} } = $props();
 
+  // 논문의 인쇄 번호가 모두 있으면 그 순서로 보여 본문의 "[23]"과 목록을 맞춰 볼 수 있게 한다.
   let referenceEntries = $derived(
-    Object.entries(references)
+    sortByPrintedNumber(Object.entries(references))
   );
 </script>
 

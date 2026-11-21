@@ -1,0 +1,117 @@
+# e3-relation (claude/wip 전용, dev·progressed에 올리지 않음)
+
+RQ3(E3) 평가를 위한 코퍼스·질문·기준선 하네스와 C1·C2 측정 하네스. 제품 코드에는 조건 C(관계 인식 검색)가 구현되어 있지 않다(`c1.mjs`는 오프라인 측정용 재구현).
+`docs/03` 평가 설계에는 아직 반영하지 않았다(반영은 승인됐으나 Decision 모델 메타데이터 전달안의 방향을 받은 뒤로 미룸). 결과는 제품 성능 주장에 쓰지 않는다.
+
+## 구성
+
+| 파일 | 용도 | 상태 |
+|---|---|---|
+| `corpus.json` | 코어 5편 + 방해 3편의 arXiv ID·제목 접두·역할 | 사용자가 제공한 HTML 8편 기준 |
+| `vite.extractor.config.js` | 제품 파서(`arxivDocumentExtractor.iife.ts`)를 단일 스크립트로 묶음 | 동작 확인 |
+| `parse_html.mjs` | 저장된 arXiv HTML을 제품 파서로 파싱해 `.work/parsed/`에 저장 | 동작 확인(puppeteer-core 로컬 설치 필요, 저장소 의존성 아님) |
+| `baseline.mjs` | A, B, B+cur의 검색 결과·방해 chunk 유입 측정 | 아래 결과 |
+| `o1.mjs` | 보조 탐색 O1(제목+초록 임베딩으로 논문 단위 라우팅) δ 스윕. `baseline.mjs`의 B와 δ=∞ 일치를 자체 검증 | 결과는 `DESIGN_DRAFT3.md` §6. 탐색 실험이며 δ를 고르지 않음 |
+| `batch_check.mjs` | 임베딩 batch 크기(1·8·16)가 벡터·상위 5개·hit에 주는 영향 측정. 공유 캐시와 분리 | `DESIGN_DRAFT3.md` §10.1 |
+| `make_b8_cache.mjs` | `batch_check.mjs`의 batch 8(제품과 같은 논문 단위) 벡터를 하네스 캐시(`.work/emb_cache_b8.json`)로 변환 | §10.1 |
+| `bench_browser.mjs` + `bench_browser/` | 브라우저(WASM)에서 제품 `TransformersEmbedder`로 batch 크기별 속도·벡터 측정(헤드리스 Chrome, puppeteer-core는 저장소 밖 로컬 설치). `vite build -c ../experiments/e3-relation/bench_browser/vite.bench.config.js` 후 `PUPPETEER_DIR=/tmp/pptr node bench_browser.mjs` | `DESIGN_DRAFT3.md` §10.2 |
+| `product_browser.mjs` | 제품 `searchTrail`을 헤드리스 Chrome(WASM, 제품 Worker·batch 1)에서 그대로 호출해 A·B를 측정하고 Node 하네스(batch_<크기>.json 벡터)와 상위 5개·hit을 대조. `bench_browser/product_main.ts`가 페이지 쪽 코드 | `DESIGN_DRAFT3.md` §10.3, 결과 `.work/product_results.json` |
+| `score_stats.mjs` | 정답 라벨 없이 점수 분포(1위−5위 폭)만 계산. C2의 λ 고정 근거 | `DESIGN_DRAFT3.md` §9 |
+| `c1.mjs` | 조건 C1(키 해석 + 인용 문맥·인용 논문 슬롯)과 C2(이웃 prior λ)를 A·B·B+cur와 함께 측정. 질문은 1개씩 캐시 없이 임베딩하고 A/B/B+cur를 baseline과 자체 대조한다. 파라미터는 `DESIGN_DRAFT3.md` §9에서 사전 고정 | 결과는 §10. 탐색 실험이며 제품 성능 주장이 아님 |
+| `questions_draft3.json` | 질문 48개(S1–S5), Gold chunk 후보(S4는 `gold_groups`), 대체 Gold 칸, 영어 문항 칸, 인용 연결 태그, 검토 기록. 사용자 검토 반영본 | 48문항 모두 사용자 승인(수정 6문항은 2026-11-20 재검토 승인). chunk 본문 대조 여부는 미확인 |
+| `questions_draft2.json` | 검토 전 버전(기록용) | 대체됨 |
+| `DESIGN_DRAFT3.md` | 설계·결정 기록·가설 매트릭스·Gold 검토 기준(draft-2에 사용자 결정 반영) | 03 미반영 |
+| `DESIGN_DRAFT2.md` | 이전 버전(기록용) | 대체됨 |
+
+논문 본문과 파싱 결과(`.work/`)는 저장소에 두지 않는다(arXiv 논문별 라이선스가 다르다). `.work/`는 gitignore된다.
+
+## 실행
+
+```bash
+# 1) 파서 번들 (frontend 의존성 사용)
+cd frontend && npx vite build -c ../experiments/e3-relation/vite.extractor.config.js
+# 2) 사용자가 저장한 HTML 폴더를 파싱 (코어 5편, 방해 3편 폴더를 각각)
+#    puppeteer-core는 저장소 의존성이 아니므로 저장소 밖에 따로 설치한다(예: mkdir /tmp/pptr && cd /tmp/pptr && npm i puppeteer-core).
+#    제품 파서가 브라우저 DOM에 의존하므로 실제 Chrome에서 같은 코드를 실행하기 위해 쓴다.
+cd ../experiments/e3-relation
+PUPPETEER_DIR=/tmp/pptr node parse_html.mjs <html 폴더>
+# 3) 기준선 (모델: frontend/public/models/, CPU에서 약 3분)
+node baseline.mjs   # 기본값 questions_draft3.json
+# 4) 보조 탐색 O1 (baseline.mjs 뒤에 실행하면 자체 검증이 baseline 결과와 대조한다. 임베딩 캐시를 공유해 수 초)
+node o1.mjs
+# 5) C1·C2 (질문 벡터를 캐시에 넣지 않으므로 baseline 캐시와 안전하게 공유)
+node c1.mjs
+# 6) 제품 batch(8) 조건으로 재측정: batch_check로 batch_8.json을 만든 뒤
+node batch_check.mjs --sizes 1,8,16 && node make_b8_cache.mjs
+E3_EMB_CACHE=.work/emb_cache_b8.json node baseline.mjs --out .work/baseline_results_b8.json
+E3_EMB_CACHE=.work/emb_cache_b8.json E3_BASELINE=.work/baseline_results_b8.json node c1.mjs --out .work/c1_results_b8.json
+```
+## 제품 경로 측정 (브라우저)
+
+```bash
+cd frontend && npx vite build -c ../experiments/e3-relation/bench_browser/vite.bench.config.js
+cd ../experiments/e3-relation && PUPPETEER_DIR=/tmp/pptr node product_browser.mjs --node-batch 1   # 약 4분(코어 2개)
+```
+
+`E3_EMB_CACHE`를 주면 passage는 그 캐시에 있는 벡터만 쓰고 없으면 오류로 멈춘다(배치 구성이 순위를 바꾸므로 제품과 같은 batch로 만든 벡터만 쓰기 위함).
+
+## 기준선 결과 (2026-11-20)
+
+조건 C를 만들기 전에 A, B, B+cur만 측정했다. **C의 결과는 보지 않았다.** 사용자 검토 반영(Gold·문항 변경) 뒤 다시 측정했고, 아래 표는 draft-3 기준이다.
+
+- 설정: 제품의 질문 원문 경로를 재구현(제품 코드 경로를 그대로 부르지 않음). `multilingual-e5-small` q8, `query:`/`passage:` 접두, 50자 미만 chunk 제외, 코사인 상위 k=5, 플래너 off, 질문은 한국어만.
+- A: 현재 논문만. B: Trail 전체 flat 검색. **B+cur**: 현재 논문 유사도 상위 2개를 먼저 확보하고 나머지 3개를 B 순위에서 채움(관계 정보 없이 현재 논문 슬롯만 예약하는 통제 arm, 2는 튜닝한 값이 아님).
+- Trail: D0 = 현재 논문 + 코어 안에서 현재 논문이 인용한 논문(ZSR→Demo·SC·CoT·STaR, STaR→CoT·Demo·SC, SC→ZSR·CoT). D3 = D0 + 방해 3편. 이는 실험이 구성한 Trail이며 조건 C의 연결 규칙(식별자 우선, 없으면 제목 대체)과 무관하다.
+- hit: S1–S3은 Gold 중 하나라도, S4는 `gold_groups`의 각 그룹(논문 쪽)에서 하나씩. Gold는 사용자 검토·승인을 거쳤으나 chunk 본문 대조 여부는 확인하지 못했다. 숫자는 문항 수이며 Gold가 바뀌면 달라진다.
+
+hit한 문항 수 (D0 / D3 동일):
+
+| 층 (n) | A | B | B+cur |
+|---|---|---|---|
+| S1 (12) | 5 | 3 | 5 |
+| S2a (6) | 0 | 3 | 3 |
+| S2b (6) | 0 | 3 | 2 |
+| S3 (12) | 7 | 6 | 6 |
+| S4 (6) | 0 | 2 | 1 |
+
+D3에서 상위 5개 중 방해 논문 chunk 평균 수:
+
+| 층 | A | B | B+cur |
+|---|---|---|---|
+| S1 | 0 | 1.58 | 1.50 |
+| S2a | 0 | 1.00 | 0.67 |
+| S2b | 0 | 0.67 | 0.67 |
+| S3 | 0 | 0.92 | 0.83 |
+| S4 | 0 | 0.17 | 0.17 |
+| S5 (6) | 0 | 1.33 | 1.17 |
+
+인용 연결 방식 하위 집합(S2a+S4, D0): 식별자로 연결되는 8문항에서 A 0 / B 2 / B+cur 2, 제목 대체로만 연결되는 4문항에서 A 0 / B 3 / B+cur 2. 이는 B·B+cur의 기준선이며 C의 효과가 아니다.
+
+### 이전 측정(draft-2 문항, 사용자 검토 전)
+
+| 층 (n) | A | B | B+cur |
+|---|---|---|---|
+| S1 (12) | 5 | 2 | 5 |
+| S2a (6) | 0 | 2 | 2 |
+| S2b (6) | 0 | 4 | 3 |
+| S3 (12) | 7 | 6 | 6 |
+| S4 (6) | 0 | 1 | 0 |
+
+문항 교체(Z-S1-4, Z-S2a-1, C-S2b-2, T-S4-1, C-S4-1, Z-S4-3→C-S4-2) 외에는 같은 설정이다. 차이는 모두 교체된 문항에서 나왔다.
+
+### 관찰
+
+- S1에서 B는 3/12로 천장이 아니다. 그러나 **현재 논문만 보는 A(5/12)와 현재 논문 슬롯만 예약한 B+cur(5/12)가 같은 수치**다. S1의 이득은 관계 정보 없이도 얻을 수 있으므로, 조건 C의 기여는 C가 5/12를 넘는지로 판단한다.
+- D3에서 모든 층의 hit 문항 수가 D0과 같다. 방해 chunk는 상위 5개에 들어오지만(S1 평균 1.58개) Gold를 밀어내지는 못했다. **오염은 hit이 아니라 방해 chunk 유입 수로 보아야 한다.**
+- 현재 논문 슬롯 2개 예약은 S2b(3→2)와 S4(2→1)에서 인용 논문 hit를 줄였다.
+- 인용 논문을 ID로 연결할 수 있는 S2a+S4 8문항에서 B는 2/8이라 여지가 크고, 연결할 수 없는 4문항에서는 B가 3/4로 이미 높다.
+- 오라클 라우팅(정답 논문 집합으로 검색 범위를 한정, draft-2 문항 기준, 커밋하지 않은 임시 스크립트): S1 5, S2a 3, S2b 4, S3 7, S4 1, 방해 chunk 유입은 D3에서 전부 0. 완벽한 논문 수준 라우팅이어도 hit 이득은 작고(S2a·S3 +1문항) S1과 S4는 논문 내부 순위가 병목이다. 오염 제거와 출처 구분이 주된 이득이다.
+- S3에서 A가 7/12에 그친 것은 상당 부분 Gold가 좁기 때문으로 보인다. 예: T-S3-1은 정답 설명이 있는 다른 chunk(`S1_p10`)를 가져왔고, C-S3-2는 표 chunk가 상위를 채웠다. 대체 Gold를 허용하지 않으면 hit가 과소 집계된다.
+
+### 한계
+
+- 문항 48개, 층별 n=6~12, 같은 인용 관계에서 나온 문항은 독립이 아니다. 문서 8편, 한 분야(CoT 계열). 기술 통계로만 읽는다.
+- 문항 작성자와 채점 기준 작성자가 같다. 사용자 검토는 문항·Gold 목록 기준이다.
+- 재측정 시 hit 문항 수는 재현됐으나, 방해 chunk 유입 평균은 일부 층에서 1 chunk 달랐다(draft-2 첫 측정과 저장소 스크립트 측정). 임베딩 배치 구성에 따른 수치 잡음으로 보이며 원인은 확인하지 않았다.
+- 기준선 miss를 본 뒤 대체 Gold의 필요성을 인지했다. Gold 검토자에게는 arm 출력을 공개하지 않는다(대화에서 T-S3-1·C-S3-2의 miss 양상 두 건은 언급됨).
+- 저장된 HTML은 링크를 `#bibN`으로 바꿔야 파서가 인용을 읽는다(파서가 출처가 다른 링크를 건너뜀). 실제 arxiv.org 페이지에서는 해당되지 않는다.

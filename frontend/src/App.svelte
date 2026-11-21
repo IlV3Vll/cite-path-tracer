@@ -34,6 +34,7 @@
    *   bibItems: number,
    *   citationLinks: number,
    *   unmatchedCitations: number,
+   *   tableChunks: number,
    *   errors: string[]
    * }} diagnostics
    */
