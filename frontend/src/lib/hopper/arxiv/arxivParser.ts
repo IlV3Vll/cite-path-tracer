@@ -92,7 +92,32 @@ export class ArxivDocumentExtractor {
     };
 
     const collapse = (s: string) => s.replace(/\s+/g, ' ');
-    const getText = (el: Element | null | undefined): string => collapse(el?.textContent || '').trim();
+
+    /**
+     * 수식(`<math>`)을 alttext(LaTeX) 한 번만 남기도록 `root` 안(복제본)에서 바꾼다.
+     * arXiv HTML의 `<math alttext="x"><semantics><mi>x</mi><annotation encoding="application/x-tex">x</annotation></semantics></math>`는
+     * `textContent`가 렌더링 글자와 LaTeX 주석을 모두 이어 붙여 "xx"가 된다(KI-14). alttext가 없으면 LaTeX 주석, 그것도 없으면
+     * 렌더링 글자(`semantics`의 첫 자식)를 쓴다.
+     */
+    const replaceMathWithText = (root: Element) => {
+      root.querySelectorAll('math').forEach((m) => {
+        const alt =
+          m.getAttribute('alttext') ??
+          m.querySelector('annotation[encoding="application/x-tex"]')?.textContent ??
+          m.querySelector('semantics')?.firstElementChild?.textContent ??
+          m.textContent ??
+          '';
+        m.replaceWith(document.createTextNode(alt));
+      });
+    };
+    /** 수식을 한 번만 센 텍스트(공백 정리 전). 수식이 없으면 복제하지 않는다 */
+    const plainText = (el: Element): string => {
+      if (!el.querySelector('math')) return el.textContent || '';
+      const clone = el.cloneNode(true) as Element;
+      replaceMathWithText(clone);
+      return clone.textContent || '';
+    };
+    const getText = (el: Element | null | undefined): string => (el ? collapse(plainText(el)).trim() : '');
 
     const findHeadingEl = (secNode: Element) =>
       secNode.querySelector(TITLE_SELECTOR) || secNode.querySelector('.ltx_title, h2, h3, h4');
@@ -121,14 +146,28 @@ export class ArxivDocumentExtractor {
     };
 
     const getContextSentence = (block: Element, link: Element): string => {
-      const full = collapse(block.textContent || '');
+      const full = collapse(plainText(block));
       if (!full.trim()) return '';
 
       try {
-        const range = document.createRange();
-        range.selectNodeContents(block);
-        range.setEnd(link, 0);
-        const offset = collapse(range.toString()).length;
+        // 링크 앞까지의 글자 수를 수식을 한 번만 센 텍스트에서 구한다. 살아 있는 DOM의 Range는 수식을 두 번 세므로
+        // 복제본에서 링크 위치에 표지를 넣고 수식을 바꾼 뒤 표지 앞 글자 수를 잰다.
+        const marker = '\u0001';
+        const blockClone = block.cloneNode(true) as Element;
+        const links = Array.from(block.querySelectorAll('a'));
+        const linkClone = blockClone.querySelectorAll('a')[links.indexOf(link as HTMLAnchorElement)];
+        let offset: number;
+        if (linkClone && linkClone.parentNode) {
+          linkClone.parentNode.insertBefore(document.createTextNode(marker), linkClone);
+          replaceMathWithText(blockClone);
+          const marked = collapse(blockClone.textContent || '');
+          offset = Math.max(0, marked.indexOf(marker));
+        } else {
+          const range = document.createRange();
+          range.selectNodeContents(block);
+          range.setEnd(link, 0);
+          offset = collapse(range.toString()).length;
+        }
 
         const spans = splitSentences(full);
         const hit =
