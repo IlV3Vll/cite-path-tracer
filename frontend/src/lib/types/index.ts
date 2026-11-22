@@ -88,6 +88,7 @@ export interface CachedCitation {
  *   1 (또는 없음): 레거시. chunk에 sectionId/paragraphIndex/referenceIds가 없고 citations가 저장되지 않음
  *   2: chunk.referenceIds, CachedPaper.citations 도입, paperId에서 arXiv 버전 접미사 제거
  *   3: 표(`figure.ltx_table`)를 chunk로 추가(chunkId `${sectionId}_t${순번}`). 2 이하 레코드에는 표 chunk가 없다
+ *   4: 수식(`<math>`)을 alttext(LaTeX) 한 번만 텍스트에 넣는다(KI-14). 3 이하 레코드의 chunk 텍스트·인용 문장에는 렌더링 글자와 LaTeX가 함께 들어 있다
  */
 export type ParserVersion = number;
 
