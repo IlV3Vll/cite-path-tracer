@@ -151,3 +151,17 @@ test("복원: 근거의 인용 문헌은 유지하되 http(s)가 아닌 링크�
   const old = parseStoredSession({ ...valid(), messages: [{ id: "m", role: "bot", content: "x", evidence: [evidence(1)] }] });
   assert.equal("references" in (old?.messages[0].evidence?.[0] ?? {}), false);
 });
+
+test("복원: 인용 문헌의 arXiv ID는 신형 ID 형식일 때만 유지한다", () => {
+  const withRefs = {
+    ...evidence(1),
+    references: [
+      { refKey: "b1", title: "Good id", authors: [], arxivId: "1409.0473" },
+      { refKey: "b2", title: "Bad id", authors: [], arxivId: "cs/0601001" },
+      { refKey: "b3", title: "Injected", authors: [], arxivId: "1409.0473<script>" },
+    ],
+  };
+  const restored = parseStoredSession({ ...valid(), messages: [{ id: "m", role: "bot", content: "x", evidence: [withRefs] }] });
+  const refs = restored?.messages[0].evidence?.[0].references;
+  assert.deepEqual(refs?.map((r) => r.arxivId), ["1409.0473", undefined, undefined]);
+});
