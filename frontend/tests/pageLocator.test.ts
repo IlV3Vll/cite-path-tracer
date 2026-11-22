@@ -17,6 +17,17 @@ test("SECTION_SELECTOR가 파서의 값과 같다(파서는 주입 격리 때문
   assert.equal(SECTION_SELECTOR, fromParser);
 });
 
+test("수식 텍스트 규칙(alttext → LaTeX 주석 → 렌더링 글자)이 파서와 페이지 이동에서 같다(KI-14)", () => {
+  const parser = readFileSync(new URL("../src/lib/hopper/arxiv/arxivParser.ts", import.meta.url), "utf8");
+  const locator = readFileSync(new URL("../src/lib/chat/pageLocator.ts", import.meta.url), "utf8");
+  const chain = (src: string) => {
+    const m = /getAttribute\(['"]alttext['"]\)[\s\S]*?m\.textContent \?\?/.exec(src);
+    assert.ok(m, "수식 대체 규칙을 찾지 못했다");
+    return m[0].replace(/['"]/g, "'").replace(/\s+/g, "");
+  };
+  assert.equal(chain(locator), chain(parser));
+});
+
 interface Calls {
   focused: number[];
   opened: string[];
