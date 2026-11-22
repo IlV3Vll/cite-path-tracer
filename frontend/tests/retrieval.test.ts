@@ -514,6 +514,7 @@ test("buildEvidenceReferences: referenceIds 순서를 유지하고 저자는 3�
       authors: ["Bahdanau", "Cho", "Bengio"],
       year: "2014",
       link: "https://arxiv.org/abs/1409.0473",
+      arxivId: "1409.0473",
     },
   ]);
   assert.deepEqual(buildEvidenceReferences(["b1"], undefined), []);

@@ -124,7 +124,11 @@
   </header>
 
   <!-- 4. Trail 세션에 누적된 대화와 상태 바인딩 -->
-  <MessageList messages={trailChatStore.messages} onLocate={handleLocate} />
+  <MessageList
+    messages={trailChatStore.messages}
+    onLocate={handleLocate}
+    trailPaperIds={trailChatStore.trailNodes.map((node) => node.paperId)}
+  />
 
   {#if locateNotice}
     <div class="locate-notice" role="status">{locateNotice}</div>
