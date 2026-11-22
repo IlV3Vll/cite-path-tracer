@@ -1,5 +1,6 @@
 import { chunkKey, type RetrievedContext } from "./types.ts";
 import { printedReferenceNumber } from "../hopper/references/referenceLabel.ts";
+import { canonicalArxivId } from "../ids/arxivId.ts";
 
 /**
  * 근거 chunk가 인용한 참고문헌 한 건(UI용). 근거를 만들 때의 서지정보 스냅샷이다.
@@ -17,6 +18,12 @@ export interface EvidenceReference {
   year?: string;
   /** 논문으로 이동할 수 있는 http(s) 링크(DOI·arXiv·OpenAlex). 아직 모르면 없다. */
   link?: string;
+  /**
+   * 인용 문헌의 arXiv ID(버전 제거). 참고문헌의 arxivId 또는 arXiv 링크에서 얻은 값이며, 모르면 없다.
+   * Trail 포함 여부는 이 값으로만 판정한다(제목 비교는 하지 않는다). 포함 여부 자체는 질문 시점의 스냅샷으로 저장하지 않고
+   * 화면을 그릴 때 현재 Trail과 비교한다.
+   */
+  arxivId?: string;
 }
 
 /** 사용자에게 보여 주는 검색 근거 한 건. 원문 위치(paperId, chunkId)를 유지해 출처를 추적할 수 있게 한다. */
@@ -93,6 +100,24 @@ export interface ReferenceSource {
   externalLink: string | null;
   /** 논문이 붙인 번호 표기(예: "[23]"). */
   label?: string | null;
+  /** 참고문헌의 arXiv ID. ReferenceItem에는 있고, 없으면 externalLink에서 찾는다. */
+  arxivId?: string | null;
+}
+
+const ARXIV_NEW_ID_ONLY = /^\d{4}\.\d{4,5}$/;
+const ARXIV_LINK_ID = /^https?:\/\/(?:www\.)?arxiv\.org\/(?:abs|html|pdf)\/(\d{4}\.\d{4,5})(?:v\d+)?(?:\.pdf)?(?:[/?#]|$)/i;
+
+/** 인용 문헌의 arXiv ID(버전 제거). 신형 ID만 인정하고, 알 수 없으면 undefined다. */
+export function referenceArxivId(ref: { arxivId?: string | null; externalLink?: string | null }): string | undefined {
+  if (typeof ref.arxivId === "string") {
+    const id = canonicalArxivId(ref.arxivId);
+    if (ARXIV_NEW_ID_ONLY.test(id)) return id;
+  }
+  if (typeof ref.externalLink === "string") {
+    const m = ref.externalLink.trim().match(ARXIV_LINK_ID);
+    if (m) return m[1];
+  }
+  return undefined;
 }
 
 /** http(s) 링크만 허용한다. 저장소에서 복원한 값을 열 때 javascript: 같은 스킴이 섞이지 않게 한다. */
@@ -122,6 +147,7 @@ export function buildEvidenceReferences(
     const flat = (ref.title || ref.rawText || "").replace(/\s+/g, " ").trim();
     if (!flat) continue;
     const number = printedReferenceNumber(ref.label);
+    const arxivId = referenceArxivId(ref);
     out.push({
       refKey,
       ...(number ? { number } : {}),
@@ -129,6 +155,7 @@ export function buildEvidenceReferences(
       authors: (ref.authors ?? []).slice(0, REFERENCE_AUTHORS),
       ...(ref.year ? { year: ref.year } : {}),
       ...(isHttpUrl(ref.externalLink) ? { link: ref.externalLink } : {}),
+      ...(arxivId ? { arxivId } : {}),
     });
     if (out.length >= MAX_EVIDENCE_REFERENCES) break;
   }
@@ -149,4 +176,59 @@ export function referenceOpenTarget(
     href: `https://arxiv.org/search/?searchtype=title&query=${encodeURIComponent(title)}`,
     kind: "search",
   };
+}
+
+/**
+ * 인용 문헌이 현재 Trail에 있는지. arXiv ID를 아는 경우에만 판정하고(in/out), 모르면 unknown이다.
+ * unknown을 "Trail에 없음"으로 취급하지 않는다(제목 비교는 하지 않으므로, ID를 모르는 문헌은 Trail에 있어도 알 수 없다).
+ */
+export function referenceTrailStatus(
+  ref: Pick<EvidenceReference, "arxivId">,
+  trailPaperIds: ReadonlySet<string>
+): "in" | "out" | "unknown" {
+  if (!ref.arxivId) return "unknown";
+  return trailPaperIds.has(ref.arxivId) ? "in" : "out";
+}
+
+/** 답변 말미에 보이는 "Trail에 추가할 후보"의 최대 개수. 점수·임계값 없이 근거 순서대로 자른 값이다(D-7의 점수 산출은 OPEN). */
+export const MAX_TRAIL_SUGGESTIONS = 3;
+
+export interface TrailSuggestion {
+  arxivId: string;
+  title: string;
+  year?: string;
+  /** 열 주소. 참고문헌의 링크가 있으면 그것, 없으면 arXiv 초록 페이지. */
+  href: string;
+  /** 이 문헌을 인용한 근거 chunk 수. */
+  citedBy: number;
+}
+
+/**
+ * 근거가 인용한 문헌 중 현재 Trail에 없는 것(arXiv ID를 아는 것만)을 근거 순서대로 모은다. 같은 문헌은 한 번만 담는다.
+ * 관련도 점수는 쓰지 않는다. 근거(rank) 순서와 인용한 chunk 수만 반영한다.
+ */
+export function missingTrailSuggestions(
+  evidence: readonly EvidenceItem[],
+  trailPaperIds: ReadonlySet<string>,
+  max: number = MAX_TRAIL_SUGGESTIONS
+): TrailSuggestion[] {
+  const byId = new Map<string, TrailSuggestion>();
+  for (const item of evidence) {
+    for (const ref of item.references ?? []) {
+      if (referenceTrailStatus(ref, trailPaperIds) !== "out" || !ref.arxivId) continue;
+      const found = byId.get(ref.arxivId);
+      if (found) {
+        found.citedBy += 1;
+        continue;
+      }
+      byId.set(ref.arxivId, {
+        arxivId: ref.arxivId,
+        title: ref.title,
+        ...(ref.year ? { year: ref.year } : {}),
+        href: isHttpUrl(ref.link) ? ref.link : `https://arxiv.org/abs/${ref.arxivId}`,
+        citedBy: 1,
+      });
+    }
+  }
+  return [...byId.values()].slice(0, Math.max(0, max));
 }
