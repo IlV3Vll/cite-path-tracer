@@ -21,7 +21,7 @@ export const SECTION_SELECTOR = [
   ".ltx_abstract",
 ].join(", ");
 
-/** 본문 앞부분 비교에 쓰는 글자 수. 수식 이중 추출(KI-14)로 뒤쪽은 어긋날 수 있어 앞부분만 본다. */
+/** 본문 앞부분 비교에 쓰는 글자 수. 파서와 같은 방식으로 수식을 한 번만 세지만(KI-14), 어긋날 경우를 위해 앞부분만 본다. */
 export const TEXT_HEAD_CHARS = 40;
 
 export type LocateHow = "paragraph" | "text" | "section";
@@ -43,11 +43,27 @@ export function scrollToChunkInPage(
   kind: "paragraph" | "table" = "paragraph"
 ): LocateHow | null {
   const collapse = (t: string) => t.replace(/\s+/g, " ").trim();
+  // 파서(arxivParser.ts)의 plainText와 같은 규칙: `<math>`는 alttext(LaTeX) 한 번만 센다. 파서는 chunk 텍스트를 이 규칙으로 만들므로
+  // 페이지의 문단도 같은 규칙으로 읽어야 앞부분이 일치한다(주입 격리 때문에 파서와 코드를 나눠 쓸 수 없다. 두 구현이 같은지는 테스트가 확인한다).
+  const pageText = (el: Element): string => {
+    if (!el.querySelector("math")) return el.textContent || "";
+    const clone = el.cloneNode(true) as Element;
+    clone.querySelectorAll("math").forEach((m) => {
+      const alt =
+        m.getAttribute("alttext") ??
+        m.querySelector('annotation[encoding="application/x-tex"]')?.textContent ??
+        m.querySelector("semantics")?.firstElementChild?.textContent ??
+        m.textContent ??
+        "";
+      m.replaceWith(document.createTextNode(alt));
+    });
+    return clone.textContent || "";
+  };
   const head = collapse(textHead).slice(0, headChars).toLowerCase();
   // 문단은 앞부분이 같은지, 표는 캡션이 앞이든 뒤든 앞부분이 들어 있는지로 본다.
   const startsWithHead = (p: Element) =>
     head !== "" &&
-    (kind === "table" ? collapse(p.textContent || "").toLowerCase().includes(head) : collapse(p.textContent || "").toLowerCase().startsWith(head));
+    (kind === "table" ? collapse(pageText(p)).toLowerCase().includes(head) : collapse(pageText(p)).toLowerCase().startsWith(head));
   const blockSelector = kind === "table" ? "figure.ltx_table" : "p.ltx_p";
 
   let target: Element | null = null;
@@ -57,7 +73,7 @@ export function scrollToChunkInPage(
   if (section) {
     // 파서와 같은 조건: 이 섹션에 직접 속하고(하위 섹션 제외) 글자가 있는 p.ltx_p(표 chunk는 figure.ltx_table)
     const paragraphs = Array.from(section.querySelectorAll(blockSelector)).filter(
-      (p) => p.closest(sectionSelector) === section && collapse(p.textContent || "") !== ""
+      (p) => p.closest(sectionSelector) === section && collapse(pageText(p)) !== ""
     );
     const byIndex = paragraphs[index];
     if (byIndex && (head === "" || startsWithHead(byIndex))) {
