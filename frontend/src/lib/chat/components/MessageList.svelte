@@ -2,10 +2,10 @@
   import { tick } from 'svelte';
   import { evidenceNumber, resolveEvidence } from '../citations.ts';
   import { parseMarkdown } from '../markdown.ts';
-  import { referenceOpenTarget } from '../../retrieval/evidence.ts';
+  import { missingTrailSuggestions, referenceOpenTarget, referenceTrailStatus } from '../../retrieval/evidence.ts';
 
   /**
-   * @typedef {{ refKey: string, number?: string, title: string, authors: string[], year?: string, link?: string }} EvidenceReference
+   * @typedef {{ refKey: string, number?: string, title: string, authors: string[], year?: string, link?: string, arxivId?: string }} EvidenceReference
    * @typedef {{ evidenceId: string, paperId: string, paperTitle: string, chunkId: string, sectionHeading?: string, rank: number, score: number, preview: string, source?: 'abstract', references?: EvidenceReference[] }} EvidenceItem
    * @typedef {{ id: string, role: 'user' | 'bot', content: string, evidence?: EvidenceItem[], evidenceSent?: boolean, noEvidence?: boolean, searchQueries?: string[], planFallback?: boolean, planFallbackReason?: string }} MessageItem
    */
@@ -13,10 +13,14 @@
   /**
    * @type {{
    *   messages: MessageItem[],
-   *   onLocate?: (item: EvidenceItem) => void
+   *   onLocate?: (item: EvidenceItem) => void,
+   *   trailPaperIds?: string[]
    * }}
    */
-  let { messages = [], onLocate = () => {} } = $props();
+  let { messages = [], onLocate = () => {}, trailPaperIds = [] } = $props();
+
+  /** 현재 Trail의 논문 ID. 인용 문헌의 Trail 포함 여부는 화면을 그릴 때 이것과 비교한다(질문 시점 값을 저장하지 않는다). */
+  const trailIds = $derived(new Set(trailPaperIds));
 
   /** @type {HTMLDivElement | undefined} */
   let listElement = $state();
@@ -129,6 +133,11 @@
             <span class="ev-ref-title">{ref.number ? `[${ref.number}] ` : ''}{ref.title}{ref.year ? ` (${ref.year})` : ''}</span>
             <span class="ev-ref-kind" aria-hidden="true">{target.kind === 'direct' ? '↗' : '🔍'}</span>
           </a>
+          {#if referenceTrailStatus(ref, trailIds) === 'out'}
+            <span class="ev-trail-tag out" title="이 논문은 현재 Trail에 없습니다. 열면 Trail에 추가되어 다음 질문부터 본문이 근거로 쓰일 수 있습니다.">Trail에 없음</span>
+          {:else if referenceTrailStatus(ref, trailIds) === 'in'}
+            <span class="ev-trail-tag in" title="이 논문은 현재 Trail에 있습니다.">Trail에 있음</span>
+          {/if}
         {:else}
           <span class="ev-ref nolink"><span class="ev-ref-title">{ref.number ? `[${ref.number}] ` : ''}{ref.title}{ref.year ? ` (${ref.year})` : ''}</span></span>
         {/if}
@@ -197,6 +206,21 @@
             {/each}
           </ul>
         </details>
+        {@const suggestions = missingTrailSuggestions(msg.evidence, trailIds)}
+        {#if suggestions.length > 0}
+          <div class="trail-suggest">
+            <div class="trail-suggest-title">근거가 인용한 문헌 중 Trail에 없는 논문</div>
+            <div class="trail-suggest-note">논문 페이지를 열어 Trail에 추가하면, 다음 질문부터 그 논문의 내용이 근거로 쓰일 수 있습니다. 후보는 이 답변의 근거 순서대로 고른 것이며 관련도 점수는 쓰지 않았습니다.</div>
+            <ul>
+              {#each suggestions as s (s.arxivId)}
+                <li>
+                  <a href={s.href} target="_blank" rel="noopener noreferrer" title="논문 페이지 열기 (새 탭)">{s.title}{s.year ? ` (${s.year})` : ''} ↗</a>
+                  {#if s.citedBy > 1}<span class="trail-suggest-count">근거 {s.citedBy}건이 인용</span>{/if}
+                </li>
+              {/each}
+            </ul>
+          </div>
+        {/if}
       {/if}
     </div>
   {/each}
@@ -443,6 +467,51 @@
   }
   .ev-body {
     min-width: 0;
+  }
+  .ev-trail-tag {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 0 6px;
+    border-radius: 8px;
+    font-size: 11px;
+    line-height: 16px;
+    white-space: nowrap;
+  }
+  .ev-trail-tag.out {
+    background: #fef3c7;
+    color: #92400e;
+  }
+  .ev-trail-tag.in {
+    background: #dcfce7;
+    color: #166534;
+  }
+  .trail-suggest {
+    margin-top: 8px;
+    padding: 8px 10px;
+    border: 1px solid #fde68a;
+    border-radius: 8px;
+    background: #fffbeb;
+    font-size: 12px;
+    color: #78350f;
+  }
+  .trail-suggest-title {
+    font-weight: 600;
+  }
+  .trail-suggest-note {
+    margin-top: 2px;
+    color: #92400e;
+  }
+  .trail-suggest ul {
+    margin: 6px 0 0;
+    padding-left: 16px;
+  }
+  .trail-suggest a {
+    color: #1d4ed8;
+    word-break: break-word;
+  }
+  .trail-suggest-count {
+    margin-left: 6px;
+    color: #92400e;
   }
   .evidence-note {
     margin-top: 6px;

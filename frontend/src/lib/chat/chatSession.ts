@@ -72,6 +72,7 @@ function parseEvidenceReferences(value: unknown): EvidenceReference[] {
       authors: Array.isArray(r.authors) ? r.authors.filter(isString).slice(0, 3) : [],
       ...(isString(r.year) ? { year: r.year.slice(0, 16) } : {}),
       ...(isHttpUrl(r.link) ? { link: r.link } : {}),
+      ...(isString(r.arxivId) && /^\d{4}\.\d{4,5}$/.test(r.arxivId) ? { arxivId: r.arxivId } : {}),
     });
     if (out.length >= MAX_EVIDENCE_REFERENCES) break;
   }
