@@ -170,7 +170,7 @@
 |---|---|---|
 | `main` | 최종본만 관리 | 빈 Initial Commit(1154993). 병합은 승인 항목 |
 | `progressed` | 사용자의 개발 과정 | c65bc48 |
-| `claude/dev` | Claude 작업 브랜치, 병합 판단선 | 9959317 (progressed + 구현 현황 표·삭제 커밋, PR 전) |
+| `claude/dev` | Claude 작업 브랜치, 병합 판단선 | progressed 위에 구현 현황 표·삭제 커밋이 있다(PR 전) |
 | `claude/wip` | 시도·실험 브랜치(PR 대상 아님, `--force-with-lease` 사전 승인) | 5a1395e |
 | `experiment/api-test` | 보류 | — |
 
