@@ -8,10 +8,10 @@
 
 | 항목 | 값 |
 |---|---|
-| 코드 기준점 | `progressed` = `claude/dev` = c65bc48 (PR #23 병합). 열린 PR 없음 |
+| 코드 기준점 | `progressed` = 37e8c39 (PR #23까지 병합, 이전 05 보관본 제거를 위해 2026-11-23 이력을 다시 썼다). `claude/dev`는 그 위에 이 문서 갱신 커밋이 있다. 열린 PR 없음 |
 | `claude/wip` | 5a1395e. 실험 도구·결과, README 초안, 모델 고지문 수정이 있고 dev에는 없다(§7) |
-| 프론트엔드 | `npm test` 156건 통과, `npm run build` 통과 (dev c65bc48, 2026-11-23, Node 22) |
-| 서버 | `unittest` 94건 통과 (dev c65bc48, 2026-11-23, Python 3.11) |
+| 프론트엔드 | `npm test` 156건 통과, `npm run build` 통과 (PR #23 병합 시점 코드, 2026-11-23, Node 22) |
+| 서버 | `unittest` 94건 통과 (PR #23 병합 시점 코드, 2026-11-23, Python 3.11) |
 | 요구 버전 | Node 22.12+ (vite 8.3.6 engines), Python 3.10+ (3.9는 import에서 실패). 실행해 본 것은 Python 3.10·3.11·3.13이고 3.12는 실행하지 않았다. 서버 의존성은 `>=`로 고정하지 않았다 |
 | 테스트 공백 | 파서(DOM)·IndexedDB·Svelte UI는 자동 테스트가 거의 없다. 합성 데이터와 저장한 arXiv HTML의 헤드리스 Chrome 실행으로 확인한 부분이 많다 |
 | 사용자 확인 | 사용자가 사이드패널에서 확장의 모든 기능을 확인했다고 보고했다(2026-11-22). **항목별 기록은 없다.** README 설치·실행 절차는 사용자가 새 환경에서 직접 시험해 동작을 확인했다(2026-11-23, Python 3.13 Windows). 어느 항목을 어떤 논문으로 봤는지는 기록되지 않았다 |
@@ -169,7 +169,7 @@
 | 브랜치 | 역할 | 상태 |
 |---|---|---|
 | `main` | 최종본만 관리 | 빈 Initial Commit(1154993). 병합은 승인 항목 |
-| `progressed` | 사용자의 개발 과정 | c65bc48 |
+| `progressed` | 사용자의 개발 과정 | 37e8c39 (이력 재작성 후. 이전 해시 c65bc48 등은 더 이상 이 브랜치에 없다) |
 | `claude/dev` | Claude 작업 브랜치, 병합 판단선 | progressed 위에 구현 현황 표·삭제 커밋이 있다(PR 전) |
 | `claude/wip` | 시도·실험 브랜치(PR 대상 아님, `--force-with-lease` 사전 승인) | 5a1395e |
 | `experiment/api-test` | 보류 | — |
@@ -187,7 +187,7 @@ wip에만 있고 dev에 없는 것: KI-35 도구·결과, C1 진단, RQ2 전체�
 | 파서 테스트용 `vitest`·`jsdom`, 재정렬 모델, 재정렬 API용 후보 chunk 전송 | 사용자 승인 | 새 의존성·전송 범위 |
 | D-28(Decisions 하이브리드) 채택·폐기 | 사용자 | 평가에서 생성형보다 낫지 않으면 폐기 |
 | C 계열(인용 맥락) 제품 적용, 새 문항 세트, C''' | 사용자 결정 | 이번 연구에서 마감, 향후 연구 |
-| 이전 구현 현황 기록(`docs/experiments/05_IMPLEMENTATION_STATUS_archive_2026-11-16.md`) 제거 | 사용자 승인 완료 | 삭제 커밋으로 제거. git 이력에서 지우는 방식은 별도 확인 |
+| 이전 구현 현황 기록(`docs/experiments/05_IMPLEMENTATION_STATUS_archive_2026-11-16.md`) 제거 | 사용자 승인 완료, 실행 완료 | progressed·dev 이력에서 제거(force push). `refs/pull/*`에는 남아 있어 완전 제거는 GitHub Support 요청이 필요하다 |
 | 보고서(논문 형식 결과보고서, 사업단 요약 보고서) | 사용자가 직접 작성 | 이 문서와 PR이 자료다 |
 
 ## 9. 다음 작업
@@ -201,4 +201,4 @@ wip에만 있고 dev에 없는 것: KI-35 도구·결과, C1 진단, RQ2 전체�
 
 ## 10. 최근 변경
 
-- 2026-11-23: 이 문서를 표 중심으로 바꿔 저장소에 둔다(`docs/05_IMPLEMENTATION_STATUS.md`). 이전 장문판은 Claude 프로젝트에서만 관리했고 실험별 상세는 프로젝트의 `claude/05a`~`05d`와 wip의 `experiments/` 문서에 있다. `docs/experiments/05_IMPLEMENTATION_STATUS_archive_2026-11-16.md`는 삭제 커밋으로 제거한다. KI-38 신설. PR #22(인용 문헌 카드)·PR #23(KI-14 수정) 병합을 반영했다.
+- 2026-11-23: 이 문서를 표 중심으로 바꿔 저장소에 둔다(`docs/05_IMPLEMENTATION_STATUS.md`). 이전 장문판은 Claude 프로젝트에서만 관리했고 실험별 상세는 프로젝트의 `claude/05a`~`05d`와 wip의 `experiments/` 문서에 있다. `docs/experiments/05_IMPLEMENTATION_STATUS_archive_2026-11-16.md`는 progressed·dev의 git 이력에서 제거했다(사용자 승인, 2026-11-23, force push. 이 때문에 progressed와 dev의 해시가 바뀌었다). 이전 커밋은 병합된 PR의 `refs/pull/*`로 GitHub에 남아 있어 해시를 알면 내려받을 수 있다. KI-38 신설. PR #22(인용 문헌 카드)·PR #23(KI-14 수정) 병합을 반영했다.
