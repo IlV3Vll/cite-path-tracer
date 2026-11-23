@@ -9,7 +9,7 @@
 | 항목 | 값 |
 |---|---|
 | 코드 기준점 | `progressed` = `claude/dev` = c65bc48 (PR #23 병합). 열린 PR 없음 |
-| `claude/wip` | 51b4441. 실험 도구·결과, README 초안, 모델 고지문 수정이 있고 dev에는 없다(§7) |
+| `claude/wip` | 5a1395e. 실험 도구·결과, README 초안, 모델 고지문 수정이 있고 dev에는 없다(§7) |
 | 프론트엔드 | `npm test` 156건 통과, `npm run build` 통과 (dev c65bc48, 2026-11-23, Node 22) |
 | 서버 | `unittest` 94건 통과 (dev c65bc48, 2026-11-23, Python 3.11) |
 | 요구 버전 | Node 22.12+ (vite 8.3.6 engines), Python 3.10+ (3.9는 import에서 실패). 실행해 본 것은 Python 3.10·3.11·3.13이고 3.12는 실행하지 않았다. 서버 의존성은 `>=`로 고정하지 않았다 |
@@ -170,8 +170,8 @@
 |---|---|---|
 | `main` | 최종본만 관리 | 빈 Initial Commit(1154993). 병합은 승인 항목 |
 | `progressed` | 사용자의 개발 과정 | c65bc48 |
-| `claude/dev` | Claude 작업 브랜치, 병합 판단선 | c65bc48 + 이 문서 갱신 |
-| `claude/wip` | 시도·실험 브랜치(PR 대상 아님, `--force-with-lease` 사전 승인) | 51b4441 |
+| `claude/dev` | Claude 작업 브랜치, 병합 판단선 | 9959317 (progressed + 구현 현황 표·삭제 커밋, PR 전) |
+| `claude/wip` | 시도·실험 브랜치(PR 대상 아님, `--force-with-lease` 사전 승인) | 5a1395e |
 | `experiment/api-test` | 보류 | — |
 
 wip에만 있고 dev에 없는 것: KI-35 도구·결과, C1 진단, RQ2 전체와 C'' 도구·결과, E1 전체(`experiments/e1-chunking/`), 수식 표현 비교, README 초안, 모델 고지문 수정. wip의 `LICENSE`(내용은 라이선스가 아니라 고지 항목)는 사용자 요청으로 wip에서 삭제했다(2026-11-23, 별도 커밋). 프로젝트 라이선스는 아직 정하지 않았다. 논문 본문은 어느 브랜치에도 커밋하지 않는다(논문별 라이선스).
