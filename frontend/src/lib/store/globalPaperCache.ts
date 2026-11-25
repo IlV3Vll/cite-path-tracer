@@ -8,12 +8,17 @@ import type {
 } from "../types";
 import { canonicalArxivId } from "../ids/arxivId";
 import { normalizeCachedPaper, type StoredPaper } from "./paperModel";
+import type { EmbeddingRecord } from "../retrieval/persistentEmbeddingStore";
 
 const DB_NAME = "scholar_global_cache";
-/** v3: papers 스토어에 식별자 인덱스(byArxivId / byDoi / byOpenAlexId) 추가. 기존 레코드는 수정하지 않는다. */
-const DB_VERSION = 3;
+/**
+ * v3: papers 스토어에 식별자 인덱스(byArxivId / byDoi / byOpenAlexId) 추가. 기존 레코드는 수정하지 않는다.
+ * v4: chunk 임베딩 캐시 스토어(embeddings) 추가. 기존 스토어와 레코드는 수정하지 않는다.
+ */
+const DB_VERSION = 4;
 const STORE_NAME = "papers";
 const REF_LINK_STORE = "refLinks";
+export const EMBEDDING_STORE = "embeddings";
 
 /** 논문 외부 식별자 종류 → papers 스토어 인덱스 이름 */
 const IDENTIFIER_INDEX = {
@@ -53,6 +58,15 @@ interface ScholarDB extends DBSchema {
     key: string;
     value: RefLinkRecord;
   };
+  /** chunk 임베딩 캐시(파생 데이터). 논문 본문에서 다시 계산할 수 있다. */
+  embeddings: {
+    key: string;
+    value: EmbeddingRecord;
+    indexes: {
+      byNamespace: string;
+      byPaper: string;
+    };
+  };
 }
 
 let dbPromise: Promise<IDBPDatabase<ScholarDB>> | null = null;
@@ -78,6 +92,12 @@ export const getDB = () => {
           db.createObjectStore(REF_LINK_STORE, {
             keyPath: "key",
           });
+        }
+
+        if (!db.objectStoreNames.contains(EMBEDDING_STORE)) {
+          const embeddings = db.createObjectStore(EMBEDDING_STORE, { keyPath: "id" });
+          embeddings.createIndex("byNamespace", "namespace");
+          embeddings.createIndex("byPaper", "paperId");
         }
       },
     });

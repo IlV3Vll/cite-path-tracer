@@ -26,7 +26,7 @@ export interface Embedder {
 
 /**
  * 임베딩 저장소. 영속화 지점이다.
- * 기본 구현은 메모리뿐이다. IndexedDB 구현은 저장 정책(용량, 만료, 삭제)이 정해진 뒤에 만든다.
+ * 기본 구현은 메모리뿐이고, 확장에서는 IndexedDB를 쓰는 PersistentEmbeddingStore를 주입한다.
  */
 export interface EmbeddingStore {
   getMany(namespace: string, keys: string[]): Promise<Map<string, number[]>>;
