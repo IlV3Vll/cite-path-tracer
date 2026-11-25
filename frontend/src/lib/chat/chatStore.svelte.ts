@@ -3,6 +3,7 @@ import { buildChatPayload } from './chatPayload';
 import type { CitationItem, PaperSection } from '../hopper/arxiv/arxivParser';
 import { globalPaperCache } from '../store/globalPaperCache';
 import { buildCachedPaper } from '../store/paperModel';
+import { PAPER_CACHE_TTL_MS } from '../store/paperExpiry';
 import { prefetchPaperEmbeddings, searchTrail, searchTrailByPlan } from '../retrieval/localSearch';
 import { toEvidenceItems, type EvidenceItem } from '../retrieval/evidence';
 import { chunkKey, type RetrievedContext } from '../retrieval/types';
@@ -140,6 +141,31 @@ function createTrailChatStore(): TrailChatStore {
     }
   })().finally(() => {
     restoreSettled = true;
+  });
+
+  /**
+   * 사이드패널을 연 뒤 한 번, 마지막 방문 뒤 TTL이 지난 논문 캐시와 그 임베딩을 지운다(paperExpiry.ts).
+   * 지금 Trail에 있는 논문과 읽는 중인 논문은 지우지 않는다. 시작 직후의 논문 파싱·임베딩과 경쟁하지 않도록 늦춰서 실행한다.
+   * 실패해도 캐시가 남을 뿐이므로 경고만 남긴다.
+   */
+  const EXPIRY_DELAY_MS = 5000;
+  void restored.then(() => {
+    setTimeout(async () => {
+      try {
+        const protectedIds = new Set<string>(trailNodes.map((node) => node.paperId));
+        if (activePaperId) protectedIds.add(activePaperId);
+        const removed = await globalPaperCache.removeExpiredPapers({
+          now: Date.now(),
+          ttlMs: PAPER_CACHE_TTL_MS,
+          protectedIds,
+        });
+        if (removed.papers > 0) {
+          console.info(`[trailChatStore] 만료된 논문 캐시 ${removed.papers}편(임베딩 ${removed.embeddings}개)을 지웠습니다.`);
+        }
+      } catch (err) {
+        console.warn('[trailChatStore] 논문 캐시 만료 정리 실패:', err);
+      }
+    }, EXPIRY_DELAY_MS);
   });
 
   /**
