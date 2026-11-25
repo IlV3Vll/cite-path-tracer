@@ -7,6 +7,7 @@ import { prefetchPaperEmbeddings, searchTrail, searchTrailByPlan } from '../retr
 import { toEvidenceItems, type EvidenceItem } from '../retrieval/evidence';
 import { chunkKey, type RetrievedContext } from '../retrieval/types';
 import type { ReferenceItem } from '../types';
+import { confirmedOnly, confirmNode, visitNode } from './trailMembership.ts';
 import {
   buildSnapshot,
   chromeSessionStorage,
@@ -42,6 +43,8 @@ export interface TrailNode {
   title?: string;
   url?: string;
   visitedAt: number;
+  /** true이면 방문만 하고 아직 질문하지 않은 논문. 첫 질문이 확정한다(trailMembership.ts). */
+  tentative?: true;
 }
 
 export interface PaperPayload {
@@ -130,7 +133,8 @@ function createTrailChatStore(): TrailChatStore {
       conversationId = stored.conversationId;
       turn = stored.turn;
       messages = [messages[0], ...stored.messages];
-      trailNodes = stored.trailNodes;
+      // 질문 없이 닫힌 논문(잠정 노드)은 Trail에 되살리지 않는다. 논문 캐시는 그대로 남아 있다.
+      trailNodes = confirmedOnly(stored.trailNodes);
     } catch (err) {
       console.warn('[trailChatStore] 대화 기록 복원 실패:', err);
     }
@@ -168,32 +172,24 @@ function createTrailChatStore(): TrailChatStore {
       console.warn('[trailChatStore] 임베딩 사전 계산 실패(질문 시 다시 시도):', err);
     });
 
-    // 3. Trail 궤적 갱신
-    const exists = trailNodes.some(
-      (node) => node.paperId === paperId
-    );
-
-    if (!exists) {
-      trailNodes.push({
-        paperId,
-        doi,
-        title,
-        url: sourceUrl,
-        visitedAt: Date.now(),
-      });
-
-      if (trailNodes.length > 1) {
-        messages.push({
-          id: `sys_${Date.now()}`,
-          role: 'bot',
-          content: `새로운 논문(${title || paperId})이 Trail에 추가되었습니다.`,
-        });
-      }
+    // 3. Trail 궤적 갱신: 방문한 논문은 잠정으로 들어가고, 첫 질문이 확정한다(trailMembership.ts).
+    //    논문 캐시와 임베딩은 위에서 이미 저장했으므로 잠정 노드가 빠져도 데이터는 남는다.
+    // 등록이 겹쳐 그 사이 다른 논문이 활성화됐다면(await 중 탭 전환) 이 등록은 낡은 것이라 Trail을 건드리지 않는다.
+    if (activePaperId !== paperId) return;
+    const visit = visitNode(trailNodes, paperId, () => ({
+      paperId,
+      doi,
+      title,
+      url: sourceUrl,
+      visitedAt: Date.now(),
+    }));
+    const membershipChanged =
+      visit.added !== null || visit.nodes.length !== trailNodes.length;
+    if (membershipChanged) {
+      trailNodes = visit.nodes;
       persistSoon();
     }
   }
-
-
 
   /**
    * 질문 처리: 서버에 질문만 보내 검색 계획 수령(/v1/plan) → (검색이 필요하면) 계획대로 Trail 범위 로컬 검색
@@ -206,6 +202,19 @@ function createTrailChatStore(): TrailChatStore {
     const trimmedPrompt = userPrompt.trim();
     if (!trimmedPrompt || ragStatus !== 'IDLE') return;
     if (!restoreSettled) await restored;
+
+    // 첫 질문이 지금 읽는 논문을 Trail에 확정한다. 이후 검색 범위(trailNodes)에 계속 포함된다.
+    const confirmation = confirmNode(trailNodes, activePaperId);
+    if (confirmation.newlyConfirmed) {
+      trailNodes = confirmation.nodes;
+      if (trailNodes.length > 1) {
+        messages.push({
+          id: `sys_${Date.now()}`,
+          role: 'bot',
+          content: `이 논문(${confirmation.newlyConfirmed.title || confirmation.newlyConfirmed.paperId})이 Trail에 추가되었습니다.`,
+        });
+      }
+    }
 
     // 서버가 이 대화의 이력을 이미 갖고 있어야 하는 질문인지(이전 질문이 있었는지). 서버가 이력을 잃었는지 알릴 때 쓴다.
     const hadHistory = messages.some((m) => m.role === 'user');
