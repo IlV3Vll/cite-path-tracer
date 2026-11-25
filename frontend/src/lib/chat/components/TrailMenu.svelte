@@ -6,6 +6,7 @@
    *   지금 읽는 논문은 질문하면 옮긴 Trail에 추가된다.
    * - 설정: popover가 "뒤로가기 | 기록 삭제" 화면으로 바뀐다. 기간(전체 / 지난 1시간 기본 / 지난 24시간 / 지난 7일)을 고르고 삭제한다.
    *   기준은 Trail의 마지막 갱신 시각이다. 지우는 것은 로컬 Trail 기록뿐이다(chatStore.clearTrails).
+   *   "전체"는 되돌릴 수 없는 범위가 가장 크므로 삭제를 누르면 한 번 더 확인한다(취소가 기본 포커스). 나머지 기간은 바로 지운다.
    */
   import { tick } from 'svelte';
   import { trailChatStore } from '../chatStore.svelte';
@@ -34,6 +35,8 @@
   let preview = $state(null);
   let clearMessage = $state('');
   let clearError = $state('');
+  /** "전체" 삭제 확인 단계. 기간을 바꾸거나 화면을 떠나면 해제한다. */
+  let confirming = $state(false);
 
   /** @type {HTMLElement | undefined} */
   let root = $state();
@@ -86,6 +89,7 @@
     open = false;
     view = 'main';
     busy = false;
+    confirming = false;
     if (returnFocus) trigger?.focus();
   }
 
@@ -157,6 +161,7 @@
   async function openSettings() {
     view = 'settings';
     range = DEFAULT_HISTORY_RANGE;
+    confirming = false;
     clearMessage = '';
     clearError = '';
     void refreshPreview();
@@ -166,6 +171,7 @@
 
   async function backToMain() {
     previewSeq++;
+    confirming = false;
     view = 'main';
     // 설정에서 기록을 지웠을 수 있으므로 목록을 다시 읽는다.
     const current = await loadTrails();
@@ -192,13 +198,39 @@
   function selectRange(id) {
     if (busy || id === range) return;
     range = id;
+    confirming = false;
     clearMessage = '';
     clearError = '';
     void refreshPreview();
   }
 
+  function canClear() {
+    return !busy && previewState === 'ready' && !!preview && preview.count > 0;
+  }
+
+  /** 삭제 버튼. "전체"면 확인 단계로 넘어가고, 그 밖의 기간은 바로 지운다. */
+  async function requestClear() {
+    if (!canClear()) return;
+    if (range !== 'all') {
+      await clearHistory();
+      return;
+    }
+    clearMessage = '';
+    clearError = '';
+    confirming = true;
+    await tick();
+    menu?.querySelector('[data-nav="cancel"]')?.focus();
+  }
+
+  async function cancelConfirm() {
+    confirming = false;
+    await tick();
+    menu?.querySelector('[data-nav="delete"]')?.focus();
+  }
+
   async function clearHistory() {
-    if (busy || previewState !== 'ready' || !preview || preview.count === 0) return;
+    if (!canClear()) return;
+    confirming = false;
     busy = true;
     clearMessage = '';
     clearError = '';
@@ -341,15 +373,27 @@
             {/if}
           </div>
 
-          <button
-            type="button"
-            class="clear-btn"
-            data-nav="delete"
-            disabled={busy || previewState !== 'ready' || !preview || preview.count === 0}
-            onclick={clearHistory}
-          >
-            {busy ? '삭제하는 중…' : '삭제'}
-          </button>
+          {#if confirming && preview}
+            <div class="confirm" role="alertdialog" aria-label="전체 기록 삭제 확인" aria-describedby="clear-confirm-text">
+              <p id="clear-confirm-text" class="confirm-text">
+                Trail {preview.count}개를 모두 삭제합니다.{preview.includesCurrent ? ' 지금 Trail의 대화도 비워집니다.' : ''} 되돌릴 수 없습니다.
+              </p>
+              <div class="confirm-actions">
+                <button type="button" class="cancel-btn" data-nav="cancel" onclick={cancelConfirm}>취소</button>
+                <button type="button" class="confirm-btn" data-nav="confirm" onclick={clearHistory}>모두 삭제</button>
+              </div>
+            </div>
+          {:else}
+            <button
+              type="button"
+              class="clear-btn"
+              data-nav="delete"
+              disabled={!canClear()}
+              onclick={requestClear}
+            >
+              {busy ? '삭제하는 중…' : '삭제'}
+            </button>
+          {/if}
 
           {#if clearMessage}
             <div class="done" role="status">{clearMessage}</div>
@@ -636,6 +680,54 @@
     background: #e2e8f0;
     color: #94a3b8;
     cursor: not-allowed;
+  }
+  .confirm {
+    margin: 0 14px;
+    padding: 10px 12px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    background: #f8fafc;
+  }
+  .confirm-text {
+    margin: 0 0 8px;
+    font-size: 12px;
+    line-height: 1.5;
+    color: #1e293b;
+  }
+  .confirm-actions {
+    display: flex;
+    gap: 6px;
+  }
+  .cancel-btn,
+  .confirm-btn {
+    flex: 1;
+    padding: 6px 0;
+    border-radius: 6px;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .cancel-btn {
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #1e293b;
+  }
+  .cancel-btn:hover {
+    background: #f1f5f9;
+  }
+  .confirm-btn {
+    border: none;
+    background: #1e293b;
+    color: #ffffff;
+  }
+  .confirm-btn:hover {
+    background: #0f172a;
+  }
+  .cancel-btn:focus-visible,
+  .confirm-btn:focus-visible {
+    outline: 2px solid #3b82f6;
+    outline-offset: 2px;
   }
   .done {
     margin: 8px 14px 0;
