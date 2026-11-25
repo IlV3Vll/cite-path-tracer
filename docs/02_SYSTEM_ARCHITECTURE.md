@@ -93,7 +93,7 @@ interface PaperChunk {
 - 탐색 순서와 문헌 간 관계 보존
 - 특정 Trail의 검색 대상 논문 목록 제공
 
-저장: Trail 하나(확정된 노드와 그 대화)가 IndexedDB `trails` 스토어의 레코드 하나다. 레코드 id는 서버 대화 키(conversationId)와 같고(D-5), 마지막으로 갱신된 레코드가 지금 Trail이다. Trail 구조는 서버로 보내지 않는다(D-3). 논문 본문은 `papers` 스토어(캐시)에 있고 Trail은 논문 ID만 참조한다. 구현은 `frontend/src/lib/chat/trailStore.ts`이며 헤더의 Trail 메뉴(`TrailMenu.svelte`)가 이전 Trail 8개를 보여 주고, 현재 Trail에 질문이 없으면 선택한 Trail로 병합한다(`chatStore.switchToTrail`). 이력 삭제는 아직 없다(05 §3.5).
+저장: Trail 하나(확정된 노드와 그 대화)가 IndexedDB `trails` 스토어의 레코드 하나다. 레코드 id는 서버 대화 키(conversationId)와 같고(D-5), 마지막으로 갱신된 레코드가 지금 Trail이다. Trail 구조는 서버로 보내지 않는다(D-3). 논문 본문은 `papers` 스토어(캐시)에 있고 Trail은 논문 ID만 참조한다. 구현은 `frontend/src/lib/chat/trailStore.ts`이며 헤더의 Trail 메뉴(`TrailMenu.svelte`)가 이전 Trail 8개를 보여 주고, 선택한 Trail로 옮긴다(`chatStore.switchToTrail`). 질문이 있는 Trail에서도 옮길 수 있고 지금 Trail은 이력에 남는다. 메뉴의 설정에서 Trail의 마지막 갱신 시각 기준으로 기간별(전체·1시간·24시간·7일) 수동 삭제를 한다(`chatStore.clearTrails`). 자동 삭제는 아직 없다(05 KI-41).
 
 데이터 모델은 최소한 다음 관계를 구분해야 한다.
 
