@@ -19,7 +19,7 @@ const out = process.argv[3] ?? here(".work/parsed");
 if (!dir) { console.error("usage: node parse_html.mjs <htmlDir> [outDir]"); process.exit(1); }
 mkdirSync(out, { recursive: true });
 const puppeteer = createRequire(join(process.env.PUPPETEER_DIR ?? process.cwd(), "x.js"))("puppeteer-core");
-const ext = readFileSync(here(".work/extractor/extractor.js"), "utf8");
+const ext = readFileSync(process.env.EXTRACTOR ?? here(".work/extractor/extractor.js"), "utf8");
 const corpus = JSON.parse(readFileSync(here("corpus.json"), "utf8")).papers;
 const norm = (t) => t.toLowerCase().replace(/[^a-z]/g, "");
 
