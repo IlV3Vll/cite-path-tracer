@@ -133,7 +133,8 @@ export class DenseRetriever implements Retriever {
     this.name = `dense(${this.embedder.modelId})`;
   }
 
-  private get namespace(): string {
+  /** 임베딩 저장소에서 쓰는 namespace. 오래된 레코드를 정리할 때 현재 값을 알려 주는 용도다. */
+  get namespace(): string {
     return `${this.embedder.modelId}|doc:${this.documentPrefix}`;
   }
 
