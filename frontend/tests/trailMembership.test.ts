@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { confirmedOnly, confirmNode, visitNode, type MembershipNode } from "../src/lib/chat/trailMembership.ts";
+import { confirmedOnly, confirmNode, restartNodes, visitNode, type MembershipNode } from "../src/lib/chat/trailMembership.ts";
 import { buildSnapshot, parseStoredSession } from "../src/lib/chat/chatSession.ts";
 
 interface N extends MembershipNode {
@@ -73,7 +73,23 @@ test("세션 저장·복원: tentative가 저장되고, 필드가 없는 기존 
   assert.deepEqual(confirmedOnly(legacy!.trailNodes).map((n) => n.paperId), ["A"]);
 });
 
-test("세션 저장: 잠정 노드만 있어도(메시지 없음) 스냅샷은 만들어진다", () => {
-  const snap = buildSnapshot({ conversationId: "c", turn: 0, messages: [], trailNodes: [{ paperId: "A", visitedAt: 1, tentative: true }], now: 1 });
-  assert.ok(snap);
+test("세션 저장: 메시지도 확정 노드도 없고 잠정 노드뿐이면 저장하지 않는다(복원 때 버려지므로)", () => {
+  const tentative = [{ paperId: "A", visitedAt: 1, tentative: true as const }];
+  assert.equal(buildSnapshot({ conversationId: "c", turn: 0, messages: [], trailNodes: tentative, now: 1 }), null);
+  const confirmed = [{ paperId: "A", visitedAt: 1 }];
+  assert.ok(buildSnapshot({ conversationId: "c", turn: 0, messages: [], trailNodes: confirmed, now: 1 }));
+});
+
+test("New Trail: 지금 읽는 논문은 잠정 노드로 남기고 나머지는 비운다", () => {
+  const nodes: N[] = [
+    { paperId: "A", visitedAt: 1 },
+    { paperId: "B", visitedAt: 2 },
+  ];
+  const next = restartNodes(nodes, "B");
+  assert.deepEqual(next.map((n) => [n.paperId, n.tentative]), [["B", true]]);
+  assert.equal(nodes[1].tentative, undefined); // 원본은 바뀌지 않는다
+  assert.deepEqual(restartNodes(nodes, ""), []);
+  assert.deepEqual(restartNodes(nodes, "Z"), []);
+  // 새 Trail의 첫 질문이 그 논문을 확정한다.
+  assert.equal(confirmNode(next, "B").newlyConfirmed?.paperId, "B");
 });
