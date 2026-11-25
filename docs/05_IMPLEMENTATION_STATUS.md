@@ -10,8 +10,8 @@
 |---|---|
 | 코드 기준점 | `progressed` = 37e8c39 (PR #23까지 병합, 이전 05 보관본 제거를 위해 2026-11-23 이력을 다시 썼다). `claude/dev`는 그 위에 이 문서 갱신과 임베딩 영속화·Trail 잠정/확정 커밋이 있다(PR #25) |
 | `claude/wip` | 5a1395e. 실험 도구·결과, README 초안, 모델 고지문 수정이 있고 dev에는 없다(§7) |
-| 프론트엔드 | `npm test` 171건 통과, `npm run build` 통과 (claude/dev 0da99ed, 2026-11-26, Node 22). 타입 검사(`tsc --noEmit`)는 이 변경과 무관한 기존 오류 3건이 있다(`chatStore` conversationId 타입, `pageLocator` 튜플, `transformersEmbedder` wasm) |
-| 서버 | `unittest` 94건 통과 (PR #23 병합 시점 코드, 2026-11-23, Python 3.11) |
+| 프론트엔드 | `npm test` 176건 통과, `npm run build` 통과, `tsc --noEmit` 오류 0건 (claude/dev 22663f5, 2026-11-26, Node 22) |
+| 서버 | `unittest` 94건 통과, `Event loop is closed` 출력 0건 (claude/dev 22663f5, 2026-11-26, Python 3.13). 3.11 결과는 PR #23 시점 |
 | 요구 버전 | Node 22.12+ (vite 8.3.6 engines), Python 3.10+ (3.9는 import에서 실패). 실행해 본 것은 Python 3.10·3.11·3.13이고 3.12는 실행하지 않았다. 서버 의존성은 `>=`로 고정하지 않았다 |
 | 테스트 공백 | 파서(DOM)·IndexedDB(v4 업그레이드·`embeddings` 스토어 포함)·Svelte UI는 자동 테스트가 거의 없다. 합성 데이터와 저장한 arXiv HTML의 헤드리스 Chrome 실행으로 확인한 부분이 많다 |
 | 사용자 확인 | 사용자가 사이드패널에서 확장의 모든 기능을 확인했다고 보고했다(2026-11-22). **항목별 기록은 없다.** README 설치·실행 절차는 사용자가 새 환경에서 직접 시험해 동작을 확인했다(2026-11-23, Python 3.13 Windows). 어느 항목을 어떤 논문으로 봤는지는 기록되지 않았다 |
@@ -43,7 +43,7 @@
 | 참고문헌 팝오버·링크 (OpenAlex 해소, 429 쿨다운) | Completed* | 가짜 fetch 단위 테스트, 사용자 확인 | HTML에 arXiv ID·DOI가 없으면 OpenAlex 제목 검색(외부 호출)에 의존. 키 없이 하루 약 100회 한도(KI-25) |
 | 근거 위치로 페이지 이동 (`pageLocator`) | Completed* | 합성 arXiv HTML·가짜 브라우저 테스트, 사용자 확인 | id 없는 섹션(`sec-N`)은 본문 앞부분 일치로만 찾는다 |
 | 대화 기록 로컬 저장·복원 | Completed* | 단위 테스트, 가짜 `chrome.storage` 하네스, 사용자 확인 | 메시지 200개·약 2 MB 상한. 단일 Trail 임시 형태. D-6의 `trails` store는 없다 |
-| Trail 잠정/확정 멤버십 (D-6 일부, 2026-11-26) | Needs Verification | 순수 로직·세션 직렬화 단위 테스트 7건. 실제 사이드패널·탭 전환 확인 없음 | 논문을 열면 캐시·임베딩은 바로 저장하고 Trail 노드는 잠정으로 둔다. 그 논문에서 첫 질문을 보내면 확정하고, 질문 없이 다른 논문으로 옮기거나 패널을 닫으면 잠정 노드는 Trail에서 빠진다(캐시는 유지). 검색 범위는 확정 노드 + 현재 논문이다. 이력 패널·`trails` store·병합·`referredFrom`은 없다. 잠정 칩은 점선으로 표시 |
+| Trail 잠정/확정 멤버십 (D-6 일부, 2026-11-26) | Needs Verification | 순수 로직·세션 직렬화 단위 테스트 8건. 실제 사이드패널·탭 전환 확인 없음 | 논문을 열면 캐시·임베딩은 바로 저장하고 Trail 노드는 잠정으로 둔다. 그 논문에서 첫 질문을 보내면 확정하고, 질문 없이 다른 논문으로 옮기거나 패널을 닫으면 잠정 노드는 Trail에서 빠진다(캐시는 유지). 검색 범위는 확정 노드 + 현재 논문이다. 이력 패널·`trails` store·병합·`referredFrom`은 없다. 잠정 칩은 점선으로 표시. "New Trail"은 지금 읽는 논문을 잠정 노드로 남긴다(이전에는 비워서 다음 질문이 빈 Trail을 검색했다). 답변 생성 중 "New Trail"을 눌러도 이전 질문의 종료 처리가 새 대화의 상태·turn을 덮어쓰지 않는다. 스토어 자체는 Node에서 실행할 수 없어 사이드패널 동작은 미확인 |
 | 제3자 고지문 (`frontend/public/THIRD_PARTY_NOTICES.txt`) | Needs Verification | 빌드 산출물에 복사됨 | 모델 저작권 줄은 허브 표기를 근거로 한 표기이고 저작권자 본인 확인은 없다(KI-21). 수정본은 wip에만 있다 |
 | README | In Progress | — | dev의 `README.md`는 0바이트(KI-15). 초안은 wip에 있고 사용자가 새 환경에서 절차를 시험해 확인했다(2026-11-23). dev 이관 대기 |
 
@@ -53,7 +53,7 @@
 |---|---|---|---|
 | arXiv HTML 파싱 (섹션, chunk, 참고문헌, 인용 위치, 표 chunk, 수식 한 번 추출) | Completed* | 합성 fixture, 실제 arXiv HTML 코퍼스 5~8편 파싱, 사용자 확인 | 신형 ID(`arxiv.org/html/{YYMM.NNNNN}`)만 지원. 파서 DOM 단위 테스트 없음(jsdom은 새 의존성이라 승인 대상). `p.ltx_p` 밖 인용은 `chunkId=null`(E3 코퍼스 인용 624건 중 9건). 목록 항목이 짧은 chunk로 쪼개진다(KI-37) |
 | 메타데이터 저장 | In Progress | — | `title`만 저장한다. authors·date는 저장하지 않는다. 초록은 `Abstract` chunk로 저장된다 |
-| IndexedDB 캐시(DB v4: `papers`, `refLinks`, `embeddings`), 식별자 인덱스, `PARSER_VERSION` 4 | Completed* (v3까지), v4 Needs Verification | 사용자 확인(v3까지). 이전 기록에 `fake-indexeddb` 업그레이드 확인이 있으나 재현 가능한 테스트는 저장소에서 찾지 못했다. v4(`embeddings` 스토어 추가) 업그레이드는 실제 브라우저에서 확인하지 않았다 | 논문 캐시 만료 정책 없음(자동 삭제는 사용자 데이터 삭제라 승인 대상). 이미 저장한 논문은 다시 열어야 재파싱된다 |
+| IndexedDB 캐시(DB v4: `papers`, `refLinks`, `embeddings`), 식별자 인덱스, `PARSER_VERSION` 4 | Completed* (v3까지), v4 Needs Verification | 사용자 확인(v3까지). 이전 기록에 `fake-indexeddb` 업그레이드 확인이 있으나 재현 가능한 테스트는 저장소에서 찾지 못했다. v4(`embeddings` 스토어 추가) 업그레이드는 실제 브라우저에서 확인하지 않았다 | 논문 캐시 TTL: 마지막 방문(`lastVisitedAt`, 없으면 `parsedAt`) 뒤 30일(임시 값)이 지난 논문과 그 임베딩을 사이드패널 시작 5초 뒤 한 번 지운다(사용자 요청 2026-11-26). 현재 Trail·읽는 중인 논문, 방문 시각 불명 레코드, `refLinks`는 제외. 판정 함수만 단위 테스트했고 삭제 루프(IndexedDB)는 실행하지 못했다. 이미 저장한 논문은 다시 열어야 재파싱된다 |
 | 고아 캐시 정리 | Completed* | 판별 함수 단위 테스트, 시드 데이터 하네스 | — |
 
 ### 3.3 검색(클라이언트)
@@ -63,7 +63,7 @@
 | Retriever 인터페이스, BM25, Hybrid(RRF), 평가 지표 | Needs Verification | 합성 데이터·장난감 모델 테스트 | 재정렬 모델 구현 없음 |
 | 토크나이저 (한글/영문 경계 분리) | Needs Verification | 단위 테스트 | 한국어만 쓴 질문은 BM25로 후보 0개. Dense가 필요 |
 | 임베딩 (`multilingual-e5-small` q8, Web Worker, 논문 열 때 사전 임베딩, passage batch 1) | Completed* | Node·Chrome 하네스, 사용자 확인 | **임베딩이 batch 구성·런타임(Node 대 브라우저 WASM)에 따라 달라지고 chunk 한 글자 편집도 순위를 바꾼다(KI-27).** 모델 호출부 단위 테스트 없음 |
-| 임베딩 영속화 (`PersistentEmbeddingStore`, IndexedDB `embeddings`, 2026-11-26) | Needs Verification | 메모리 백엔드로 저장소 로직·Dense 통합 단위 테스트 8건. IndexedDB 백엔드와 실제 확장은 확인하지 않음 | 키: 모델·dtype·접두어 + 모델 리비전(`LOCAL_EMBEDDING_REVISION`)·캐시 형식·batch 크기 + chunk 키·본문 지문. 하나라도 다르거나 손상된 레코드는 쓰지 않고 다시 계산한다. 현재 namespace가 아닌 레코드는 검색기 생성 때 정리한다(별도 커밋 0da99ed, 파생 데이터 삭제). **용량 상한·논문별 삭제·TTL 없음.** 저장 벡터는 float32이고 계산 환경이 다르면 같은 키라도 값이 조금 다를 수 있어 KI-27의 민감도가 영속화로 사라지지 않는다. 모델 파일을 바꾸면 리비전을 올려야 한다(수동) |
+| 임베딩 영속화 (`PersistentEmbeddingStore`, IndexedDB `embeddings`, 2026-11-26) | Needs Verification | 메모리 백엔드로 저장소 로직·Dense 통합 단위 테스트 8건. IndexedDB 백엔드와 실제 확장은 확인하지 않음 | 키: 모델·dtype·접두어 + 모델 리비전(`LOCAL_EMBEDDING_REVISION`)·캐시 형식·batch 크기 + chunk 키·본문 지문. 하나라도 다르거나 손상된 레코드는 쓰지 않고 다시 계산한다. 현재 namespace가 아닌 레코드는 검색기 생성 때 정리한다(별도 커밋 0da99ed, 파생 데이터 삭제). **용량 상한 없음.** 논문 TTL로 논문을 지울 때 그 논문의 임베딩도 함께 지운다. 저장 벡터는 float32이고 계산 환경이 다르면 같은 키라도 값이 조금 다를 수 있어 KI-27의 민감도가 영속화로 사라지지 않는다. 모델 파일을 바꾸면 리비전을 올려야 한다(수동) |
 | 로컬 검색 (Dense 상위 5, 짧은 chunk 제외 D-20, 초록 chunk 선택 D-26) | Completed* | 단위 테스트, 사용자 확인 | 검색 범위는 임시로 `trailNodes` 전체(평평한 목록). 인사말에도 상위 5개가 서버로 간다(KI-17, 사용자가 직접 관리) |
 | 검색 계획 적용 (검증, 순위 교대 병합, 다중 질의) | Needs Verification | 순수 로직 단위 테스트 14건, 하네스 | 서버 경유 지연 미측정(KI-26). 계획 실패 시 질문 그대로 top-5로 대체 |
 | 근거 payload 구성 (`chatPayload`) | Completed | 단위 테스트 5건 | 한도 10건·8,000자. 승인된 전송 필드만 담는다 |
@@ -107,6 +107,7 @@
 | D-28 | Decisions 하이브리드 계획기 | PROPOSED. 문턱 값 미튜닝 |
 | 호스팅 | 로컬 서버 + 터널, `server/hosting/` | PROPOSED. 외부 확인 대상(KI-18) |
 | 대화 이력 TTL·요약 압축 | 도입하지 않음 | OPEN |
+| 논문 캐시 TTL 30일 | 사용자 요청으로 적용(2026-11-26) | 기간은 임시 값. 근거 있는 튜닝 아님 |
 
 ## 5. Known Issues
 
@@ -136,11 +137,10 @@
 | KI-35 | 답변이 다른 논문의 내용을 현재 논문이나 다른 논문의 것으로 서술하는 사례(E3 개별 점검 3건) | Open. 프롬프트 변형 V1은 채택 기준 미충족으로 적용하지 않았다. 현재 논문 표시·논문 제목 전송은 전송 범위·API 계약 변경이라 승인 대상 |
 | KI-36 | 인용 대상 논문 안 질의 상위 5개에 부록 chunk가 많다. 부록 감점은 Qasper에 부록이 없어 독립 검증 불가 | 메모(사용자 결정) |
 | KI-37 | 목록·열거형 내용이 항목별 짧은 chunk로 쪼개지고 D-20과 겹쳐 순위가 밀린다(E1, 5문항·5편) | Open (연속 목록 항목 묶기는 후보, 요청 전 미착수) |
-| KI-38 | 서버 테스트 출력의 `Event loop is closed` 잡음. `tests/test_openai_generator.py`에서 만든 OpenAI AsyncClient를 닫지 않아 GC 때 나온다(94건은 통과) | Open (수정은 `addAsyncCleanup(client.close)`, 미적용) |
-| KI-39 | 영속 임베딩과 Trail 잠정/확정(2026-11-26)은 실제 확장에서 확인하지 않았다: v3 → v4 업그레이드, 사이드패널을 닫았다 열었을 때 벡터 재사용, 잠정 노드가 빠지는 시점, 점선 칩 표시 | Open (사용자 확인 필요) |
-| KI-40 | 임베딩 영속 저장소에 용량 상한·논문별 정리가 없다. 논문당 약 150 KB 추정(384차원 float32, 논문당 약 100개 chunk 가정, 측정 아님) | Open (정책은 승인 대상) |
+| KI-39 | 영속 임베딩, Trail 잠정/확정, New Trail 수정, 논문 TTL(2026-11-26)은 실제 확장에서 확인하지 않았다: v3 → v4 업그레이드, 사이드패널을 닫았다 열었을 때 벡터 재사용, 잠정 노드가 빠지는 시점, 점선 칩 표시, New Trail 직후 질문, 만료 논문 삭제 | Open (사용자 확인 필요) |
+| KI-40 | 임베딩 영속 저장소에 용량 상한이 없다(논문 TTL이 오래된 논문과 임베딩을 지우지만 30일 안에 많은 논문을 열면 쌓인다). 논문당 약 150 KB 추정(384차원 float32, 논문당 약 100개 chunk 가정, 측정 아님) | Open (정책은 승인 대상) |
 
-해결됨: KI-1, 2, 3, 4(제한적), 5, 6, 7, 8(제한적), 9, 10, 12, 13, 23.
+해결됨: KI-1, 2, 3, 4(제한적), 5, 6, 7, 8(제한적), 9, 10, 12, 13, 23, 38(2026-11-26, 테스트에서 클라이언트를 닫음).
 
 ## 6. 실험 요약
 
@@ -201,9 +201,10 @@ wip에만 있고 dev에 없는 것: KI-35 도구·결과, C1 진단, RQ2 전체�
 1. wip → dev 도구 PR: KI-35·C1·RQ2·C''·E1·수식 표현 도구와 결과 문서, 모델 고지문, README(LICENSE 제외). PR 본문에 "합성·탐색 데이터, 소규모, Node 하네스, 제품 성능 주장 아님"을 적는다.
 2. README·`server/hosting/README.md`에 로컬 경로(`127.0.0.1:8000`)와 퀵 터널의 SSE 제약을 반영하고 README의 구현 현황 문구를 이 문서로 바꾼다.
 3. `docs/00` §3.2의 문제 정의를 제품 서술(Trail-in-oracle + 명시적 열기 흐름)에 맞게 정정한다.
-4. 선택: KI-38 테스트 정리, KI-37 목록 chunk 묶기, 수정 파서로 E1 재측정.
+4. 선택: KI-37 목록 chunk 묶기, 수정 파서로 E1 재측정.
 
 ## 10. 최근 변경
 
 - 2026-11-26: chunk 임베딩 IndexedDB 영속화(DB v4)와 Trail 잠정/확정 멤버십을 `claude/dev`에 구현했다(사용자 요청: 방문만 한 논문은 첫 질문 전까지 잠정, 영속화). 단위 테스트는 순수 로직과 메모리 백엔드뿐이고 실제 확장 확인은 없다(KI-39). 가정: 방문 논문의 파싱 결과·임베딩 캐시는 즉시 저장, 논문 캐시 자동 삭제(TTL)는 하지 않음, 질문 없이 다른 논문으로 옮기면 잠정 노드 제거. 서버 전송 범위·API·manifest·의존성 변경 없음.
+- 2026-11-26(오류 수정, 사용자 요청): `tsc --noEmit` 오류 3건(`conversationId` 타입, `pageLocator` 인자 튜플, wasm 설정 undefined), KI-38, "New Trail" 버그 2건(현재 논문이 Trail에서 사라져 빈 Trail을 검색, 답변 생성 중 초기화 시 이전 질문이 새 대화 상태를 덮어씀)을 고쳤다. 논문 캐시 TTL(30일)을 적용했다(사용자 요청, 삭제 커밋 22663f5 분리). 점검은 chatStore·ragClient·dense·세션·서버 테스트 중심이며 파서·참고문헌 해소기 등 전체를 감사한 것은 아니다.
 - 2026-11-23: 이 문서를 표 중심으로 바꿔 저장소에 둔다(`docs/05_IMPLEMENTATION_STATUS.md`). 이전 장문판은 Claude 프로젝트에서만 관리했고 실험별 상세는 프로젝트의 `claude/05a`~`05d`와 wip의 `experiments/` 문서에 있다. `docs/experiments/05_IMPLEMENTATION_STATUS_archive_2026-11-16.md`는 progressed·dev의 git 이력에서 제거했다(사용자 승인, 2026-11-23, force push. 이 때문에 progressed와 dev의 해시가 바뀌었다). 이전 커밋은 병합된 PR의 `refs/pull/*`로 GitHub에 남아 있어 해시를 알면 내려받을 수 있다. KI-38 신설. PR #22(인용 문헌 카드)·PR #23(KI-14 수정) 병합을 반영했다.
