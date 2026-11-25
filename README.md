@@ -96,6 +96,7 @@ cd server && python -m unittest discover -s tests -t .
 ## 데이터와 개인정보
 
 - 논문 HTML 파싱, 문단·임베딩 저장, 검색은 브라우저에서 한다. 로컬에는 IndexedDB와 `chrome.storage.local`을 쓴다.
+- 로컬에 저장한 논문(본문 chunk·인용 위치·참고문헌)과 임베딩은 마지막으로 연 지 30일이 지나면 사이드패널을 열 때 지운다(현재 Trail의 논문은 제외, 임시 값). 지운 논문은 다시 열면 새로 파싱한다. 질문 없이 열어 보기만 한 논문은 캐시에는 저장되지만 Trail(검색 범위)에는 첫 질문을 보낸 뒤에 들어간다.
 - 서버 전송 범위: 질문, 이전 대화, **검색으로 고른 chunk**(최대 10건·8,000자)와 그 chunk가 인용한 참고문헌의 서지정보(제목·저자·연도 등). 논문 전체나 URL은 보내지 않는다.
 - 서버는 근거 chunk와 서지정보를 저장·로깅하지 않고, 질문과 답변만 메모리에 저장한다(재시작하면 사라진다). 다만 `GENERATOR=openai`이면 위 내용이 **LLM 제공자로 전달된다**.
 - 확장 권한은 `sidePanel`, `storage`, `activeTab`, `scripting`과 `https://arxiv.org/*` 접근이다.
