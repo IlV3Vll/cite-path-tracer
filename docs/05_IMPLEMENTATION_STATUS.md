@@ -174,7 +174,7 @@
 |---|---|---|
 | `main` | 최종본만 관리 | 빈 Initial Commit(1154993). 병합은 승인 항목 |
 | `progressed` | 사용자의 개발 과정 | 37e8c39 (이력 재작성 후. 이전 해시 c65bc48 등은 더 이상 이 브랜치에 없다) |
-| `claude/dev` | Claude 작업 브랜치, 병합 판단선 | progressed 위에 구현 현황 표, 임베딩 영속화, Trail 잠정/확정, 이전 임베딩 정리 커밋이 있다(PR #25) |
+| `claude/dev` | Claude 작업 브랜치, 병합 판단선 | progressed 위에 구현 현황 표, 임베딩 영속화, Trail 잠정/확정, 이전 임베딩 정리, 오류 수정, 논문 캐시 TTL 커밋이 있다(PR #25) |
 | `claude/wip` | 시도·실험 브랜치(PR 대상 아님, `--force-with-lease` 사전 승인) | 5a1395e |
 | `experiment/api-test` | 보류 | — |
 
@@ -205,6 +205,6 @@ wip에만 있고 dev에 없는 것: KI-35 도구·결과, C1 진단, RQ2 전체�
 
 ## 10. 최근 변경
 
-- 2026-11-26: chunk 임베딩 IndexedDB 영속화(DB v4)와 Trail 잠정/확정 멤버십을 `claude/dev`에 구현했다(사용자 요청: 방문만 한 논문은 첫 질문 전까지 잠정, 영속화). 단위 테스트는 순수 로직과 메모리 백엔드뿐이고 실제 확장 확인은 없다(KI-39). 가정: 방문 논문의 파싱 결과·임베딩 캐시는 즉시 저장, 논문 캐시 자동 삭제(TTL)는 하지 않음, 질문 없이 다른 논문으로 옮기면 잠정 노드 제거. 서버 전송 범위·API·manifest·의존성 변경 없음.
+- 2026-11-26: chunk 임베딩 IndexedDB 영속화(DB v4)와 Trail 잠정/확정 멤버십을 `claude/dev`에 구현했다(사용자 요청: 방문만 한 논문은 첫 질문 전까지 잠정, 영속화). 단위 테스트는 순수 로직과 메모리 백엔드뿐이고 실제 확장 확인은 없다(KI-39). 가정: 방문 논문의 파싱 결과·임베딩 캐시는 즉시 저장, 논문 캐시 자동 삭제는 이 시점에는 하지 않음(이후 사용자가 TTL을 요청해 아래 항목처럼 적용), 질문 없이 다른 논문으로 옮기면 잠정 노드 제거. 서버 전송 범위·API·manifest·의존성 변경 없음.
 - 2026-11-26(오류 수정, 사용자 요청): `tsc --noEmit` 오류 3건(`conversationId` 타입, `pageLocator` 인자 튜플, wasm 설정 undefined), KI-38, "New Trail" 버그 2건(현재 논문이 Trail에서 사라져 빈 Trail을 검색, 답변 생성 중 초기화 시 이전 질문이 새 대화 상태를 덮어씀)을 고쳤다. 논문 캐시 TTL(30일)을 적용했다(사용자 요청, 삭제 커밋 22663f5 분리). 점검은 chatStore·ragClient·dense·세션·서버 테스트 중심이며 파서·참고문헌 해소기 등 전체를 감사한 것은 아니다.
 - 2026-11-23: 이 문서를 표 중심으로 바꿔 저장소에 둔다(`docs/05_IMPLEMENTATION_STATUS.md`). 이전 장문판은 Claude 프로젝트에서만 관리했고 실험별 상세는 프로젝트의 `claude/05a`~`05d`와 wip의 `experiments/` 문서에 있다. `docs/experiments/05_IMPLEMENTATION_STATUS_archive_2026-11-16.md`는 progressed·dev의 git 이력에서 제거했다(사용자 승인, 2026-11-23, force push. 이 때문에 progressed와 dev의 해시가 바뀌었다). 이전 커밋은 병합된 PR의 `refs/pull/*`로 GitHub에 남아 있어 해시를 알면 내려받을 수 있다. KI-38 신설. PR #22(인용 문헌 카드)·PR #23(KI-14 수정) 병합을 반영했다.
