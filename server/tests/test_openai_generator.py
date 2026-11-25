@@ -52,6 +52,7 @@ class OpenAICompatibleGeneratorTest(unittest.IsolatedAsyncioTestCase):
             gen = OpenAICompatibleGenerator(
                 model="openai/gpt-oss-120b", api_key="test-key", base_url=base + "/v1"
             )
+            self.addAsyncCleanup(gen._client.close)
             messages = [{"role": "system", "content": "s"}, {"role": "user", "content": "q"}]
             pieces = [p async for p in gen.stream(GenerationInput(messages=messages, evidence_ids=["T1E1"]))]
         self.assertEqual(pieces, ["근거 ", "[T1E1]에 따르면"])
@@ -139,6 +140,7 @@ class CompleteTest(unittest.IsolatedAsyncioTestCase):
 
         with live_server(app) as base:
             gen = OpenAICompatibleGenerator(model="openai/gpt-oss-120b", api_key="k", base_url=base + "/v1")
+            self.addAsyncCleanup(gen._client.close)
             text = await gen.complete([{"role": "user", "content": "q"}])
         self.assertEqual(text, '{"action":"no_retrieval"}')  # reasoning은 포함하지 않는다
         self.assertEqual(captured[0]["model"], "openai/gpt-oss-120b")
@@ -152,6 +154,7 @@ class CompleteTest(unittest.IsolatedAsyncioTestCase):
             gen = OpenAICompatibleGenerator(
                 model="m", api_key="k", base_url=base + "/v1", token_param="max_completion_tokens", send_temperature=False
             )
+            self.addAsyncCleanup(gen._client.close)
             _ = [p async for p in gen.stream(GenerationInput(messages=[{"role": "user", "content": "q"}], evidence_ids=[]))]
         body = captured[0]["body"]
         self.assertEqual(body["max_completion_tokens"], 4096)
