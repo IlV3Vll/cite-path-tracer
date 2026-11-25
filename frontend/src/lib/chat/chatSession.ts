@@ -34,6 +34,8 @@ export interface StoredTrailNode {
   title?: string;
   url?: string;
   visitedAt: number;
+  /** true이면 방문만 하고 아직 질문하지 않은 논문(trailMembership.ts). 없으면 확정이다. 기존 저장 기록은 모두 확정으로 읽힌다. */
+  tentative?: true;
 }
 
 export interface StoredSession {
@@ -139,6 +141,7 @@ function parseTrailNode(value: unknown): StoredTrailNode | null {
     ...(isString(n.doi) ? { doi: n.doi } : {}),
     ...(isString(n.title) ? { title: n.title } : {}),
     ...(isString(n.url) ? { url: n.url } : {}),
+    ...(n.tentative === true ? { tentative: true as const } : {}),
   };
 }
 
