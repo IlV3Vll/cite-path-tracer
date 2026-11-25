@@ -87,7 +87,7 @@ function createTrailChatStore(): TrailChatStore {
   let activePaperId = $state<string>('');
 
   // 서버 대화 키. Trail과 1:1이며 resetTrail에서 새로 만든다(KI-5). 근거 ID 순번(turn)도 대화마다 센다.
-  let conversationId = crypto.randomUUID();
+  let conversationId: string = crypto.randomUUID();
   let turn = 0;
 
   // ── 대화 기록의 로컬 저장·복원. 이 기기의 chrome.storage.local에만 저장하고 서버로 보내지 않는다(chatSession.ts).

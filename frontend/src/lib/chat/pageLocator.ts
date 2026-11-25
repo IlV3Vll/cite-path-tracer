@@ -162,15 +162,11 @@ export async function locateEvidenceInPage(target: LocateTarget, browser: Locato
   if (!browser) return { ok: false, reason: "unavailable" };
   const location = parseChunkId(target.chunkId);
   if (!location) return { ok: false, reason: "bad-chunk" };
-  const args: Parameters<typeof scrollToChunkInPage> = [
-    location.sectionId,
-    location.index,
-    target.preview,
-    SECTION_SELECTOR,
-    TEXT_HEAD_CHARS,
-    // 문단 chunk는 기존 5개 인자 그대로 두고, 표일 때만 종류를 덧붙인다.
-    ...(location.kind === "table" ? (["table"] as const) : []),
-  ];
+  // 문단 chunk는 기존 5개 인자 그대로 두고, 표일 때만 종류를 덧붙인다.
+  const args: Parameters<typeof scrollToChunkInPage> =
+    location.kind === "table"
+      ? [location.sectionId, location.index, target.preview, SECTION_SELECTOR, TEXT_HEAD_CHARS, "table"]
+      : [location.sectionId, location.index, target.preview, SECTION_SELECTOR, TEXT_HEAD_CHARS];
 
   try {
     const paperId = canonicalArxivId(target.paperId);
