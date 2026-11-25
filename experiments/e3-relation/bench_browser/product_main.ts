@@ -5,24 +5,31 @@
 
 import { buildCachedPaper } from "../../../frontend/src/lib/store/paperModel.ts";
 import { globalPaperCache } from "../../../frontend/src/lib/store/globalPaperCache.ts";
-import { searchTrail } from "../../../frontend/src/lib/retrieval/localSearch.ts";
+import { searchTrail, searchTrailByPlan } from "../../../frontend/src/lib/retrieval/localSearch.ts";
 
-type Item = { id: string; question: string; current: string; trails: Record<string, string[]> };
+type Item = { id: string; question: string; current: string; trails: Record<string, string[]>; plan?: any };
 
 (window as any).runProduct = async () => {
-  const plan: { papers: string[]; items: Item[] } = await (await fetch("/plan.json")).json();
+  const plan: { papers: string[]; items: Item[]; k?: number } = await (await fetch("/plan.json")).json();
   for (const key of plan.papers) {
     const d = await (await fetch(`/parsed/${key}.json`)).json();
     await globalPaperCache.setPaper(buildCachedPaper({ paperId: key, title: d.title, sourceUrl: `https://arxiv.org/html/${key}`, references: d.references, sections: d.sections, citations: d.citations }));
   }
+  const K = plan.k ?? 5; // 진단용(rq2_c_retrieval.mjs --k): 기본 5는 제품 값
   const rows: any[] = [];
   const t0 = performance.now();
   let n = 0;
   for (const it of plan.items) {
-    const a = await searchTrail(it.question, [it.current], 5);
+    if (it.plan) { // 계획기가 만든 계획을 제품 executePlan(searchTrailByPlan)으로 적용(인용 대상 논문 한 편 범위). global 질의는 초록 chunk가 앞에 붙는다
+      const ids = Object.values(it.trails)[0];
+      const r = await searchTrailByPlan(it.plan, ids);
+      rows.push({ id: it.id, A: [], B: { C: r.contexts.map((c) => c.paperId + ":" + c.chunkId) }, perQuery: r.perQuery });
+      continue;
+    }
+    const a = await searchTrail(it.question, [it.current], K);
     const row: any = { id: it.id, A: a.contexts.map((c) => c.paperId + ":" + c.chunkId), B: {} };
     for (const [d, ids] of Object.entries(it.trails)) {
-      const b = await searchTrail(it.question, ids, 5);
+      const b = await searchTrail(it.question, ids, K);
       row.B[d] = b.contexts.map((c) => c.paperId + ":" + c.chunkId);
     }
     rows.push(row);
