@@ -185,6 +185,19 @@ export const globalPaperCache = {
     return db.getKeyFromIndex(STORE_NAME, IDENTIFIER_INDEX[kind], normalized);
   },
 
+  /**
+   * 주어진 paperId 중 캐시에 없는 것(TTL로 지워졌거나 아직 열지 않은 논문)을 돌려준다.
+   * 이전 Trail로 합칠 때 검색되지 않는 논문을 알리는 용도다. 본문은 읽지 않고 키만 확인한다.
+   */
+  async findMissingPaperIds(paperIds: readonly string[]): Promise<string[]> {
+    if (paperIds.length === 0) return [];
+    const db = await getDB();
+    const tx = db.transaction(STORE_NAME, "readonly");
+    const keys = await Promise.all(paperIds.map((id) => tx.store.getKey(id)));
+    await tx.done;
+    return paperIds.filter((_, i) => keys[i] === undefined);
+  },
+
   async setPaper(paper: CachedPaper): Promise<void> {
     const db = await getDB();
     await db.put(STORE_NAME, paper);

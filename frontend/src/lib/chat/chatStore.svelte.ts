@@ -3,12 +3,12 @@ import { buildChatPayload } from './chatPayload';
 import type { CitationItem, PaperSection } from '../hopper/arxiv/arxivParser';
 import { globalPaperCache } from '../store/globalPaperCache';
 import { buildCachedPaper } from '../store/paperModel';
-import { PAPER_CACHE_TTL_MS } from '../store/paperExpiry';
+import { PAPER_CACHE_TTL_DAYS, PAPER_CACHE_TTL_MS } from '../store/paperExpiry';
 import { prefetchPaperEmbeddings, searchTrail, searchTrailByPlan } from '../retrieval/localSearch';
 import { toEvidenceItems, type EvidenceItem } from '../retrieval/evidence';
 import { chunkKey, type RetrievedContext } from '../retrieval/types';
 import type { ReferenceItem } from '../types';
-import { confirmedOnly, confirmNode, restartNodes, visitNode } from './trailMembership.ts';
+import { canMergeIntoPrevious, confirmedOnly, confirmNode, nodesAfterMerge, restartNodes, visitNode } from './trailMembership.ts';
 import {
   chromeLegacySessionStorage,
   parseStoredSession,
@@ -21,6 +21,7 @@ import {
   TrailStore,
   trailRecordFromSession,
   type TrailRecord,
+  type TrailSummary,
 } from './trailStore.ts';
 import { idbTrailBackend } from './idbTrailBackend';
 
@@ -66,14 +67,25 @@ export interface PaperPayload {
   sections?: PaperSection[];
 }
 
+/** 이전 Trail로 합친 결과. 실패하면 이유를 돌려준다(Trail 메뉴가 안내한다). */
+export type SwitchTrailResult =
+  | { ok: true; /** 합친 Trail에 있지만 로컬 캐시가 없어 검색되지 않는 논문의 제목(없으면 ID). */ missingPapers: string[] }
+  | { ok: false; reason: 'unavailable' | 'busy' | 'has-questions' | 'not-found' };
+
 export interface TrailChatStore {
   readonly messages: ChatMessage[];
   readonly ragStatus: RagStatus;
   readonly trailNodes: TrailNode[];
   readonly activePaperId: string;
+  /** 지금 Trail에 질문이 없고 답변 생성 중이 아니라서 이전 Trail로 합칠 수 있는지(D-6). */
+  readonly canMergeIntoPrevious: boolean;
   registerPaper: (payload: PaperPayload) => Promise<void>;
   askQuestion: (userPrompt: string) => Promise<void>;
   resetTrail: () => void;
+  /** 이전 Trail 목록(최근 갱신순, 지금 Trail 제외, 최대 8개). 저장소를 쓸 수 없으면 빈 목록이다. */
+  listPreviousTrails: () => Promise<TrailSummary[]>;
+  /** 이전 Trail로 합친다(D-6): 그 Trail의 대화로 이어지고 지금 읽는 논문은 잠정 노드로 붙는다. */
+  switchToTrail: (id: string) => Promise<SwitchTrailResult>;
 }
 
 /** 전송 범위 고지(docs/02 §2.9, D-13, D-14). 질문과 검색된 근거 문단이 서버로 전송된다. */
@@ -463,6 +475,74 @@ function createTrailChatStore(): TrailChatStore {
     }
   }
 
+  /** 이전 Trail 목록. 직전의 저장(예: 방금 누른 New Trail)이 끝난 뒤 읽는다. */
+  async function listPreviousTrails(): Promise<TrailSummary[]> {
+    if (!trailStore) return [];
+    if (!restoreSettled) await restored;
+    await writeChain;
+    return trailStore.listPrevious({ excludeId: conversationId, limit: 8 });
+  }
+
+  /**
+   * 이전 Trail로 합친다(D-6). 지금 Trail에 질문이 있거나 답변을 생성하는 중이면 하지 않는다.
+   * 지금 Trail(질문 없음)은 비어 있으면 지우고, 합친 Trail이 지금 Trail이 된다. 그 Trail의 서버 대화(conversationId)가 이어진다.
+   */
+  async function switchToTrail(id: string): Promise<SwitchTrailResult> {
+    if (!trailStore) return { ok: false, reason: 'unavailable' };
+    if (!restoreSettled) await restored;
+    const blocked = (): SwitchTrailResult | null =>
+      ragStatus !== 'IDLE' ? { ok: false, reason: 'busy' }
+      : !canMergeIntoPrevious(messages) ? { ok: false, reason: 'has-questions' }
+      : null;
+    const early = blocked();
+    if (early) return early;
+    if (id === conversationId) return { ok: false, reason: 'not-found' };
+
+    let record: TrailRecord | null;
+    let missing: string[];
+    try {
+      record = await trailStore.load(id);
+      if (!record) return { ok: false, reason: 'not-found' };
+      missing = await globalPaperCache.findMissingPaperIds(record.nodes.map((n) => n.paperId));
+    } catch (err) {
+      console.warn('[trailChatStore] 이전 Trail을 불러오지 못했습니다:', err);
+      return { ok: false, reason: 'not-found' };
+    }
+    // 불러오는 사이에 질문을 보냈거나 다른 Trail로 바뀌었을 수 있다.
+    const late = blocked();
+    if (late) return late;
+
+    const now = Date.now();
+    // 지금 Trail(질문 없음)은 이전 Trail보다 1ms 이르게 저장한다(resetTrail과 같은 이유).
+    const previous = snapshotRecord(now - 1);
+    const currentNode = ($state.snapshot(trailNodes) as TrailNode[]).find((n) => n.paperId === activePaperId);
+    const missingTitles = record.nodes.filter((n) => missing.includes(n.paperId)).map((n) => n.title || n.paperId);
+    const shown = missingTitles.slice(0, 3).join(', ') + (missingTitles.length > 3 ? ` 외 ${missingTitles.length - 3}편` : '');
+    messages = [
+      {
+        id: WELCOME_MESSAGE_ID,
+        role: 'bot',
+        content:
+          `이전 Trail로 돌아왔습니다. 지금 읽는 논문은 질문하면 이 Trail에 추가됩니다.\n${DISCLOSURE}` +
+          (missingTitles.length > 0
+            ? `\n※ ${missingTitles.length}편(${shown})은 로컬 캐시 보관 기간(${PAPER_CACHE_TTL_DAYS}일)이 지나 지워져 검색되지 않습니다. 해당 논문 페이지를 다시 열면 검색됩니다.`
+            : ''),
+      },
+      ...record.messages,
+    ];
+    trailNodes = nodesAfterMerge(record.nodes as TrailNode[], currentNode);
+    conversationId = record.id;
+    trailCreatedAt = record.createdAt;
+    turn = record.turn;
+    inFlight.clear();
+    skipRestore = true;
+    clearTimeout(saveTimer);
+    // 합친 Trail을 지금 Trail로 저장한다(갱신 시각이 가장 최근이 된다).
+    const next = snapshotRecord(now);
+    void enqueueWrite(() => trailStore.switchTo(previous, next));
+    return { ok: true, missingPapers: missingTitles };
+  }
+
   function resetTrail(): void {
     // 이전 Trail은 지우지 않고 마지막 상태로 저장해 이력에 남긴다(생성 중이던 답변은 제외). 질문·확정 논문이 없던 빈 Trail은 기록할 내용이 없어 지운다.
     // 이전 Trail 저장 시각은 새 Trail보다 1ms 이르게 둔다. 마지막으로 갱신된 레코드가 지금 Trail이라 같은 시각이면 어느 쪽인지 가려지지 않는다.
@@ -487,7 +567,7 @@ function createTrailChatStore(): TrailChatStore {
     if (trailStore && previous) {
       // 새 Trail도 빈 레코드로 저장한다. 이게 없으면 패널을 다시 열 때 이전 Trail이 되살아난다.
       const fresh = snapshotRecord(now);
-      void enqueueWrite(() => trailStore.startNew(previous, fresh));
+      void enqueueWrite(() => trailStore.switchTo(previous, fresh));
     }
   }
 
@@ -504,9 +584,14 @@ function createTrailChatStore(): TrailChatStore {
     get activePaperId() {
       return activePaperId;
     },
+    get canMergeIntoPrevious() {
+      return ragStatus === 'IDLE' && canMergeIntoPrevious(messages);
+    },
     registerPaper,
     askQuestion,
     resetTrail,
+    listPreviousTrails,
+    switchToTrail,
   };
 }
 

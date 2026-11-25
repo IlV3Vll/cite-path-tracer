@@ -24,6 +24,11 @@ export const idbTrailBackend: TrailBackend = {
     return out;
   },
 
+  async get(id: string) {
+    const db = await getDB();
+    return db.get(TRAIL_STORE, id);
+  },
+
   async delete(id: string) {
     const db = await getDB();
     await db.delete(TRAIL_STORE, id);

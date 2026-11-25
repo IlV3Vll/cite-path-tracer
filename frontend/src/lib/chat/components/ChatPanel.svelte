@@ -5,6 +5,7 @@
   import MessageList from './MessageList.svelte';
   import StatusBadge from './StatusBadge.svelte';
   import InputArea from './InputArea.svelte';
+  import TrailMenu from './TrailMenu.svelte';
   import ReferencePopover from './references/ReferencePopover.svelte';
   import { locateEvidenceInPage } from '../pageLocator.ts';
 
@@ -96,10 +97,8 @@
   <header class="panel-header">
     <div class="header-top">
       <div class="title-label">Active Trail Exploration</div>
-      <!-- 탐색 궤적 초기화 버튼 -->
-      <button class="reset-btn" onclick={() => trailChatStore.resetTrail()} title="새 탐색 세션 시작">
-        New Trail
-      </button>
+      <!-- 이전 Trail 목록과 새 Trail 시작 -->
+      <TrailMenu />
     </div>
 
     <!-- 3. 현재까지 밟아온 탐색 궤적(Trail Path) 렌더링 -->
@@ -169,18 +168,6 @@
     font-weight: 700;
     color: #64748b;
     text-transform: uppercase;
-  }
-  .reset-btn {
-    font-size: 10px;
-    padding: 2px 6px;
-    border: 1px solid #cbd5e1;
-    background: #f1f5f9;
-    border-radius: 4px;
-    cursor: pointer;
-    color: #475569;
-  }
-  .reset-btn:hover {
-    background: #e2e8f0;
   }
   .trail-breadcrumbs {
     display: flex;

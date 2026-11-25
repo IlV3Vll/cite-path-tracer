@@ -16,7 +16,7 @@ import { confirmedOnly } from "./trailMembership.ts";
  * - 저장하는 노드는 확정된 것뿐이다. 잠정 노드는 질문 없이 닫으면 Trail에서 빠지므로(D-6) 저장하지 않는다.
  * - "New Trail"을 눌러도 이전 Trail 레코드는 지우지 않는다(이력). 마지막으로 갱신된 레코드가 지금 Trail이다.
  *   새 Trail은 비어 있어도 빈 레코드로 저장해 둔다. 그래야 새 Trail을 연 뒤 패널을 닫았다 열어도 이전 Trail이 되살아나지 않는다.
- * - 이력 목록 화면, 병합, 오래된 Trail 자동 삭제는 아직 없다.
+ * - 이력 목록(Trail 메뉴)과 이전 Trail로 합치기는 chatStore가 이 저장소를 써서 한다. 오래된 Trail 자동 삭제는 아직 없다.
  *
  * 브라우저·Svelte에 의존하지 않는다(Node 테스트 러너가 그대로 불러올 수 있게 런타임 import는 순수 모듈뿐이다).
  */
@@ -131,11 +131,49 @@ export function trailRecordFromSession(session: StoredSession, now: number): Tra
   };
 }
 
+/** Trail 메뉴(이력 목록)에 보여 줄 요약. */
+export interface TrailSummary {
+  id: string;
+  updatedAt: number;
+  /** 첫 질문(공백을 하나로 줄이고 자른 것). 질문이 없으면 첫 논문 제목, 그것도 없으면 빈 문자열. */
+  title: string;
+  /** Trail에 확정된 논문 수. */
+  paperCount: number;
+  /** 첫 논문의 제목(없으면 ID). 논문이 없으면 빈 문자열. */
+  firstPaper: string;
+  questionCount: number;
+}
+
+export const SUMMARY_TITLE_CHARS = 80;
+
+/** 이력 목록용 요약. */
+export function summarizeTrail(record: TrailRecord): TrailSummary {
+  const questions = record.messages.filter((m) => m.role === "user");
+  const first = record.nodes[0];
+  const firstPaper = first ? (first.title?.trim() || first.paperId) : "";
+  const normalized = (questions[0]?.content ?? "").replace(/\s+/g, " ").trim();
+  const title = normalized
+    ? normalized.length > SUMMARY_TITLE_CHARS
+      ? `${normalized.slice(0, SUMMARY_TITLE_CHARS)}…`
+      : normalized
+    : firstPaper;
+  return {
+    id: record.id,
+    updatedAt: record.updatedAt,
+    title,
+    paperCount: record.nodes.length,
+    firstPaper,
+    questionCount: questions.length,
+  };
+}
+
 /** 저장소 접근 계층. IndexedDB 구현(`idbTrailBackend.ts`)과 테스트용 메모리 구현이 있다. */
 export interface TrailBackend {
   put(record: TrailRecord): Promise<void>;
   /** `updatedAt`이 큰 순으로 최대 `limit`건. 검증 전의 값이다. */
   latest(limit: number): Promise<unknown[]>;
+  /** id로 한 건. 검증 전의 값이다. 없으면 undefined. */
+  get(id: string): Promise<unknown | undefined>;
   delete(id: string): Promise<void>;
 }
 
@@ -158,14 +196,38 @@ export class TrailStore {
   }
 
   /**
-   * "New Trail": 이전 Trail을 마지막 상태로 이력에 남기고 새 Trail의 빈 레코드를 저장한다.
-   * 이전 Trail이 비어 있었다면(질문도 확정 논문도 없음) 남길 내용이 없으므로 그 레코드를 지운다.
-   * `fresh.updatedAt`이 `previous.updatedAt`보다 커야 새 Trail이 지금 Trail로 읽힌다.
+   * 지금 Trail을 바꾼다("New Trail"이면 `next`가 새 빈 레코드, 이전 Trail로 합치면 불러온 레코드).
+   * 이전 Trail은 마지막 상태로 이력에 남기고, 비어 있었다면(질문도 확정 논문도 없음) 남길 내용이 없으므로 그 레코드를 지운다.
+   * `next.updatedAt`이 `previous.updatedAt`보다 커야 `next`가 지금 Trail로 읽힌다.
    */
-  async startNew(previous: TrailRecord, fresh: TrailRecord): Promise<void> {
+  async switchTo(previous: TrailRecord, next: TrailRecord): Promise<void> {
+    if (previous.id === next.id) {
+      await this.backend.put(next);
+      return;
+    }
     if (isEmptyTrail(previous)) await this.backend.delete(previous.id);
     else await this.backend.put(previous);
-    await this.backend.put(fresh);
+    await this.backend.put(next);
+  }
+
+  /** id로 한 레코드를 읽는다. 없거나 손상되었으면 null이다. */
+  async load(id: string): Promise<TrailRecord | null> {
+    const raw = await this.backend.get(id);
+    return raw === undefined ? null : parseTrailRecord(raw);
+  }
+
+  /**
+   * 이전 Trail 목록(Trail 메뉴): 최근 갱신순, 지금 Trail(`excludeId`)과 비어 있는 레코드와 손상된 레코드는 뺀다.
+   * 빠지는 레코드를 감안해 조금 더 읽는다.
+   */
+  async listPrevious(options: { excludeId?: string; limit?: number } = {}): Promise<TrailSummary[]> {
+    const limit = options.limit ?? 8;
+    const raw = await this.backend.latest(limit + 4);
+    return raw
+      .map(parseTrailRecord)
+      .filter((r): r is TrailRecord => r !== null && r.id !== options.excludeId && !isEmptyTrail(r))
+      .slice(0, limit)
+      .map(summarizeTrail);
   }
 
   /**
@@ -202,6 +264,11 @@ export class MemoryTrailBackend implements TrailBackend {
       .sort((a, b) => b.updatedAt - a.updatedAt)
       .slice(0, limit)
       .map((r) => structuredClone(r));
+  }
+
+  async get(id: string): Promise<unknown | undefined> {
+    const record = this.records.get(id);
+    return record === undefined ? undefined : structuredClone(record);
   }
 
   async delete(id: string): Promise<void> {

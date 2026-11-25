@@ -8,7 +8,9 @@ import {
   buildTrailRecord,
   isEmptyTrail,
   parseTrailRecord,
+  summarizeTrail,
   trailRecordFromSession,
+  SUMMARY_TITLE_CHARS,
   type TrailRecord,
 } from "../src/lib/chat/trailStore.ts";
 
@@ -147,7 +149,7 @@ test("저장소: 새 Trail을 시작해도 이전 Trail은 이력에 남고, 새
   await store.save(record("old", 10));
   const previous = record("old", 99);
   const fresh = record("new", 100, false);
-  await store.startNew(previous, fresh);
+  await store.switchTo(previous, fresh);
   const active = await store.loadActive();
   assert.equal(active?.id, "new");
   assert.equal(isEmptyTrail(active!), true);
@@ -160,16 +162,16 @@ test("저장소: 비어 있던 Trail에서 새 Trail을 시작하면 빈 레코�
   const backend = new MemoryTrailBackend();
   const store = new TrailStore(backend);
   await store.save(record("e1", 10, false));
-  await store.startNew(record("e1", 50, false), record("e2", 51, false));
+  await store.switchTo(record("e1", 50, false), record("e2", 51, false));
   assert.deepEqual([...backend.records.keys()], ["e2"]);
-  await store.startNew(record("e2", 60, false), record("e3", 61, false));
+  await store.switchTo(record("e2", 60, false), record("e3", 61, false));
   assert.deepEqual([...backend.records.keys()], ["e3"]);
 });
 
 test("저장소: 새 Trail에서 질문한 뒤에는 그 Trail이 계속 지금 Trail이다", async () => {
   const backend = new MemoryTrailBackend();
   const store = new TrailStore(backend);
-  await store.startNew(record("old", 99), record("new", 100, false));
+  await store.switchTo(record("old", 99), record("new", 100, false));
   await store.save({ ...record("new", 150), turn: 2 });
   const active = await store.loadActive();
   assert.equal(active?.id, "new");
@@ -203,4 +205,78 @@ test("메모리 백엔드: 저장한 뒤 원본을 바꿔도 저장된 값은 �
   await store.save(r);
   r.messages.push({ id: "x", role: "user", content: "나중에 추가" });
   assert.equal((await store.loadActive())?.messages.length, 1);
+});
+
+test("요약: 첫 질문이 제목이고, 공백은 하나로 줄이며 길면 자른다", () => {
+  const r = build();
+  const sum = summarizeTrail(r);
+  assert.equal(sum.id, "c1");
+  assert.equal(sum.title, "주제가 뭐야?");
+  assert.equal(sum.paperCount, 1);
+  assert.equal(sum.firstPaper, "Attention");
+  assert.equal(sum.questionCount, 1);
+  assert.equal(sum.updatedAt, 200);
+  const long = summarizeTrail({ ...r, messages: [{ id: "user_1", role: "user", content: `  긴\n\n질문 ${"가".repeat(200)}` }] });
+  assert.ok(long.title.startsWith("긴 질문 가"));
+  assert.equal(long.title.length, SUMMARY_TITLE_CHARS + 1);
+  assert.ok(long.title.endsWith("…"));
+});
+
+test("요약: 질문이 없으면 첫 논문 제목, 제목이 없으면 논문 ID를 쓴다", () => {
+  const noQuestion = { ...record("a", 1), messages: [], nodes: [{ paperId: "p1", title: "  논문 제목  ", visitedAt: 1 }] };
+  assert.equal(summarizeTrail(noQuestion).title, "논문 제목");
+  const noTitle = { ...noQuestion, nodes: [{ paperId: "2401.00001", visitedAt: 1 }] };
+  assert.equal(summarizeTrail(noTitle).title, "2401.00001");
+  assert.equal(summarizeTrail(noTitle).firstPaper, "2401.00001");
+  assert.equal(summarizeTrail(record("e", 1, false)).title, "");
+});
+
+test("이전 Trail 목록: 최근 갱신순 8개, 지금 Trail·빈 레코드·손상된 레코드는 뺀다", async () => {
+  const backend = new MemoryTrailBackend();
+  const store = new TrailStore(backend);
+  for (let i = 1; i <= 12; i++) await store.save(record(`t${i}`, i * 10));
+  await store.save(record("empty", 500, false));
+  backend.records.set("bad", { ...record("bad", 400), version: 99 } as unknown as TrailRecord);
+  await store.save(record("current", 600));
+  const list = await store.listPrevious({ excludeId: "current" });
+  assert.equal(list.length, 8);
+  assert.deepEqual(list.map((s) => s.id), ["t12", "t11", "t10", "t9", "t8", "t7", "t6", "t5"]);
+  assert.deepEqual((await store.listPrevious({ excludeId: "current", limit: 3 })).map((s) => s.id), ["t12", "t11", "t10"]);
+});
+
+test("이전 Trail 목록: 저장된 것이 적으면 있는 만큼, 없으면 빈 목록", async () => {
+  const store = new TrailStore(new MemoryTrailBackend());
+  assert.deepEqual(await store.listPrevious(), []);
+  await store.save(record("a", 10));
+  assert.deepEqual((await store.listPrevious({ excludeId: "a" })).length, 0);
+  assert.deepEqual((await store.listPrevious()).map((s) => s.id), ["a"]);
+});
+
+test("불러오기: id로 한 레코드를 읽고, 없거나 손상되면 null", async () => {
+  const backend = new MemoryTrailBackend();
+  const store = new TrailStore(backend);
+  await store.save(record("a", 10));
+  backend.records.set("bad", { ...record("bad", 20), version: 99 } as unknown as TrailRecord);
+  assert.equal((await store.load("a"))?.id, "a");
+  assert.equal(await store.load("없음"), null);
+  assert.equal(await store.load("bad"), null);
+});
+
+test("지금 Trail 바꾸기: 이전 Trail로 합치면 그 레코드가 가장 최근이 되고, 질문 없던 지금 Trail은 지워진다", async () => {
+  const backend = new MemoryTrailBackend();
+  const store = new TrailStore(backend);
+  await store.save(record("old", 10));
+  await store.save(record("now", 50, false)); // 질문 없는 지금 Trail(빈 레코드)
+  const loaded = (await store.load("old"))!;
+  await store.switchTo(record("now", 99, false), { ...loaded, updatedAt: 100 });
+  assert.equal((await store.loadActive())?.id, "old");
+  assert.deepEqual([...backend.records.keys()], ["old"]);
+});
+
+test("지금 Trail 바꾸기: 같은 id로 바꾸면 그대로 저장만 한다(지우지 않는다)", async () => {
+  const backend = new MemoryTrailBackend();
+  const store = new TrailStore(backend);
+  await store.switchTo(record("a", 10, false), record("a", 20));
+  assert.deepEqual([...backend.records.keys()], ["a"]);
+  assert.equal(backend.records.get("a")?.updatedAt, 20);
 });
