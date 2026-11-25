@@ -10,13 +10,19 @@ import { chunkKey, type RetrievedContext } from '../retrieval/types';
 import type { ReferenceItem } from '../types';
 import { confirmedOnly, confirmNode, restartNodes, visitNode } from './trailMembership.ts';
 import {
-  buildSnapshot,
-  chromeSessionStorage,
+  chromeLegacySessionStorage,
   parseStoredSession,
   WELCOME_MESSAGE_ID,
   type StoredMessage,
   type StoredTrailNode,
 } from './chatSession.ts';
+import {
+  buildTrailRecord,
+  TrailStore,
+  trailRecordFromSession,
+  type TrailRecord,
+} from './trailStore.ts';
+import { idbTrailBackend } from './idbTrailBackend';
 
 export type RagStatus = 'IDLE' | 'PLANNING' | 'LOCAL_SEARCH' | 'GENERATING';
 
@@ -91,51 +97,85 @@ function createTrailChatStore(): TrailChatStore {
   let conversationId: string = crypto.randomUUID();
   let turn = 0;
 
-  // ── 대화 기록의 로컬 저장·복원. 이 기기의 chrome.storage.local에만 저장하고 서버로 보내지 않는다(chatSession.ts).
-  const storage = chromeSessionStorage();
+  // ── 대화 기록의 로컬 저장·복원. 이 기기의 IndexedDB `trails` 스토어에만 저장하고 서버로 보내지 않는다(trailStore.ts).
+  const trailStore = typeof indexedDB === 'undefined' ? null : new TrailStore(idbTrailBackend);
+  /** 예전 단일 세션(chrome.storage.local). 첫 실행 때 Trail 저장소로 옮기는 데만 쓴다. */
+  const legacyStorage = chromeLegacySessionStorage();
+  /** 이 Trail을 처음 만든 시각. 복원하면 저장된 값을 이어받는다. */
+  let trailCreatedAt = Date.now();
   /** 지금 생성 중인 봇 메시지. 미완성이라 저장하지 않는다. */
   const inFlight = new Set<string>();
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
   let restoreSettled = false;
   /** 복원이 끝나기 전에 사용자가 새 Trail을 시작하면 복원이 그 초기화를 덮어쓰지 않게 한다. */
   let skipRestore = false;
+  /** 저장 요청을 만든 순서대로 실행한다(이전 Trail 저장과 새 Trail 시작 기록의 순서가 뒤바뀌지 않게). 한 건이 실패해도 다음 건은 실행한다. */
+  let writeChain: Promise<void> = Promise.resolve();
+
+  function enqueueWrite(task: () => Promise<void>): Promise<void> {
+    writeChain = writeChain.then(task).catch((err) => {
+      console.warn('[trailChatStore] Trail 저장 실패:', err);
+    });
+    return writeChain;
+  }
+
+  /** 지금 상태를 저장 레코드로 만든다. 반응형 상태를 이 시점의 순수 값으로 복사하므로 이후에 상태가 바뀌어도 영향이 없다. */
+  function snapshotRecord(now: number): TrailRecord {
+    return buildTrailRecord({
+      conversationId,
+      turn,
+      messages: $state.snapshot(messages) as StoredMessage[],
+      trailNodes: $state.snapshot(trailNodes) as StoredTrailNode[],
+      excludeIds: inFlight,
+      createdAt: trailCreatedAt,
+      now,
+    });
+  }
 
   async function persistNow(): Promise<void> {
     clearTimeout(saveTimer);
-    if (!storage) return;
-    try {
-      const snapshot = buildSnapshot({
-        conversationId,
-        turn,
-        messages: $state.snapshot(messages) as StoredMessage[],
-        trailNodes: $state.snapshot(trailNodes) as StoredTrailNode[],
-        excludeIds: inFlight,
-        now: Date.now(),
-      });
-      if (snapshot) await storage.save(snapshot);
-      else await storage.clear();
-    } catch (err) {
-      console.warn('[trailChatStore] 대화 기록 저장 실패:', err);
-    }
+    if (!trailStore) return;
+    const record = snapshotRecord(Date.now());
+    await enqueueWrite(() => trailStore.save(record));
   }
 
   function persistSoon(): void {
-    if (!storage) return;
+    if (!trailStore) return;
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => void persistNow(), 300);
   }
 
-  /** 시작할 때 한 번 저장된 대화를 불러온다. 그 사이 이미 쌓인 상태가 있으면 덮어쓰지 않는다. */
-  const restored: Promise<void> = (async () => {
-    if (!storage) return;
+  /**
+   * Trail 저장소가 비어 있을 때 한 번, 예전 단일 세션(chrome.storage.local)을 Trail 레코드로 옮긴다.
+   * 저장에 성공한 뒤에만 예전 값을 지운다. 저장에 실패하면 예전 값을 그대로 두고 이번에는 메모리로만 복원한다.
+   */
+  async function migrateLegacySession(store: TrailStore): Promise<TrailRecord | null> {
+    if (!legacyStorage) return null;
+    const session = parseStoredSession(await legacyStorage.load());
+    if (!session) return null;
+    const record = trailRecordFromSession(session, Date.now());
     try {
-      const stored = parseStoredSession(await storage.load());
-      if (!stored || skipRestore || messages.length > 1 || trailNodes.length > 0) return;
-      conversationId = stored.conversationId;
-      turn = stored.turn;
-      messages = [messages[0], ...stored.messages];
-      // 질문 없이 닫힌 논문(잠정 노드)은 Trail에 되살리지 않는다. 논문 캐시는 그대로 남아 있다.
-      trailNodes = confirmedOnly(stored.trailNodes);
+      await store.save(record);
+      await legacyStorage.clear();
+    } catch (err) {
+      console.warn('[trailChatStore] 예전 대화 기록을 Trail 저장소로 옮기지 못했습니다:', err);
+    }
+    return record;
+  }
+
+  /** 시작할 때 한 번 마지막 Trail을 불러온다. 그 사이 이미 쌓인 상태가 있으면 덮어쓰지 않는다. */
+  const restored: Promise<void> = (async () => {
+    if (!trailStore) return;
+    try {
+      let record = await trailStore.loadActive();
+      if (!record && (await trailStore.isEmpty())) record = await migrateLegacySession(trailStore);
+      if (!record || skipRestore || messages.length > 1 || trailNodes.length > 0) return;
+      conversationId = record.id;
+      trailCreatedAt = record.createdAt;
+      turn = record.turn;
+      messages = [messages[0], ...record.messages];
+      // 저장된 노드는 확정된 것뿐이다. 질문 없이 닫힌 논문은 Trail에 되살리지 않는다(논문 캐시는 그대로 남아 있다).
+      trailNodes = record.nodes;
     } catch (err) {
       console.warn('[trailChatStore] 대화 기록 복원 실패:', err);
     }
@@ -424,6 +464,10 @@ function createTrailChatStore(): TrailChatStore {
   }
 
   function resetTrail(): void {
+    // 이전 Trail은 지우지 않고 마지막 상태로 저장해 이력에 남긴다(생성 중이던 답변은 제외). 질문·확정 논문이 없던 빈 Trail은 기록할 내용이 없어 지운다.
+    // 이전 Trail 저장 시각은 새 Trail보다 1ms 이르게 둔다. 마지막으로 갱신된 레코드가 지금 Trail이라 같은 시각이면 어느 쪽인지 가려지지 않는다.
+    const now = Date.now();
+    const previous = trailStore ? snapshotRecord(now - 1) : null;
     messages = [
       {
         id: WELCOME_MESSAGE_ID,
@@ -434,11 +478,17 @@ function createTrailChatStore(): TrailChatStore {
     // 지금 읽는 논문은 새 Trail에도 남긴다(잠정). 비우면 논문 페이지가 다시 등록되지 않아 다음 질문이 빈 Trail을 검색한다.
     trailNodes = restartNodes($state.snapshot(trailNodes) as TrailNode[], activePaperId);
     conversationId = crypto.randomUUID();
+    trailCreatedAt = now;
     turn = 0;
     ragStatus = 'IDLE';
     inFlight.clear();
     skipRestore = true;
-    void persistNow(); // 비어 있으면 저장된 대화도 지운다
+    clearTimeout(saveTimer);
+    if (trailStore && previous) {
+      // 새 Trail도 빈 레코드로 저장한다. 이게 없으면 패널을 다시 열 때 이전 Trail이 되살아난다.
+      const fresh = snapshotRecord(now);
+      void enqueueWrite(() => trailStore.startNew(previous, fresh));
+    }
   }
 
   return {

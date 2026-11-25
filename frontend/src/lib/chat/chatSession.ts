@@ -1,9 +1,10 @@
 import { isHttpUrl, MAX_EVIDENCE_REFERENCES, type EvidenceItem, type EvidenceReference } from "../retrieval/evidence.ts";
 
 /*
- * 대화 기록의 로컬 저장·복원(사이드패널을 닫았다 열어도 대화가 남도록).
- * 이 기기의 `chrome.storage.local`에만 저장하며 서버로 보내지 않는다(전송 범위·보존 정책 변경 없음).
- * 지금의 단일 Trail 모델을 그대로 저장하는 임시 형태이고, D-6의 `trails` 저장소(IndexedDB DB v4)가 구현되면 그쪽으로 옮긴다.
+ * 대화 기록의 직렬화 형식과 검증(메시지·근거·Trail 노드). 저장 위치는 Trail 저장소(trailStore.ts, IndexedDB `trails`)이고
+ * 이 파일의 `StoredSession`은 예전 단일 세션 형식이다. 예전 세션은 `chrome.storage.local`에 있었고,
+ * 첫 실행 때 Trail 저장소로 한 번 옮긴다(chatStore.svelte.ts). 그 용도로 읽기·삭제만 남겼다.
+ * 이 기기에만 저장하며 서버로 보내지 않는다(전송 범위·보존 정책 변경 없음).
  *
  * 저장된 값은 신뢰하지 않는 입력이다: 모양이 틀리면 버려 화면이 깨지지 않게 한다.
  * 브라우저·Svelte에 의존하지 않는다(Node 테스트 러너가 그대로 불러올 수 있게 런타임 import 없음).
@@ -49,10 +50,9 @@ export interface StoredSession {
   savedAt: number;
 }
 
-/** 저장 위치를 감싼 경계. 테스트에서 가짜로 바꾼다. */
-export interface SessionStorage {
+/** 예전 단일 세션 저장 위치(읽기·삭제만, 이관용). 테스트에서 가짜로 바꾼다. */
+export interface LegacySessionStorage {
   load(): Promise<unknown>;
-  save(session: StoredSession): Promise<void>;
   clear(): Promise<void>;
 }
 
@@ -181,13 +181,13 @@ export interface SnapshotInput {
 export const WELCOME_MESSAGE_ID = "welcome";
 
 /**
- * 저장할 세션을 만든다. 환영 메시지와 `excludeIds`는 뺀다. 저장할 것이 없으면(메시지도 Trail도 없음) null이다.
+ * 저장할 세션을 만든다. 환영 메시지와 `excludeIds`는 뺀다. 저장할 것이 없으면(메시지도 확정 노드도 없음) null이다.
  * 메시지가 상한을 넘으면 오래된 것부터 버린다.
  */
 export function buildSnapshot(input: SnapshotInput): StoredSession | null {
   const exclude = input.excludeIds ?? new Set<string>();
   let messages = input.messages.filter((m) => m.id !== WELCOME_MESSAGE_ID && !exclude.has(m.id));
-  // 잠정 노드는 복원할 때 버려지므로 저장할 가치가 없다. 메시지도 확정 노드도 없으면 저장하지 않는다(저장된 대화는 지운다).
+  // 잠정 노드는 복원할 때 버려지므로 저장할 가치가 없다. 메시지도 확정 노드도 없으면 저장할 것이 없다.
   if (messages.length === 0 && input.trailNodes.every((n) => n.tentative)) return null;
   if (messages.length > MAX_STORED_MESSAGES) messages = messages.slice(-MAX_STORED_MESSAGES);
 
@@ -207,16 +207,13 @@ export function buildSnapshot(input: SnapshotInput): StoredSession | null {
   return session;
 }
 
-/** 확장 환경의 `chrome.storage.local` 저장소. 확장 밖(테스트, 일반 페이지)에서는 null이라 저장·복원을 건너뛴다. */
-export function chromeSessionStorage(): SessionStorage | null {
+/** 예전 단일 세션이 있던 `chrome.storage.local`. 확장 밖(테스트, 일반 페이지)에서는 null이라 이관을 건너뛴다. */
+export function chromeLegacySessionStorage(): LegacySessionStorage | null {
   if (typeof chrome === "undefined" || !chrome.storage?.local) return null;
   const area = chrome.storage.local;
   return {
     async load() {
       return (await area.get(SESSION_STORAGE_KEY))[SESSION_STORAGE_KEY];
-    },
-    async save(session) {
-      await area.set({ [SESSION_STORAGE_KEY]: session });
     },
     async clear() {
       await area.remove(SESSION_STORAGE_KEY);
