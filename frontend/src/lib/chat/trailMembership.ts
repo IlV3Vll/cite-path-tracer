@@ -47,6 +47,15 @@ export function confirmNode<T extends MembershipNode>(
   return { nodes: next, newlyConfirmed };
 }
 
+/**
+ * "New Trail"로 새 탐색을 시작할 때의 노드 목록. 지금 읽는 논문은 새 Trail에도 들어가야 하므로(논문 페이지는 그대로 열려 있고
+ * 다시 등록되지 않는다) 잠정 노드로 남기고, 나머지는 비운다. 첫 질문이 이 논문을 확정한다.
+ */
+export function restartNodes<T extends MembershipNode>(nodes: readonly T[], activePaperId: string): T[] {
+  const current = nodes.find((n) => n.paperId === activePaperId);
+  return current ? [{ ...current, tentative: true }] : [];
+}
+
 /** 저장된 노드 중 확정된 것만 남긴다(세션 복원용). */
 export function confirmedOnly<T extends MembershipNode>(nodes: readonly T[]): T[] {
   return nodes.filter((n) => !n.tentative);

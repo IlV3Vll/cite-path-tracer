@@ -187,7 +187,8 @@ export const WELCOME_MESSAGE_ID = "welcome";
 export function buildSnapshot(input: SnapshotInput): StoredSession | null {
   const exclude = input.excludeIds ?? new Set<string>();
   let messages = input.messages.filter((m) => m.id !== WELCOME_MESSAGE_ID && !exclude.has(m.id));
-  if (messages.length === 0 && input.trailNodes.length === 0) return null;
+  // 잠정 노드는 복원할 때 버려지므로 저장할 가치가 없다. 메시지도 확정 노드도 없으면 저장하지 않는다(저장된 대화는 지운다).
+  if (messages.length === 0 && input.trailNodes.every((n) => n.tentative)) return null;
   if (messages.length > MAX_STORED_MESSAGES) messages = messages.slice(-MAX_STORED_MESSAGES);
 
   const make = (list: StoredMessage[]): StoredSession => ({
