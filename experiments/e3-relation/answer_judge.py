@@ -27,12 +27,12 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parents[1] / "server"))
-from answer_run import INPUTS, RUNS, payload_hash  # noqa: E402
+from answer_run import INPUTS, RUNS, WORK, payload_hash  # noqa: E402
 from answer_score import STRATA, fmt, gold_groups, mean, sign_test, load, score_all  # noqa: E402
 from app.prompt import format_evidence  # noqa: E402
 from app.schemas import ChatRequest  # noqa: E402
 
-JUDGE = HERE / ".work" / "judge"
+JUDGE = WORK / "judge"
 OUT_DIR = JUDGE / "out"
 POINTS = HERE / "required_points_draft.json"
 SEED = 20261121
@@ -94,9 +94,13 @@ def render_item(item_id: str, qid: str, payload: dict, points: list[str], answer
     return "\n".join(lines)
 
 
-def legend(payloads) -> str:
+def legend(payloads, pmap: dict[str, str] | None = None) -> str:
+    """pmap: 입력의 paperId가 arXiv ID로 바뀐 경우(`meta.paperIdMap`, 논문 키 → ID). 범례에 ID, 논문 키, 이름을 함께 적는다
+    (필수 요점 문구가 논문 키 약어를 쓰므로 채점자가 연결할 수 있어야 한다)."""
+    inv = {v: k for k, v in (pmap or {}).items()}
     keys = sorted({e["paperId"] for p in payloads for e in p["evidence"]})
-    return "[논문 범례] " + "; ".join(f"{k} = {PAPER_NAMES.get(k, k)}" for k in keys)
+    return "[논문 범례] " + "; ".join(
+        f"{k} = " + (f"{inv[k]} = " if k in inv else "") + PAPER_NAMES.get(inv.get(k, k), k) for k in keys)
 
 
 def pick_sample(first, rng):
@@ -120,6 +124,7 @@ def cmd_packets(args) -> int:
     runs = [json.loads(l) for l in RUNS.read_text(encoding="utf-8").splitlines() if l.strip()]
     first, by_hash = unique_answers(data, runs)
     points = load_points()
+    pmap = (data.get("meta") or {}).get("paperIdMap")
     rng = random.Random(SEED)
     JUDGE.mkdir(parents=True, exist_ok=True)
 
@@ -142,13 +147,13 @@ def cmd_packets(args) -> int:
     batches = [groups[i:i + args.groups_per_batch] for i in range(0, len(groups), args.groups_per_batch)]
     sizes = []
     for bi, batch in enumerate(batches, 1):
-        body = [INSTRUCTIONS, legend([g[1]["payload"] for g in batch]), ""]
+        body = [INSTRUCTIONS, legend([g[1]["payload"] for g in batch], pmap), ""]
         body += [render_item(f"G{n:03d}", it["id"], it["payload"], points[it["id"]]["points"], ans) + "\n" for n, it, ans in batch]
         text = "\n".join(body)
         (JUDGE / f"batch_{bi:02d}.txt").write_text(text, encoding="utf-8")
         sizes.append(len(text))
 
-    sample = pick_sample(first, rng)
+    sample = [] if args.no_sample else pick_sample(first, rng)
     sample_key, sheet, rc_items = [], [], []
     rc_order = list(range(len(sample)))
     us_order = list(range(len(sample)))
@@ -167,10 +172,18 @@ def cmd_packets(args) -> int:
                            "recheck_id": next(f"{r[0]}.1" for r in rc_items if r[1] == idx),
                            "user_id": f"U{us_order.index(idx) + 1:02d}.1"})
     all_hashes = [first[h]["payload"] for _, h, _ in sample]
-    (JUDGE / "recheck.txt").write_text("\n".join([INSTRUCTIONS, legend(all_hashes), ""] + [t + "\n" for _, _, t in rc_items]), encoding="utf-8")
+    if args.no_sample:  # KI-35처럼 표본 재채점·사용자 표본이 필요 없는 측정
+        key = {"instructions_sha": INSTRUCTIONS_SHA, "seed": SEED, "inputs_sha": next(iter(runs))["inputs_sha"], "groups": key_groups, "sample": []}
+        (JUDGE / "key.json").write_text(json.dumps(key, ensure_ascii=False, indent=1), encoding="utf-8")
+        n_ans = sum(len(g[2]) for g in groups)
+        print(f"항목(고유 입력) {len(groups)}개, 채점 대상 답변 {n_ans}개 → 묶음 {len(batches)}개 (묶음당 {args.groups_per_batch}항목). 표본 없음(--no-sample). 채점 지시문 sha {INSTRUCTIONS_SHA}")
+        print(f"묶음 글자 수: 최소 {min(sizes)}, 중앙값 {sorted(sizes)[len(sizes)//2]}, 최대 {max(sizes)}")
+        print(f"출력 위치: {JUDGE}")
+        return 0
+    (JUDGE / "recheck.txt").write_text("\n".join([INSTRUCTIONS, legend(all_hashes, pmap), ""] + [t + "\n" for _, _, t in rc_items]), encoding="utf-8")
     (JUDGE / "user_sample.md").write_text(
         "# 사용자 채점 표본 (24개, 조건 숨김)\n\n채점 기준은 아래 지시문과 같습니다. 결과는 `user_grades_template.json`을 채워 `.work/judge/user_grades.json`으로 저장합니다.\n\n```\n"
-        + INSTRUCTIONS + "```\n\n" + legend(all_hashes) + "\n\n" + "\n\n".join(sheet) + "\n", encoding="utf-8")
+        + INSTRUCTIONS + "```\n\n" + legend(all_hashes, pmap) + "\n\n" + "\n\n".join(sheet) + "\n", encoding="utf-8")
     template = [{"id": s["user_id"], "points": [None] * len(points[s["qid"]]["points"]), "unsupported": None,
                  "misattribution": None, "states_insufficient": None} for s in sorted(sample_key, key=lambda s: s["user_id"])]
     (JUDGE / "user_grades_template.json").write_text(json.dumps(template, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -293,6 +306,7 @@ def cmd_retry(args) -> int:
     runs = [json.loads(l) for l in RUNS.read_text(encoding="utf-8").splitlines() if l.strip()]
     first, by_hash = unique_answers(data, runs)
     points = load_points()
+    pmap = (data.get("meta") or {}).get("paperIdMap")
     missing = []     # (gid, group, [(aid, text)])
     for gid, g in sorted(key["groups"].items()):
         todo = [(aid, by_hash[g["hash"]][rep]["content"]) for aid, rep in sorted(g["answers"].items()) if aid not in graded]
@@ -308,7 +322,7 @@ def cmd_retry(args) -> int:
         return 0
     batches = [missing[i:i + args.groups_per_batch] for i in range(0, len(missing), args.groups_per_batch)]
     for bi, batch in enumerate(batches, 1):
-        body = [INSTRUCTIONS, legend([first[g["hash"]]["payload"] for _, g, _ in batch]), ""]
+        body = [INSTRUCTIONS, legend([first[g["hash"]]["payload"] for _, g, _ in batch], pmap), ""]
         body += [render_item(gid, first[g["hash"]]["id"], first[g["hash"]]["payload"], points[g["id"]]["points"], todo) + "\n" for gid, g, todo in batch]
         (RETRY / f"retry_{bi:02d}.txt").write_text("\n".join(body), encoding="utf-8")
     print(f"빠진 답변 {n_ans}개, 항목 {len(missing)}개 → {len(batches)}개 묶음({RETRY}). 지시문 sha {INSTRUCTIONS_SHA}")
@@ -426,7 +440,7 @@ def cmd_report(args) -> int:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    p = sub.add_parser("packets"); p.add_argument("--groups-per-batch", type=int, default=GROUPS_PER_BATCH); p.set_defaults(fn=cmd_packets)
+    p = sub.add_parser("packets"); p.add_argument("--groups-per-batch", type=int, default=GROUPS_PER_BATCH); p.add_argument("--no-sample", action="store_true", help="재채점·사용자 표본을 만들지 않는다(KI-35)"); p.set_defaults(fn=cmd_packets)
     sub.add_parser("parse").set_defaults(fn=cmd_parse)
     p = sub.add_parser("retry"); p.add_argument("--groups-per-batch", type=int, default=GROUPS_PER_BATCH); p.set_defaults(fn=cmd_retry)
     sub.add_parser("report").set_defaults(fn=cmd_report)
