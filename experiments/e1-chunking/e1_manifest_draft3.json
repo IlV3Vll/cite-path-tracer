@@ -1,0 +1,801 @@
+{
+ "version": "e1-rq1-draft-3a",
+ "status": "초안 3: 사용자 검토 대기(확정 아님). 본 문항 28개, RQ2 보강 후보 2(12문항) / 3a: E1-ZSR-5 캡션 키 span 추가(측정 후 수정, 결과 불변)",
+ "note": "논문 본문 발췌(gold text, key_spans)는 저장소 정책(논문 본문은 저장소에 두지 않는다)에 따라 올리지 않는다. 전체 파일은 로컬(.work_e1/)에서 관리한다.",
+ "corpus": [
+  "CoT 2201.11903",
+  "ZSR 2205.11916",
+  "Demo 2202.12837",
+  "SC 2203.11171",
+  "STaR 2203.14465"
+ ],
+ "arms": [
+  {
+   "id": "S",
+   "chunking": "제품 chunker 결과(문단·표 단위, 공백 정리 후 50자 이상), 본문만 임베딩",
+   "status": "DECIDED(제품 기준)"
+  },
+  {
+   "id": "F400",
+   "chunking": "고정 길이 400자, 겹침 100자(문서 전체 텍스트를 구조와 무관하게 자름)",
+   "status": "사용자 합의(2026-11-22)"
+  },
+  {
+   "id": "F600",
+   "chunking": "고정 길이 600자, 겹침 150자(길이 맞춤 대조군: 구조 기반 chunk의 중앙 550자·평균 653자)",
+   "status": "사용자 승인(2026-11-22)"
+  },
+  {
+   "id": "SH",
+   "chunking": "S와 같되 섹션 제목을 접두로 붙여 임베딩",
+   "status": "사용자 승인(2026-11-22), 보조 분석용"
+  }
+ ],
+ "scoring": {
+  "tokenization": "소문자, 토큰 = [a-z0-9]+ 또는 기호 ✓ ✗ (구두점 무시)",
+  "coverage": "키 span의 연속 n-gram(n=min(4, 토큰 수)) 중 검색된 텍스트의 합집합에 있는 비율",
+  "key_span_hit": "coverage >= 0.8",
+  "gold_span_hit": "그 gold span의 키 span이 모두 hit",
+  "question_hit": "gold_rule=any이면 gold span 중 하나가 hit, all이면 모든 gold span이 hit",
+  "primary_comparison": "글자 예산 B=3,000자(고유 글자 수, 겹치는 구간은 한 번만 셈), 순위대로 chunk를 담아 예산을 채움",
+  "secondary_comparisons": [
+   "동일 k=5(제품 기준, 전달 글자 수를 함께 보고)",
+   "후보 풀을 5편 전체로 확대(방해 논문 포함)"
+  ],
+  "null_check": "무작위 상위 5 chunk에서 키 span coverage>=0.8 비율: 구조 5.0%, 고정 2.5% (초안 1의 토큰 recall>=0.5는 69%/59%)",
+  "key_span_validity": "토큰 4개 이상, 정답 위치 밖 chunk에서 coverage>=0.8 일치 없음(합법적 중복은 표시하고 해석 때 확인). 검사기: validate_key_spans.py"
+ },
+ "questions": [
+  {
+   "id": "E1-CoT-1",
+   "paper": "CoT",
+   "category": "list_enum",
+   "gold_rule": "all",
+   "gold_spans": [
+    {
+     "paper": "CoT",
+     "unit_type": "list",
+     "section_hint": "2 Chain-of-Thought Prompting",
+     "n_key_spans": 4
+    }
+   ]
+  },
+  {
+   "id": "E1-CoT-2",
+   "paper": "CoT",
+   "category": "section_scoped",
+   "gold_rule": "any",
+   "gold_spans": [
+    {
+     "paper": "CoT",
+     "unit_type": "paragraph",
+     "section_hint": "3.2 Results",
+     "n_key_spans": 1
+    }
+   ]
+  },
+  {
+   "id": "E1-CoT-3",
+   "paper": "CoT",
+   "category": "paragraph_unit",
+   "gold_rule": "any",
+   "gold_spans": [
+    {
+     "paper": "CoT",
+     "unit_type": "paragraph",
+     "section_hint": "4 Commonsense Reasoning",
+     "n_key_spans": 2
+    }
+   ]
+  },
+  {
+   "id": "E1-CoT-4",
+   "paper": "CoT",
+   "category": "section_scoped",
+   "gold_rule": "any",
+   "gold_spans": [
+    {
+     "paper": "CoT",
+     "unit_type": "paragraph",
+     "section_hint": "Appendix A.3 Will chain-of-thought prompting improve performance for my task of interest?",
+     "n_key_spans": 1
+    }
+   ]
+  },
+  {
+   "id": "E1-ZSR-1",
+   "paper": "ZSR",
+   "category": "section_scoped",
+   "gold_rule": "any",
+   "gold_spans": [
+    {
+     "paper": "ZSR",
+     "unit_type": "paragraph",
+     "section_hint": "4.1 Results > Error Analysis",
+     "n_key_spans": 3
+    }
+   ]
+  },
+  {
+   "id": "E1-ZSR-2",
+   "paper": "ZSR",
+   "category": "table_struct",
+   "gold_rule": "any",
+   "gold_spans": [
+    {
+     "paper": "ZSR",
+     "unit_type": "table",
+     "section_hint": "4.1 Results > Table 4",
+     "n_key_spans": 4
+    }
+   ]
+  },
+  {
+   "id": "E1-ZSR-3",
+   "paper": "ZSR",
+   "category": "paragraph_unit",
+   "gold_rule": "any",
+   "gold_spans": [
+    {
+     "paper": "ZSR",
+     "unit_type": "paragraph",
+     "section_hint": "Appendix A.4 Implementation details",
+     "n_key_spans": 2
+    }
+   ]
+  },
+  {
+   "id": "E1-ZSR-4",
+   "paper": "ZSR",
+   "category": "table_struct",
+   "gold_rule": "any",
+   "gold_spans": [
+    {
+     "paper": "ZSR",
+     "unit_type": "table",
+     "section_hint": "4.1 Results > Table 2",
+     "n_key_spans": 3
+    }
+   ]
+  },
+  {
+   "id": "E1-Demo-1",
+   "paper": "Demo",
+   "category": "list_enum",
+   "gold_rule": "all",
+   "gold_spans": [
+    {
+     "paper": "Demo",
+     "unit_type": "list",
+     "section_hint": "5 Why does In-Context Learning work?",
+     "n_key_spans": 4
+    }
+   ]
+  },
+  {
+   "id": "E1-Demo-2",
+   "paper": "Demo",
+   "category": "section_scoped",
+   "gold_rule": "all",
+   "gold_spans": [
+    {
+     "paper": "Demo",
+     "unit_type": "paragraph",
+     "section_hint": "5.2 Impact of the label space > Results.",
+     "n_key_spans": 1
+    },
+    {
+     "paper": "Demo",
+     "unit_type": "paragraph",
+     "section_hint": "5.2 Impact of the label space > Results.",
+     "n_key_spans": 2
+    }
+   ]
+  },
+  {
+   "id": "E1-Demo-3",
+   "paper": "Demo",
+   "category": "table_struct",
+   "gold_rule": "any",
+   "gold_spans": [
+    {
+     "paper": "Demo",
+     "unit_type": "table",
+     "section_hint": "2 Related Work > Table 1",
+     "n_key_spans": 3
+    }
+   ]
+  },
+  {
+   "id": "E1-Demo-4",
+   "paper": "Demo",
+   "category": "paragraph_unit",
+   "gold_rule": "any",
+   "gold_spans": [
+    {
+     "paper": "Demo",
+     "unit_type": "paragraph",
+     "section_hint": "Appendix C.3 More variants of the demonstrations",
+     "n_key_spans": 1
+    }
+   ]
+  },
+  {
+   "id": "E1-SC-1",
+   "paper": "SC",
+   "category": "table_struct",
+   "gold_rule": "any",
+   "gold_spans": [
+    {
+     "paper": "SC",
+     "unit_type": "table",
+     "section_hint": "2 Self-Consistency over Diverse Reasoning Paths > Table 1",
+     "n_key_spans": 4
+    }
+   ]
+  },
+  {
+   "id": "E1-SC-2",
+   "paper": "SC",
+   "category": "section_scoped",
+   "gold_rule": "any",
+   "gold_spans": [
+    {
+     "paper": "SC",
+     "unit_type": "paragraph",
+     "section_hint": "3.4 Compare to other existing approaches > Comparison to Beam Search",
+     "n_key_spans": 1
+    }
+   ]
+  },
+  {
+   "id": "E1-SC-3",
+   "paper": "SC",
+   "category": "paragraph_unit",
+   "gold_rule": "any",
+   "gold_spans": [
+    {
+     "paper": "SC",
+     "unit_type": "paragraph",
+     "section_hint": "3.5 Additional Studies > Self-Consistency Improves Robustness to Imperfect Prompts",
+     "n_key_spans": 2
+    }
+   ]
+  },
+  {
+   "id": "E1-SC-4",
+   "paper": "SC",
+   "category": "section_scoped",
+   "gold_rule": "any",
+   "gold_spans": [
+    {
+     "paper": "SC",
+     "unit_type": "paragraph",
+     "section_hint": "Appendix A.1.3 Compared to model ensembles",
+     "n_key_spans": 3
+    }
+   ]
+  },
+  {
+   "id": "E1-STaR-1",
+   "paper": "STaR",
+   "category": "paragraph_unit",
+   "gold_rule": "any",
+   "gold_spans": [
+    {
+     "paper": "STaR",
+     "unit_type": "paragraph",
+     "section_hint": "4.1 Experimental Protocol",
+     "n_key_spans": 2
+    }
+   ]
+  },
+  {
+   "id": "E1-STaR-2",
+   "paper": "STaR",
+   "category": "table_struct",
+   "gold_rule": "any",
+   "gold_spans": [
+    {
+     "paper": "STaR",
+     "unit_type": "table",
+     "section_hint": "4.4 Natural Language Reasoning: Commonsense Question Answering > Table 1",
+     "n_key_spans": 3
+    }
+   ]
+  },
+  {
+   "id": "E1-STaR-3",
+   "paper": "STaR",
+   "category": "section_scoped",
+   "gold_rule": "all",
+   "gold_spans": [
+    {
+     "paper": "STaR",
+     "unit_type": "paragraph",
+     "section_hint": "4.4 Natural Language Reasoning: Commonsense Question Answering > Human Evaluation",
+     "n_key_spans": 3
+    },
+    {
+     "paper": "STaR",
+     "unit_type": "paragraph",
+     "section_hint": "4.4 Natural Language Reasoning: Commonsense Question Answering > Human Evaluation",
+     "n_key_spans": 1
+    }
+   ]
+  },
+  {
+   "id": "E1-STaR-4",
+   "paper": "STaR",
+   "category": "paragraph_unit",
+   "gold_rule": "any",
+   "gold_spans": [
+    {
+     "paper": "STaR",
+     "unit_type": "paragraph",
+     "section_hint": "6 Conclusion",
+     "n_key_spans": 2
+    }
+   ]
+  },
+  {
+   "id": "E1-CoT-5",
+   "paper": "CoT",
+   "category": "list_enum",
+   "gold_rule": "all",
+   "gold_spans": [
+    {
+     "paper": "CoT",
+     "unit_type": "list",
+     "section_hint": "Appendix A.2 What is the role of prompt engineering?",
+     "n_key_spans": 6
+    }
+   ]
+  },
+  {
+   "id": "E1-SC-5",
+   "paper": "SC",
+   "category": "list_enum",
+   "gold_rule": "all",
+   "gold_spans": [
+    {
+     "paper": "SC",
+     "unit_type": "list",
+     "section_hint": "3.1 Experiment setup > Language models and prompts.",
+     "n_key_spans": 4
+    }
+   ]
+  },
+  {
+   "id": "E1-SC-6",
+   "paper": "SC",
+   "category": "list_enum",
+   "gold_rule": "all",
+   "gold_spans": [
+    {
+     "paper": "SC",
+     "unit_type": "list",
+     "section_hint": "3.1 Experiment setup > Tasks and datasets.",
+     "n_key_spans": 5
+    }
+   ]
+  },
+  {
+   "id": "E1-STaR-5",
+   "paper": "STaR",
+   "category": "list_enum",
+   "gold_rule": "all",
+   "gold_spans": [
+    {
+     "paper": "STaR",
+     "unit_type": "list",
+     "section_hint": "1 Introduction",
+     "n_key_spans": 4
+    }
+   ]
+  },
+  {
+   "id": "E1-ZSR-5",
+   "paper": "ZSR",
+   "category": "table_struct",
+   "gold_rule": "any",
+   "gold_spans": [
+    {
+     "paper": "ZSR",
+     "unit_type": "table",
+     "section_hint": "4.1 Results > Table 5",
+     "n_key_spans": 4
+    }
+   ]
+  },
+  {
+   "id": "E1-Demo-5",
+   "paper": "Demo",
+   "category": "table_struct",
+   "gold_rule": "any",
+   "gold_spans": [
+    {
+     "paper": "Demo",
+     "unit_type": "table",
+     "section_hint": "Appendix A Full Datasets > Table 2",
+     "n_key_spans": 5
+    }
+   ]
+  },
+  {
+   "id": "E1-SC-7",
+   "paper": "SC",
+   "category": "table_struct",
+   "gold_rule": "any",
+   "gold_spans": [
+    {
+     "paper": "SC",
+     "unit_type": "table",
+     "section_hint": "3.3 Self-Consistency Helps When Chain-of-Thought Hurts Performance > Table 5",
+     "n_key_spans": 4
+    }
+   ]
+  },
+  {
+   "id": "E1-STaR-6",
+   "paper": "STaR",
+   "category": "table_struct",
+   "gold_rule": "any",
+   "gold_spans": [
+    {
+     "paper": "STaR",
+     "unit_type": "table",
+     "section_hint": "4.5 Mathematical Reasoning in Language: Grade School Math > Table 2",
+     "n_key_spans": 4
+    }
+   ]
+  }
+ ],
+ "supplement_rq2": {
+  "status": "후보 2: 사용자 검토 반영, 최종 승인 대기",
+  "stratum": "본 문항과 합산하지 않고 별도 층으로 보고",
+  "pool": "5편 전체",
+  "questions": [
+   {
+    "id": "E1x-R01",
+    "rq2_id": "R01",
+    "pool": [
+     "SC",
+     "ZSR"
+    ],
+    "category": "rq2_citation",
+    "gold_rule": "all",
+    "gold_spans": [
+     {
+      "paper": "ZSR",
+      "unit_type": "paragraph",
+      "section_hint": "Appendix D Further Zero-shot Experiments with PaLM 540B",
+      "chunk_id_in_product_chunker": "A4_p0",
+      "n_key_spans": 1
+     },
+     {
+      "paper": "SC",
+      "unit_type": "paragraph",
+      "section_hint": "1 Introduction",
+      "chunk_id_in_product_chunker": "S1_p1",
+      "n_key_spans": 1
+     },
+     {
+      "paper": "SC",
+      "unit_type": "paragraph",
+      "section_hint": "2 Self-Consistency over Diverse Reasoning Paths",
+      "chunk_id_in_product_chunker": "S2_p1",
+      "n_key_spans": 1
+     }
+    ]
+   },
+   {
+    "id": "E1x-R02",
+    "rq2_id": "R02",
+    "pool": [
+     "CoT",
+     "ZSR"
+    ],
+    "category": "rq2_citation",
+    "gold_rule": "all",
+    "gold_spans": [
+     {
+      "paper": "ZSR",
+      "unit_type": "paragraph",
+      "section_hint": "Zero-shot-CoT vs. Zero-shot",
+      "chunk_id_in_product_chunker": "S4.SS1.SSS0.Px1_p1",
+      "n_key_spans": 1
+     },
+     {
+      "paper": "CoT",
+      "unit_type": "paragraph",
+      "section_hint": "4 Commonsense Reasoning",
+      "chunk_id_in_product_chunker": "S4_p3",
+      "n_key_spans": 2
+     }
+    ]
+   },
+   {
+    "id": "E1x-R03",
+    "rq2_id": "R03",
+    "pool": [
+     "Demo",
+     "ZSR"
+    ],
+    "category": "rq2_citation",
+    "gold_rule": "all",
+    "gold_spans": [
+     {
+      "paper": "ZSR",
+      "unit_type": "paragraph",
+      "section_hint": "How does prompt selection affect Few-shot-CoT?",
+      "chunk_id_in_product_chunker": "S4.SS1.SSS0.Px6_p0",
+      "n_key_spans": 4
+     },
+     {
+      "paper": "Demo",
+      "unit_type": "paragraph",
+      "section_hint": "1 Introduction",
+      "chunk_id_in_product_chunker": "S1_p1",
+      "n_key_spans": 1
+     },
+     {
+      "paper": "Demo",
+      "unit_type": "paragraph",
+      "section_hint": "1 Introduction",
+      "chunk_id_in_product_chunker": "S1_p2",
+      "n_key_spans": 2
+     }
+    ]
+   },
+   {
+    "id": "E1x-R04",
+    "rq2_id": "R04",
+    "pool": [
+     "SC",
+     "ZSR"
+    ],
+    "category": "rq2_citation",
+    "gold_rule": "all",
+    "gold_spans": [
+     {
+      "paper": "SC",
+      "unit_type": "paragraph",
+      "section_hint": "Self-Consistency Works for Non-Natural-Language Reasoning Paths and Zero-shot CoT",
+      "chunk_id_in_product_chunker": "S3.SS5.SSS0.Px3_p0",
+      "n_key_spans": 1
+     },
+     {
+      "paper": "ZSR",
+      "unit_type": "paragraph",
+      "section_hint": "3 Zero-shot Chain of Thought",
+      "chunk_id_in_product_chunker": "S3_p0",
+      "n_key_spans": 2
+     },
+     {
+      "paper": "ZSR",
+      "unit_type": "paragraph",
+      "section_hint": "3.1 Two-stage prompting",
+      "chunk_id_in_product_chunker": "S3.SS1_p0",
+      "n_key_spans": 1
+     }
+    ]
+   },
+   {
+    "id": "E1x-R05",
+    "rq2_id": "R05",
+    "pool": [
+     "CoT",
+     "SC"
+    ],
+    "category": "rq2_citation",
+    "gold_rule": "all",
+    "gold_spans": [
+     {
+      "paper": "SC",
+      "unit_type": "paragraph",
+      "section_hint": "3.2 Main Results",
+      "chunk_id_in_product_chunker": "S3.SS2_p0",
+      "n_key_spans": 2
+     },
+     {
+      "paper": "CoT",
+      "unit_type": "paragraph",
+      "section_hint": "1 Introduction",
+      "chunk_id_in_product_chunker": "S1_p3",
+      "n_key_spans": 1
+     }
+    ]
+   },
+   {
+    "id": "E1x-R06",
+    "rq2_id": "R06",
+    "pool": [
+     "CoT",
+     "STaR"
+    ],
+    "category": "rq2_citation",
+    "gold_rule": "all",
+    "gold_spans": [
+     {
+      "paper": "STaR",
+      "unit_type": "paragraph",
+      "section_hint": "1 Introduction",
+      "chunk_id_in_product_chunker": "S1_p2",
+      "n_key_spans": 2
+     },
+     {
+      "paper": "CoT",
+      "unit_type": "paragraph",
+      "section_hint": "1 Introduction",
+      "chunk_id_in_product_chunker": "S1_p3",
+      "n_key_spans": 2
+     }
+    ]
+   },
+   {
+    "id": "E1x-R07",
+    "rq2_id": "R07",
+    "pool": [
+     "SC",
+     "STaR"
+    ],
+    "category": "rq2_citation",
+    "gold_rule": "all",
+    "gold_spans": [
+     {
+      "paper": "STaR",
+      "unit_type": "paragraph",
+      "section_hint": "Temperature",
+      "chunk_id_in_product_chunker": "S5.SS0.SSS0.Px2_p0",
+      "n_key_spans": 3
+     },
+     {
+      "paper": "SC",
+      "unit_type": "paragraph",
+      "section_hint": "2 Self-Consistency over Diverse Reasoning Paths",
+      "chunk_id_in_product_chunker": "S2_p1",
+      "n_key_spans": 2
+     }
+    ]
+   },
+   {
+    "id": "E1x-R08",
+    "rq2_id": "R08",
+    "pool": [
+     "Demo",
+     "STaR"
+    ],
+    "category": "rq2_citation",
+    "gold_rule": "all",
+    "gold_spans": [
+     {
+      "paper": "STaR",
+      "unit_type": "paragraph",
+      "section_hint": "4.1 Experimental Protocol",
+      "chunk_id_in_product_chunker": "S4.SS1_p1",
+      "n_key_spans": 2
+     },
+     {
+      "paper": "Demo",
+      "unit_type": "paragraph",
+      "section_hint": "1 Introduction",
+      "chunk_id_in_product_chunker": "S1_p1",
+      "n_key_spans": 1
+     }
+    ]
+   },
+   {
+    "id": "E1x-R09",
+    "rq2_id": "R09",
+    "pool": [
+     "CoT",
+     "Demo"
+    ],
+    "category": "rq2_citation",
+    "gold_rule": "all",
+    "gold_spans": [
+     {
+      "paper": "CoT",
+      "unit_type": "paragraph",
+      "section_hint": "A.2 What is the role of prompt engineering?",
+      "chunk_id_in_product_chunker": "A1.SS2_p0",
+      "n_key_spans": 1
+     },
+     {
+      "paper": "Demo",
+      "unit_type": "paragraph",
+      "section_hint": "1 Introduction",
+      "chunk_id_in_product_chunker": "S1_p1",
+      "n_key_spans": 1
+     },
+     {
+      "paper": "Demo",
+      "unit_type": "paragraph",
+      "section_hint": "1 Introduction",
+      "chunk_id_in_product_chunker": "S1_p2",
+      "n_key_spans": 2
+     }
+    ]
+   },
+   {
+    "id": "E1x-R10",
+    "rq2_id": "R10",
+    "pool": [
+     "CoT",
+     "STaR"
+    ],
+    "category": "rq2_citation",
+    "gold_rule": "all",
+    "gold_spans": [
+     {
+      "paper": "CoT",
+      "unit_type": "paragraph",
+      "section_hint": "C.5 Intermediate language steps",
+      "chunk_id_in_product_chunker": "A3.SS5_p0",
+      "n_key_spans": 2
+     },
+     {
+      "paper": "STaR",
+      "unit_type": "paragraph",
+      "section_hint": "1 Introduction",
+      "chunk_id_in_product_chunker": "S1_p6",
+      "n_key_spans": 2
+     }
+    ]
+   },
+   {
+    "id": "E1x-R11",
+    "rq2_id": "R11",
+    "pool": [
+     "STaR",
+     "ZSR"
+    ],
+    "category": "rq2_citation",
+    "gold_rule": "all",
+    "gold_spans": [
+     {
+      "paper": "ZSR",
+      "unit_type": "paragraph",
+      "section_hint": "Reasoning Ability of LLMs",
+      "chunk_id_in_product_chunker": "S5.SS0.SSS0.Px1_p0",
+      "n_key_spans": 2
+     },
+     {
+      "paper": "STaR",
+      "unit_type": "paragraph",
+      "section_hint": "1 Introduction",
+      "chunk_id_in_product_chunker": "S1_p6",
+      "n_key_spans": 2
+     }
+    ]
+   },
+   {
+    "id": "E1x-R12",
+    "rq2_id": "R12",
+    "pool": [
+     "CoT",
+     "Demo"
+    ],
+    "category": "rq2_citation",
+    "gold_rule": "all",
+    "gold_spans": [
+     {
+      "paper": "Demo",
+      "unit_type": "paragraph",
+      "section_hint": "Extensions to generation.",
+      "chunk_id_in_product_chunker": "Sx1.SS0.SSS0.Px2_p1",
+      "n_key_spans": 2
+     },
+     {
+      "paper": "CoT",
+      "unit_type": "paragraph",
+      "section_hint": "1 Introduction",
+      "chunk_id_in_product_chunker": "S1_p3",
+      "n_key_spans": 2
+     }
+    ]
+   }
+  ]
+ }
+}
