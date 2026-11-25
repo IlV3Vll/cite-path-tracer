@@ -93,6 +93,8 @@ interface PaperChunk {
 - 탐색 순서와 문헌 간 관계 보존
 - 특정 Trail의 검색 대상 논문 목록 제공
 
+저장: Trail 하나(확정된 노드와 그 대화)가 IndexedDB `trails` 스토어의 레코드 하나다. 레코드 id는 서버 대화 키(conversationId)와 같고(D-5), 마지막으로 갱신된 레코드가 지금 Trail이다. Trail 구조는 서버로 보내지 않는다(D-3). 논문 본문은 `papers` 스토어(캐시)에 있고 Trail은 논문 ID만 참조한다. 구현은 `frontend/src/lib/chat/trailStore.ts`이며 이력 화면·병합은 아직 없다(05 §3.5).
+
 데이터 모델은 최소한 다음 관계를 구분해야 한다.
 
 - `VISITED`: 사용자가 해당 논문을 방문함
