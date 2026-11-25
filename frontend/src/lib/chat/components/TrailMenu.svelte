@@ -1,19 +1,23 @@
 <script>
   /*
    * Trail 메뉴: more_vert 아이콘 버튼(원형 ripple)과 popover.
-   * popover에는 이전 Trail 최대 8개(최근 갱신순)와 "새로운 트레일 시작하기"가 있다.
-   * 이전 Trail을 고르면 D-6의 "병합"이다: 지금 Trail에 질문이 없을 때만 가능하고(canMergeIntoPrevious),
-   * 합치면 그 Trail의 대화로 이어지며 지금 읽는 논문은 질문하면 그 Trail에 추가된다.
-   * 지금 Trail에 질문이 있으면 항목은 비활성으로 보이고, 누르면 이유를 안내한다.
+   * - 처음 화면: 이전 Trail 최대 8개(최근 갱신순), 아래에 "새로운 트레일 시작하기"와 "설정".
+   *   이전 Trail을 고르면 그 Trail의 대화로 옮겨 간다(D-6). 지금 Trail에 질문이 있어도 옮길 수 있고, 지금 Trail은 이력에 남는다.
+   *   지금 읽는 논문은 질문하면 옮긴 Trail에 추가된다.
+   * - 설정: popover가 "뒤로가기 | 기록 삭제" 화면으로 바뀐다. 기간(전체 / 지난 1시간 기본 / 지난 24시간 / 지난 7일)을 고르고 삭제한다.
+   *   기준은 Trail의 마지막 갱신 시각이다. 지우는 것은 로컬 Trail 기록뿐이다(chatStore.clearTrails).
    */
   import { tick } from 'svelte';
   import { trailChatStore } from '../chatStore.svelte';
   import { ripple } from './ripple.ts';
   import { formatRelativeTime } from '../relativeTime.ts';
+  import { DEFAULT_HISTORY_RANGE, HISTORY_RANGES, historyRangeStart } from '../historyRange.ts';
 
   const MENU_ID = 'trail-menu-popover';
 
   let open = $state(false);
+  /** @type {'main' | 'settings'} */
+  let view = $state('main');
   /** @type {'loading' | 'ready' | 'error'} */
   let loadState = $state('loading');
   /** @type {import('../trailStore.ts').TrailSummary[]} */
@@ -21,6 +25,15 @@
   let notice = $state('');
   let busy = $state(false);
   let now = $state(Date.now());
+
+  /** @type {import('../historyRange.ts').HistoryRangeId} */
+  let range = $state(DEFAULT_HISTORY_RANGE);
+  /** @type {'loading' | 'ready' | 'error'} */
+  let previewState = $state('loading');
+  /** @type {import('../chatStore.svelte').ClearTrailsPreview | null} */
+  let preview = $state(null);
+  let clearMessage = $state('');
+  let clearError = $state('');
 
   /** @type {HTMLElement | undefined} */
   let root = $state();
@@ -30,39 +43,48 @@
   let menu = $state();
   /** 열 때마다 올려, 늦게 도착한 이전 목록이 지금 목록을 덮어쓰지 않게 한다. */
   let openSeq = 0;
+  /** 기간을 바꿀 때마다 올려, 늦게 도착한 삭제 대상 수가 지금 선택을 덮어쓰지 않게 한다. */
+  let previewSeq = 0;
 
-  /** 합치기를 시도한 뒤 실패한 이유(목록을 연 뒤 상태가 바뀐 경우 등). */
+  /** 옮기기를 시도한 뒤 실패한 이유(목록을 연 뒤 상태가 바뀐 경우 등). */
   const REASONS = {
-    'has-questions': '지금 Trail에 질문이 있어 이전 Trail에 합칠 수 없습니다.',
-    busy: '답변을 생성하는 중에는 옮길 수 없습니다.',
     'not-found': '이 Trail을 불러오지 못했습니다. 메뉴를 다시 열어 주세요.',
     unavailable: '이 환경에서는 이전 Trail을 불러올 수 없습니다.',
   };
 
-  async function openMenu() {
+  /** 이전 Trail 목록을 다시 읽는다. 더 새로운 읽기가 시작되면 이 결과는 버린다. */
+  async function loadTrails() {
     const seq = ++openSeq;
-    open = true;
     notice = '';
     now = Date.now();
     loadState = 'loading';
     try {
       const list = await trailChatStore.listPreviousTrails();
-      if (seq !== openSeq) return;
+      if (seq !== openSeq) return false;
       trails = list;
       loadState = 'ready';
     } catch (err) {
-      if (seq !== openSeq) return;
+      if (seq !== openSeq) return false;
       console.warn('[TrailMenu] 이전 Trail 목록을 불러오지 못했습니다:', err);
       loadState = 'error';
     }
+    return true;
+  }
+
+  async function openMenu() {
+    open = true;
+    view = 'main';
+    const current = await loadTrails();
     await tick();
-    if (seq === openSeq && open) items()[0]?.focus();
+    if (current && open) items()[0]?.focus();
   }
 
   /** @param {boolean} [returnFocus] */
   function closeMenu(returnFocus = false) {
     openSeq++;
+    previewSeq++;
     open = false;
+    view = 'main';
     busy = false;
     if (returnFocus) trigger?.focus();
   }
@@ -74,7 +96,7 @@
 
   /** @returns {HTMLElement[]} */
   function items() {
-    return menu ? Array.from(menu.querySelectorAll('[role="menuitem"]')) : [];
+    return menu ? Array.from(menu.querySelectorAll('[data-nav]:not([disabled])')) : [];
   }
 
   /** @param {KeyboardEvent} e */
@@ -110,8 +132,7 @@
 
   /** @param {string} id */
   async function pick(id) {
-    // 합칠 수 없는 상태(질문이 있거나 답변 생성 중)의 이유는 목록 위 안내에 이미 있으므로 알림을 또 띄우지 않는다.
-    if (busy || !trailChatStore.canMergeIntoPrevious) return;
+    if (busy) return;
     busy = true;
     notice = '';
     const result = await trailChatStore.switchToTrail(id);
@@ -131,7 +152,68 @@
     return t.paperCount === 1 ? t.firstPaper : `${t.firstPaper} 외 ${t.paperCount - 1}편`;
   }
 
-  let canMerge = $derived(trailChatStore.canMergeIntoPrevious);
+  // ── 설정 → 기록 삭제
+
+  async function openSettings() {
+    view = 'settings';
+    range = DEFAULT_HISTORY_RANGE;
+    clearMessage = '';
+    clearError = '';
+    void refreshPreview();
+    await tick();
+    menu?.querySelector('[role="radio"][aria-checked="true"]')?.focus();
+  }
+
+  async function backToMain() {
+    previewSeq++;
+    view = 'main';
+    // 설정에서 기록을 지웠을 수 있으므로 목록을 다시 읽는다.
+    const current = await loadTrails();
+    await tick();
+    if (current && open && view === 'main') items().find((el) => el.dataset.nav === 'settings')?.focus();
+  }
+
+  async function refreshPreview() {
+    const seq = ++previewSeq;
+    previewState = 'loading';
+    try {
+      const result = await trailChatStore.previewClearTrails(historyRangeStart(range, Date.now()));
+      if (seq !== previewSeq) return;
+      preview = result;
+      previewState = result ? 'ready' : 'error';
+    } catch (err) {
+      if (seq !== previewSeq) return;
+      console.warn('[TrailMenu] 삭제 대상을 확인하지 못했습니다:', err);
+      previewState = 'error';
+    }
+  }
+
+  /** @param {import('../historyRange.ts').HistoryRangeId} id */
+  function selectRange(id) {
+    if (busy || id === range) return;
+    range = id;
+    clearMessage = '';
+    clearError = '';
+    void refreshPreview();
+  }
+
+  async function clearHistory() {
+    if (busy || previewState !== 'ready' || !preview || preview.count === 0) return;
+    busy = true;
+    clearMessage = '';
+    clearError = '';
+    previewSeq++; // 진행 중이던 대상 수 조회가 결과를 덮어쓰지 않게 한다.
+    const result = await trailChatStore.clearTrails(historyRangeStart(range, Date.now()));
+    busy = false;
+    if (result.ok) {
+      clearMessage =
+        `Trail ${result.deleted}개를 삭제했습니다.` + (result.resetCurrent ? ' 지금 Trail을 비우고 새로 시작했습니다.' : '');
+    } else {
+      clearError =
+        result.reason === 'unavailable' ? '이 환경에서는 기록을 삭제할 수 없습니다.' : '기록을 삭제하지 못했습니다. 다시 시도해 주세요.';
+    }
+    void refreshPreview();
+  }
 </script>
 
 <div class="trail-menu" bind:this={root}>
@@ -161,58 +243,127 @@
       bind:this={menu}
       id={MENU_ID}
       class="popover"
-      role="menu"
-      aria-label="Trail"
+      role={view === 'main' ? 'menu' : 'group'}
+      aria-label={view === 'main' ? 'Trail' : '기록 삭제'}
       tabindex="-1"
       onkeydown={onMenuKeydown}
     >
-      <div class="scroll">
-      <div class="section-label">이전 Trail</div>
+      {#if view === 'main'}
+        <div class="scroll">
+          <div class="section-label">이전 Trail</div>
 
-      {#if loadState === 'loading'}
-        <div class="state-text" role="status">불러오는 중…</div>
-      {:else if loadState === 'error'}
-        <div class="state-text">이전 Trail 목록을 불러오지 못했습니다.</div>
-      {:else if trails.length === 0}
-        <div class="state-text">이전 Trail이 없습니다.</div>
+          {#if loadState === 'loading'}
+            <div class="state-text" role="status">불러오는 중…</div>
+          {:else if loadState === 'error'}
+            <div class="state-text">이전 Trail 목록을 불러오지 못했습니다.</div>
+          {:else if trails.length === 0}
+            <div class="state-text">이전 Trail이 없습니다.</div>
+          {:else}
+            <div class="trail-list">
+              {#each trails as t (t.id)}
+                <button
+                  type="button"
+                  class="item"
+                  class:disabled={busy}
+                  role="menuitem"
+                  data-nav="trail"
+                  aria-disabled={busy}
+                  title={t.title || paperLabel(t)}
+                  onclick={() => pick(t.id)}
+                >
+                  <span class="item-title">{t.title || '제목 없음'}</span>
+                  <span class="item-meta">
+                    <span class="item-papers">{paperLabel(t)}</span>
+                    <span class="item-time">{formatRelativeTime(t.updatedAt, now)}</span>
+                  </span>
+                </button>
+              {/each}
+            </div>
+          {/if}
+
+          {#if notice}
+            <div class="notice" role="alert">{notice}</div>
+          {/if}
+        </div>
+
+        <div class="footer">
+          <button type="button" class="item row-item" role="menuitem" data-nav="new" onclick={startNew}>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false">
+              <path d="M12 5v14M5 12h14" />
+            </svg>
+            새로운 트레일 시작하기
+          </button>
+          <button type="button" class="item row-item" role="menuitem" data-nav="settings" onclick={openSettings}>
+            <span class="row-label">설정</span>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+              <path d="M9 6l6 6-6 6" />
+            </svg>
+          </button>
+        </div>
       {:else}
-        {#if !canMerge}
-          <div class="hint">지금 Trail에 질문이 있어 이전 Trail로 옮길 수 없습니다. 아래 "새로운 트레일 시작하기"로 새로 시작한 뒤 선택하세요.</div>
-        {/if}
-        <div class="trail-list">
-          {#each trails as t (t.id)}
-            <button
-              type="button"
-              class="item"
-              class:disabled={!canMerge || busy}
-              role="menuitem"
-              aria-disabled={!canMerge || busy}
-              title={t.title || paperLabel(t)}
-              onclick={() => pick(t.id)}
-            >
-              <span class="item-title">{t.title || '제목 없음'}</span>
-              <span class="item-meta">
-                <span class="item-papers">{paperLabel(t)}</span>
-                <span class="item-time">{formatRelativeTime(t.updatedAt, now)}</span>
-              </span>
-            </button>
-          {/each}
+        <div class="settings-head">
+          <button type="button" class="back-btn" data-nav="back" aria-label="뒤로" title="뒤로" onclick={backToMain} use:ripple>
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+              <path d="M15 6l-6 6 6 6" />
+            </svg>
+          </button>
+          <span class="head-sep" aria-hidden="true"></span>
+          <span class="settings-title">기록 삭제</span>
+        </div>
+
+        <div class="scroll settings-body">
+          <div class="section-label" id="clear-range-label">삭제할 기간</div>
+          <div class="chips" role="radiogroup" aria-labelledby="clear-range-label">
+            {#each HISTORY_RANGES as r (r.id)}
+              <button
+                type="button"
+                class="chip"
+                class:selected={range === r.id}
+                role="radio"
+                data-nav="range"
+                aria-checked={range === r.id}
+                onclick={() => selectRange(r.id)}
+              >
+                {r.label}
+              </button>
+            {/each}
+          </div>
+
+          <div class="summary" role="status">
+            {#if previewState === 'loading'}
+              삭제 대상을 확인하는 중…
+            {:else if previewState === 'error' || !preview}
+              삭제 대상을 확인하지 못했습니다.
+            {:else if preview.count === 0}
+              삭제할 Trail이 없습니다.
+            {:else}
+              Trail {preview.count}개가 삭제됩니다.{preview.includesCurrent ? ' 지금 Trail도 포함되어 대화가 비워지고 새로 시작합니다.' : ''}
+            {/if}
+          </div>
+
+          <button
+            type="button"
+            class="clear-btn"
+            data-nav="delete"
+            disabled={busy || previewState !== 'ready' || !preview || preview.count === 0}
+            onclick={clearHistory}
+          >
+            {busy ? '삭제하는 중…' : '삭제'}
+          </button>
+
+          {#if clearMessage}
+            <div class="done" role="status">{clearMessage}</div>
+          {/if}
+          {#if clearError}
+            <div class="notice" role="alert">{clearError}</div>
+          {/if}
+
+          <p class="fineprint">
+            이 기기에 저장된 Trail 기록(대화와 Trail의 논문 목록)만 지웁니다. 저장된 논문과 임베딩은 지우지 않고(30일이 지나면 자동 정리),
+            이미 서버에 전송된 대화 이력도 지워지지 않습니다. 삭제한 기록은 되돌릴 수 없습니다.
+          </p>
         </div>
       {/if}
-
-      {#if notice}
-        <div class="notice" role="alert">{notice}</div>
-      {/if}
-      </div>
-
-      <div class="footer">
-      <button type="button" class="item new-item" role="menuitem" onclick={startNew}>
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false">
-          <path d="M12 5v14M5 12h14" />
-        </svg>
-        새로운 트레일 시작하기
-      </button>
-      </div>
     </div>
   {/if}
 </div>
@@ -280,7 +431,7 @@
       transform: scale(1);
     }
   }
-  /* 목록만 스크롤하고 "새로운 트레일 시작하기"는 항상 보이게 고정한다. */
+  /* 목록만 스크롤하고 아래 "새로운 트레일 시작하기"·"설정"은 항상 보이게 고정한다. */
   .scroll {
     flex: 1 1 auto;
     min-height: 0;
@@ -302,15 +453,6 @@
     padding: 8px 14px 10px;
     font-size: 12px;
     color: #94a3b8;
-  }
-  .hint {
-    margin: 0 10px 4px;
-    padding: 6px 8px;
-    font-size: 11px;
-    line-height: 1.45;
-    color: #92400e;
-    background: #fffbeb;
-    border-radius: 6px;
   }
   .notice {
     margin: 6px 10px 2px;
@@ -349,7 +491,7 @@
   }
   .item.disabled {
     color: #94a3b8;
-    cursor: not-allowed;
+    cursor: wait;
   }
   .item.disabled:hover {
     background: transparent;
@@ -378,12 +520,133 @@
     flex: none;
     white-space: nowrap;
   }
-  .new-item {
+  /* 새 트레일·설정 줄: 색을 넣지 않고 글자색을 목록과 같게 둔다. */
+  .row-item {
     flex-direction: row;
     align-items: center;
     gap: 8px;
     font-size: 13px;
     font-weight: 600;
-    color: #1d4ed8;
+  }
+  .row-label {
+    flex: 1;
+  }
+
+  /* 설정 → 기록 삭제 */
+  .settings-head {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 10px 8px;
+    border-bottom: 1px solid #f1f5f9;
+  }
+  .back-btn {
+    position: relative;
+    overflow: hidden;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: #475569;
+    cursor: pointer;
+  }
+  .back-btn:hover {
+    background: rgba(100, 116, 139, 0.14);
+  }
+  .back-btn:focus-visible {
+    outline: 2px solid #3b82f6;
+    outline-offset: 1px;
+  }
+  .head-sep {
+    width: 1px;
+    height: 16px;
+    background: #cbd5e1;
+  }
+  .settings-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: #1e293b;
+  }
+  .settings-body {
+    padding-top: 10px;
+  }
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 0 14px 4px;
+  }
+  .chip {
+    padding: 5px 11px;
+    border: 1px solid #cbd5e1;
+    border-radius: 999px;
+    background: #ffffff;
+    font: inherit;
+    font-size: 12px;
+    color: #475569;
+    cursor: pointer;
+  }
+  .chip:hover {
+    background: #f1f5f9;
+  }
+  .chip.selected {
+    border-color: #1e293b;
+    background: #f1f5f9;
+    color: #1e293b;
+    font-weight: 600;
+  }
+  .chip:focus-visible {
+    outline: 2px solid #3b82f6;
+    outline-offset: 1px;
+  }
+  .summary {
+    margin: 8px 14px 8px;
+    font-size: 12px;
+    line-height: 1.5;
+    color: #475569;
+  }
+  .clear-btn {
+    display: block;
+    width: calc(100% - 28px);
+    margin: 0 14px;
+    padding: 7px 0;
+    border: none;
+    border-radius: 6px;
+    background: #1e293b;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    color: #ffffff;
+    cursor: pointer;
+  }
+  .clear-btn:hover:not(:disabled) {
+    background: #0f172a;
+  }
+  .clear-btn:focus-visible {
+    outline: 2px solid #3b82f6;
+    outline-offset: 2px;
+  }
+  .clear-btn:disabled {
+    background: #e2e8f0;
+    color: #94a3b8;
+    cursor: not-allowed;
+  }
+  .done {
+    margin: 8px 14px 0;
+    font-size: 12px;
+    line-height: 1.5;
+    color: #1e293b;
+  }
+  .fineprint {
+    margin: 10px 14px 6px;
+    font-size: 11px;
+    line-height: 1.5;
+    color: #94a3b8;
   }
 </style>

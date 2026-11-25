@@ -16,7 +16,7 @@ import { confirmedOnly } from "./trailMembership.ts";
  * - 저장하는 노드는 확정된 것뿐이다. 잠정 노드는 질문 없이 닫으면 Trail에서 빠지므로(D-6) 저장하지 않는다.
  * - "New Trail"을 눌러도 이전 Trail 레코드는 지우지 않는다(이력). 마지막으로 갱신된 레코드가 지금 Trail이다.
  *   새 Trail은 비어 있어도 빈 레코드로 저장해 둔다. 그래야 새 Trail을 연 뒤 패널을 닫았다 열어도 이전 Trail이 되살아나지 않는다.
- * - 이력 목록(Trail 메뉴)과 이전 Trail로 합치기는 chatStore가 이 저장소를 써서 한다. 오래된 Trail 자동 삭제는 아직 없다.
+ * - 이력 목록(Trail 메뉴)·이전 Trail로 합치기·기간별 기록 삭제는 chatStore가 이 저장소를 써서 한다. 오래된 Trail 자동 삭제는 아직 없다.
  *
  * 브라우저·Svelte에 의존하지 않는다(Node 테스트 러너가 그대로 불러올 수 있게 런타임 import는 순수 모듈뿐이다).
  */
@@ -175,6 +175,10 @@ export interface TrailBackend {
   /** id로 한 건. 검증 전의 값이다. 없으면 undefined. */
   get(id: string): Promise<unknown | undefined>;
   delete(id: string): Promise<void>;
+  /** `updatedAt`이 `since` 이상인 레코드(검증 전). `since`가 0이면 전부. */
+  listSince(since: number): Promise<unknown[]>;
+  /** `updatedAt`이 `since` 이상인 레코드를 지운다(`since`가 0이면 전부, 손상된 레코드 포함). 지운 건수를 돌려준다. */
+  deleteSince(since: number): Promise<number>;
 }
 
 export class TrailStore {
@@ -244,6 +248,20 @@ export class TrailStore {
     return (await this.backend.latest(1)).length === 0;
   }
 
+  /**
+   * 기록 삭제의 대상 수: `since` 이후에 갱신된, 내용이 있는(질문이나 확정 논문이 있는) Trail의 수.
+   * 빈 레코드(새로 시작만 한 Trail)와 손상된 레코드는 세지 않는다. 지울 때는 함께 지워진다.
+   */
+  async countSince(since: number): Promise<number> {
+    const raw = await this.backend.listSince(since);
+    return raw.map(parseTrailRecord).filter((r): r is TrailRecord => r !== null && !isEmptyTrail(r)).length;
+  }
+
+  /** `since` 이후에 갱신된 Trail을 모두 지운다(빈 레코드·손상된 레코드 포함). 지운 레코드 수를 돌려준다. */
+  deleteSince(since: number): Promise<number> {
+    return this.backend.deleteSince(since);
+  }
+
   /** 최근 Trail 목록(이력). 손상된 레코드는 건너뛴다. */
   async list(limit = 50): Promise<TrailRecord[]> {
     const raw = await this.backend.latest(limit);
@@ -273,5 +291,20 @@ export class MemoryTrailBackend implements TrailBackend {
 
   async delete(id: string): Promise<void> {
     this.records.delete(id);
+  }
+
+  async listSince(since: number): Promise<unknown[]> {
+    return [...this.records.values()].filter((r) => r.updatedAt >= since).map((r) => structuredClone(r));
+  }
+
+  async deleteSince(since: number): Promise<number> {
+    let removed = 0;
+    for (const [id, record] of [...this.records]) {
+      if (record.updatedAt >= since) {
+        this.records.delete(id);
+        removed++;
+      }
+    }
+    return removed;
   }
 }

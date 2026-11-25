@@ -5,8 +5,8 @@
  * - Trail 노드는 잠정으로 들어간다. 검색 범위는 Trail 노드 전체이므로, 잠정 노드는 지금 읽는 논문 하나뿐이어야 한다.
  *   그래서 다른 논문으로 옮겨 가면 질문 없이 떠난 잠정 노드는 Trail에서 빠진다(캐시된 논문 데이터는 지우지 않는다).
  * - 첫 질문(`confirm`)이 지금 읽는 논문을 확정한다. 확정된 노드는 이후 계속 Trail에 남는다.
- * - 이전 Trail로 합치기(D-6): 지금 Trail에 질문이 없을 때만 허용한다. 합치면 이전 Trail의 확정 노드에 지금 읽는 논문이 잠정으로 붙고,
- *   첫 질문이 이 논문을 확정한다(`canMergeIntoPrevious`, `nodesAfterMerge`).
+ * - 이전 Trail로 옮기기(D-6): 지금 Trail에 질문이 있어도 된다(지금 Trail은 이력에 남는다). 옮기면 이전 Trail의 확정 노드에 지금 읽는 논문이
+ *   잠정으로 붙고, 첫 질문이 이 논문을 확정한다(`nodesAfterMerge`).
  * - 저장된 세션을 복원할 때 잠정 노드는 버린다(질문 없이 닫힌 논문). `tentative` 필드가 없는 기존 저장 기록은 모두 확정으로 읽는다.
  */
 export interface MembershipNode {
@@ -64,15 +64,7 @@ export function confirmedOnly<T extends MembershipNode>(nodes: readonly T[]): T[
 }
 
 /**
- * 이전 Trail로 합칠 수 있는지(D-6). 지금 Trail에 질문이 하나라도 있으면 합칠 수 없다.
- * 질문 없이 논문만 열어 둔 Trail은 버려도 잃는 것이 없다.
- */
-export function canMergeIntoPrevious(messages: readonly { role: string }[]): boolean {
-  return !messages.some((m) => m.role === "user");
-}
-
-/**
- * 이전 Trail로 합친 뒤의 노드 목록: 그 Trail의 확정 노드 + 지금 읽는 논문. 지금 논문이 이미 그 Trail에 있으면 그대로 두고,
+ * 이전 Trail로 옮긴 뒤의 노드 목록: 그 Trail의 확정 노드 + 지금 읽는 논문. 지금 논문이 이미 그 Trail에 있으면 그대로 두고,
  * 없으면 잠정으로 끝에 붙인다(첫 질문이 확정한다). 지금 읽는 논문이 없으면(`current`가 undefined) 확정 노드만 남는다.
  */
 export function nodesAfterMerge<T extends MembershipNode>(stored: readonly T[], current: T | undefined): T[] {

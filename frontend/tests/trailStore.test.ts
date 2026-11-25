@@ -280,3 +280,47 @@ test("지금 Trail 바꾸기: 같은 id로 바꾸면 그대로 저장만 한다(
   assert.deepEqual([...backend.records.keys()], ["a"]);
   assert.equal(backend.records.get("a")?.updatedAt, 20);
 });
+
+test("지금 Trail 바꾸기: 질문이 있던 지금 Trail은 이전 Trail로 옮겨도 이력에 남는다", async () => {
+  const backend = new MemoryTrailBackend();
+  const store = new TrailStore(backend);
+  await store.save(record("old", 10));
+  await store.save(record("now", 50)); // 질문 있는 지금 Trail
+  const loaded = (await store.load("old"))!;
+  await store.switchTo(record("now", 99), { ...loaded, updatedAt: 100 });
+  assert.equal((await store.loadActive())?.id, "old");
+  assert.deepEqual([...backend.records.keys()].sort(), ["now", "old"]);
+  assert.equal(backend.records.get("now")?.updatedAt, 99);
+});
+
+test("기록 삭제: since 이후에 갱신된 Trail만 세고 지운다(경계는 포함)", async () => {
+  const backend = new MemoryTrailBackend();
+  const store = new TrailStore(backend);
+  await store.save(record("old", 100));
+  await store.save(record("edge", 200));
+  await store.save(record("new", 300));
+  assert.equal(await store.countSince(200), 2);
+  assert.equal(await store.deleteSince(200), 2);
+  assert.deepEqual([...backend.records.keys()], ["old"]);
+  assert.equal(await store.countSince(200), 0);
+});
+
+test("기록 삭제: 빈 레코드와 손상된 레코드는 세지 않지만 지운다", async () => {
+  const backend = new MemoryTrailBackend();
+  const store = new TrailStore(backend);
+  await store.save(record("full", 300));
+  await store.save(record("marker", 310, false));
+  backend.records.set("bad", { ...record("bad", 320), version: 99 } as unknown as TrailRecord);
+  assert.equal(await store.countSince(0), 1);
+  assert.equal(await store.deleteSince(0), 3);
+  assert.equal(backend.records.size, 0);
+});
+
+test("기록 삭제 뒤: 삭제 범위 밖의 더 오래된 Trail이 지금 Trail이 된다", async () => {
+  const backend = new MemoryTrailBackend();
+  const store = new TrailStore(backend);
+  await store.save(record("old", 100));
+  await store.save(record("recent", 900));
+  await store.deleteSince(500);
+  assert.equal((await store.loadActive())?.id, "old");
+});

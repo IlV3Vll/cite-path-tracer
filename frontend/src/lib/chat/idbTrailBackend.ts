@@ -33,4 +33,31 @@ export const idbTrailBackend: TrailBackend = {
     const db = await getDB();
     await db.delete(TRAIL_STORE, id);
   },
+
+  async listSince(since: number) {
+    const db = await getDB();
+    if (since <= 0) return db.getAll(TRAIL_STORE);
+    return db.getAllFromIndex(TRAIL_STORE, "byUpdatedAt", IDBKeyRange.lowerBound(since));
+  },
+
+  async deleteSince(since: number) {
+    const db = await getDB();
+    const tx = db.transaction(TRAIL_STORE, "readwrite");
+    // 전체는 인덱스에 키가 없는(손상된) 레코드까지 비운다.
+    if (since <= 0) {
+      const count = await tx.store.count();
+      await tx.store.clear();
+      await tx.done;
+      return count;
+    }
+    let removed = 0;
+    let cursor = await tx.store.index("byUpdatedAt").openCursor(IDBKeyRange.lowerBound(since));
+    while (cursor) {
+      await cursor.delete();
+      removed++;
+      cursor = await cursor.continue();
+    }
+    await tx.done;
+    return removed;
+  },
 };

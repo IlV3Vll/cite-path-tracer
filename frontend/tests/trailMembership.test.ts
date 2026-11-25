@@ -1,7 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  canMergeIntoPrevious,
   confirmedOnly,
   confirmNode,
   nodesAfterMerge,
@@ -102,12 +101,6 @@ test("New Trail: 지금 읽는 논문은 잠정 노드로 남기고 나머지는
   assert.equal(confirmNode(next, "B").newlyConfirmed?.paperId, "B");
 });
 
-test("합치기 허용: 지금 Trail에 질문(user 메시지)이 없을 때만", () => {
-  assert.equal(canMergeIntoPrevious([]), true);
-  assert.equal(canMergeIntoPrevious([{ role: "bot" }, { role: "bot" }]), true);
-  assert.equal(canMergeIntoPrevious([{ role: "bot" }, { role: "user" }]), false);
-});
-
 test("합치기: 이전 Trail의 확정 노드 뒤에 지금 읽는 논문이 잠정으로 붙는다", () => {
   const stored: N[] = [
     { paperId: "A", visitedAt: 1 },
@@ -130,4 +123,17 @@ test("합치기: 지금 논문이 이미 그 Trail에 확정돼 있으면 확정
 test("합치기: 읽는 논문이 없으면 확정 노드만 남고, 저장된 잠정 노드는 버린다", () => {
   const stored: N[] = [{ paperId: "A", visitedAt: 1 }, { paperId: "X", visitedAt: 2, tentative: true }];
   assert.deepEqual(nodesAfterMerge(stored, undefined).map((n) => n.paperId), ["A"]);
+});
+
+test("옮기기: 지금 Trail에서 이미 확정한 논문도 옮긴 Trail에 없으면 잠정으로 붙는다", () => {
+  const stored: N[] = [{ paperId: "A", visitedAt: 1 }];
+  const currentConfirmed: N = { paperId: "C", visitedAt: 3 };
+  const out = nodesAfterMerge(stored, currentConfirmed);
+  assert.deepEqual(
+    out.map((n) => [n.paperId, n.tentative === true]),
+    [
+      ["A", false],
+      ["C", true],
+    ]
+  );
 });

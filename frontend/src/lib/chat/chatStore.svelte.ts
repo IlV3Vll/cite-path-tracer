@@ -8,7 +8,7 @@ import { prefetchPaperEmbeddings, searchTrail, searchTrailByPlan } from '../retr
 import { toEvidenceItems, type EvidenceItem } from '../retrieval/evidence';
 import { chunkKey, type RetrievedContext } from '../retrieval/types';
 import type { ReferenceItem } from '../types';
-import { canMergeIntoPrevious, confirmedOnly, confirmNode, nodesAfterMerge, restartNodes, visitNode } from './trailMembership.ts';
+import { confirmedOnly, confirmNode, nodesAfterMerge, restartNodes, visitNode } from './trailMembership.ts';
 import {
   chromeLegacySessionStorage,
   parseStoredSession,
@@ -18,6 +18,7 @@ import {
 } from './chatSession.ts';
 import {
   buildTrailRecord,
+  isEmptyTrail,
   TrailStore,
   trailRecordFromSession,
   type TrailRecord,
@@ -67,25 +68,45 @@ export interface PaperPayload {
   sections?: PaperSection[];
 }
 
-/** 이전 Trail로 합친 결과. 실패하면 이유를 돌려준다(Trail 메뉴가 안내한다). */
+/** 이전 Trail로 옮긴 결과. 실패하면 이유를 돌려준다(Trail 메뉴가 안내한다). */
 export type SwitchTrailResult =
-  | { ok: true; /** 합친 Trail에 있지만 로컬 캐시가 없어 검색되지 않는 논문의 제목(없으면 ID). */ missingPapers: string[] }
-  | { ok: false; reason: 'unavailable' | 'busy' | 'has-questions' | 'not-found' };
+  | { ok: true; /** 옮긴 Trail에 있지만 로컬 캐시가 없어 검색되지 않는 논문의 제목(없으면 ID). */ missingPapers: string[] }
+  | { ok: false; reason: 'unavailable' | 'not-found' };
+
+/** 기록 삭제 전에 보여 주는 대상. */
+export interface ClearTrailsPreview {
+  /** 지워질 Trail 수(질문이나 확정 논문이 있는 것만 센다). */
+  count: number;
+  /** 지금 Trail도 대상인지. 대상이면 대화가 비워지고 새로 시작한다. */
+  includesCurrent: boolean;
+}
+
+export type ClearTrailsResult =
+  | { ok: true; deleted: number; resetCurrent: boolean }
+  | { ok: false; reason: 'unavailable' | 'failed' };
 
 export interface TrailChatStore {
   readonly messages: ChatMessage[];
   readonly ragStatus: RagStatus;
   readonly trailNodes: TrailNode[];
   readonly activePaperId: string;
-  /** 지금 Trail에 질문이 없고 답변 생성 중이 아니라서 이전 Trail로 합칠 수 있는지(D-6). */
-  readonly canMergeIntoPrevious: boolean;
   registerPaper: (payload: PaperPayload) => Promise<void>;
   askQuestion: (userPrompt: string) => Promise<void>;
   resetTrail: () => void;
   /** 이전 Trail 목록(최근 갱신순, 지금 Trail 제외, 최대 8개). 저장소를 쓸 수 없으면 빈 목록이다. */
   listPreviousTrails: () => Promise<TrailSummary[]>;
-  /** 이전 Trail로 합친다(D-6): 그 Trail의 대화로 이어지고 지금 읽는 논문은 잠정 노드로 붙는다. */
+  /**
+   * 이전 Trail로 옮긴다(D-6): 그 Trail의 대화로 이어지고 지금 읽는 논문은 잠정 노드로 붙는다.
+   * 지금 Trail에 질문이 있어도 옮길 수 있다. 지금 Trail은 이력에 남는다(생성 중이던 답변은 제외).
+   */
   switchToTrail: (id: string) => Promise<SwitchTrailResult>;
+  /** `since`(포함) 이후에 갱신된 Trail이 몇 개 지워지는지 미리 본다. */
+  previewClearTrails: (since: number) => Promise<ClearTrailsPreview | null>;
+  /**
+   * `since`(포함) 이후에 갱신된 Trail을 지운다(0이면 전체). 지금 Trail이 대상이면 대화를 비우고 새로 시작한다.
+   * 지우는 것은 로컬 Trail 기록(대화·Trail 논문 목록)뿐이다. 논문 캐시·임베딩(TTL로 관리)과 서버의 대화 이력은 그대로다.
+   */
+  clearTrails: (since: number) => Promise<ClearTrailsResult>;
 }
 
 /** 전송 범위 고지(docs/02 §2.9, D-13, D-14). 질문과 검색된 근거 문단이 서버로 전송된다. */
@@ -118,6 +139,8 @@ function createTrailChatStore(): TrailChatStore {
   /** 지금 생성 중인 봇 메시지. 미완성이라 저장하지 않는다. */
   const inFlight = new Set<string>();
   let saveTimer: ReturnType<typeof setTimeout> | undefined;
+  /** 디바운스 중인 저장이 있는지(기록 삭제 전에 지금 상태를 먼저 저장하려고 쓴다). */
+  let savePending = false;
   let restoreSettled = false;
   /** 복원이 끝나기 전에 사용자가 새 Trail을 시작하면 복원이 그 초기화를 덮어쓰지 않게 한다. */
   let skipRestore = false;
@@ -146,6 +169,7 @@ function createTrailChatStore(): TrailChatStore {
 
   async function persistNow(): Promise<void> {
     clearTimeout(saveTimer);
+    savePending = false;
     if (!trailStore) return;
     const record = snapshotRecord(Date.now());
     await enqueueWrite(() => trailStore.save(record));
@@ -154,6 +178,7 @@ function createTrailChatStore(): TrailChatStore {
   function persistSoon(): void {
     if (!trailStore) return;
     clearTimeout(saveTimer);
+    savePending = true;
     saveTimer = setTimeout(() => void persistNow(), 300);
   }
 
@@ -484,18 +509,13 @@ function createTrailChatStore(): TrailChatStore {
   }
 
   /**
-   * 이전 Trail로 합친다(D-6). 지금 Trail에 질문이 있거나 답변을 생성하는 중이면 하지 않는다.
-   * 지금 Trail(질문 없음)은 비어 있으면 지우고, 합친 Trail이 지금 Trail이 된다. 그 Trail의 서버 대화(conversationId)가 이어진다.
+   * 이전 Trail로 옮긴다(D-6). 지금 Trail에 질문이 있어도 되고 답변을 생성하는 중이어도 된다("새로운 트레일 시작하기"와 같다).
+   * 지금 Trail은 마지막 상태로 이력에 남고(질문·확정 논문이 없던 빈 Trail이면 지운다. 생성 중이던 답변은 저장하지 않는다),
+   * 옮긴 Trail이 지금 Trail이 된다. 그 Trail의 서버 대화(conversationId)가 이어진다.
    */
   async function switchToTrail(id: string): Promise<SwitchTrailResult> {
     if (!trailStore) return { ok: false, reason: 'unavailable' };
     if (!restoreSettled) await restored;
-    const blocked = (): SwitchTrailResult | null =>
-      ragStatus !== 'IDLE' ? { ok: false, reason: 'busy' }
-      : !canMergeIntoPrevious(messages) ? { ok: false, reason: 'has-questions' }
-      : null;
-    const early = blocked();
-    if (early) return early;
     if (id === conversationId) return { ok: false, reason: 'not-found' };
 
     let record: TrailRecord | null;
@@ -508,12 +528,11 @@ function createTrailChatStore(): TrailChatStore {
       console.warn('[trailChatStore] 이전 Trail을 불러오지 못했습니다:', err);
       return { ok: false, reason: 'not-found' };
     }
-    // 불러오는 사이에 질문을 보냈거나 다른 Trail로 바뀌었을 수 있다.
-    const late = blocked();
-    if (late) return late;
+    // 불러오는 사이에 다른 Trail로 바뀌었다면(예: 그 사이 새 Trail 시작) 이 요청은 버린다.
+    if (id === conversationId) return { ok: false, reason: 'not-found' };
 
     const now = Date.now();
-    // 지금 Trail(질문 없음)은 이전 Trail보다 1ms 이르게 저장한다(resetTrail과 같은 이유).
+    // 지금 Trail은 옮긴 Trail보다 1ms 이르게 저장한다(resetTrail과 같은 이유).
     const previous = snapshotRecord(now - 1);
     const currentNode = ($state.snapshot(trailNodes) as TrailNode[]).find((n) => n.paperId === activePaperId);
     const missingTitles = record.nodes.filter((n) => missing.includes(n.paperId)).map((n) => n.title || n.paperId);
@@ -523,7 +542,7 @@ function createTrailChatStore(): TrailChatStore {
         id: WELCOME_MESSAGE_ID,
         role: 'bot',
         content:
-          `이전 Trail로 돌아왔습니다. 지금 읽는 논문은 질문하면 이 Trail에 추가됩니다.\n${DISCLOSURE}` +
+          `이전 Trail로 옮겼습니다. 지금 읽는 논문은 질문하면 이 Trail에 추가됩니다.\n${DISCLOSURE}` +
           (missingTitles.length > 0
             ? `\n※ ${missingTitles.length}편(${shown})은 로컬 캐시 보관 기간(${PAPER_CACHE_TTL_DAYS}일)이 지나 지워져 검색되지 않습니다. 해당 논문 페이지를 다시 열면 검색됩니다.`
             : ''),
@@ -534,28 +553,31 @@ function createTrailChatStore(): TrailChatStore {
     conversationId = record.id;
     trailCreatedAt = record.createdAt;
     turn = record.turn;
+    // 생성 중이던 답변은 이전 대화에 속한다. 끝나도 이 대화의 상태·turn을 건드리지 않는다(askQuestion의 stillCurrent).
+    ragStatus = 'IDLE';
     inFlight.clear();
     skipRestore = true;
     clearTimeout(saveTimer);
-    // 합친 Trail을 지금 Trail로 저장한다(갱신 시각이 가장 최근이 된다).
+    savePending = false;
+    // 옮긴 Trail을 지금 Trail로 저장한다(갱신 시각이 가장 최근이 된다).
     const next = snapshotRecord(now);
     void enqueueWrite(() => trailStore.switchTo(previous, next));
     return { ok: true, missingPapers: missingTitles };
   }
 
-  function resetTrail(): void {
-    // 이전 Trail은 지우지 않고 마지막 상태로 저장해 이력에 남긴다(생성 중이던 답변은 제외). 질문·확정 논문이 없던 빈 Trail은 기록할 내용이 없어 지운다.
-    // 이전 Trail 저장 시각은 새 Trail보다 1ms 이르게 둔다. 마지막으로 갱신된 레코드가 지금 Trail이라 같은 시각이면 어느 쪽인지 가려지지 않는다.
-    const now = Date.now();
-    const previous = trailStore ? snapshotRecord(now - 1) : null;
+  /**
+   * 새 Trail의 화면·대화 상태로 바꾼다. 지금 읽는 논문은 새 Trail에도 남긴다(잠정). 비우면 논문 페이지가 다시 등록되지 않아
+   * 다음 질문이 빈 Trail을 검색한다. 생성 중이던 답변은 이전 대화에 속하므로 끝나도 이 상태를 건드리지 않는다(askQuestion의 stillCurrent).
+   * 저장은 호출한 쪽이 한다.
+   */
+  function startFreshState(now: number, notice: string): void {
     messages = [
       {
         id: WELCOME_MESSAGE_ID,
         role: 'bot',
-        content: `새로운 탐색 세션이 시작되었습니다. 질문을 입력해주세요.\n${DISCLOSURE}`,
+        content: `${notice}\n${DISCLOSURE}`,
       },
     ];
-    // 지금 읽는 논문은 새 Trail에도 남긴다(잠정). 비우면 논문 페이지가 다시 등록되지 않아 다음 질문이 빈 Trail을 검색한다.
     trailNodes = restartNodes($state.snapshot(trailNodes) as TrailNode[], activePaperId);
     conversationId = crypto.randomUUID();
     trailCreatedAt = now;
@@ -564,11 +586,62 @@ function createTrailChatStore(): TrailChatStore {
     inFlight.clear();
     skipRestore = true;
     clearTimeout(saveTimer);
+    savePending = false;
+  }
+
+  function resetTrail(): void {
+    // 이전 Trail은 지우지 않고 마지막 상태로 저장해 이력에 남긴다(생성 중이던 답변은 제외). 질문·확정 논문이 없던 빈 Trail은 기록할 내용이 없어 지운다.
+    // 이전 Trail 저장 시각은 새 Trail보다 1ms 이르게 둔다. 마지막으로 갱신된 레코드가 지금 Trail이라 같은 시각이면 어느 쪽인지 가려지지 않는다.
+    const now = Date.now();
+    const previous = trailStore ? snapshotRecord(now - 1) : null;
+    startFreshState(now, '새로운 탐색 세션이 시작되었습니다. 질문을 입력해주세요.');
     if (trailStore && previous) {
       // 새 Trail도 빈 레코드로 저장한다. 이게 없으면 패널을 다시 열 때 이전 Trail이 되살아난다.
       const fresh = snapshotRecord(now);
       void enqueueWrite(() => trailStore.switchTo(previous, fresh));
     }
+  }
+
+  /** 기록 삭제 전에 지금 상태를 저장소에 반영한다(디바운스 중인 저장과 쓰기 대기열을 비운다). */
+  async function settleSaves(): Promise<void> {
+    if (!restoreSettled) await restored;
+    if (savePending) await persistNow();
+    await writeChain;
+  }
+
+  async function previewClearTrails(since: number): Promise<ClearTrailsPreview | null> {
+    if (!trailStore) return null;
+    await settleSaves();
+    const [count, current] = await Promise.all([trailStore.countSince(since), trailStore.load(conversationId)]);
+    return { count, includesCurrent: current !== null && current.updatedAt >= since && !isEmptyTrail(current) };
+  }
+
+  async function clearTrails(since: number): Promise<ClearTrailsResult> {
+    if (!trailStore) return { ok: false, reason: 'unavailable' };
+    await settleSaves();
+    let deleted: number;
+    let currentInRange: boolean;
+    try {
+      const [count, current] = await Promise.all([trailStore.countSince(since), trailStore.load(conversationId)]);
+      currentInRange = current !== null && current.updatedAt >= since;
+      await trailStore.deleteSince(since);
+      deleted = count;
+    } catch (err) {
+      console.warn('[trailChatStore] 기록 삭제 실패:', err);
+      return { ok: false, reason: 'failed' };
+    }
+    if (!currentInRange) return { ok: true, deleted, resetCurrent: false };
+
+    // 지금 Trail의 레코드도 지워졌다. 내용이 있으면 대화를 비우고 새로 시작한다(화면에 남은 대화가 저장소에는 없는 상태를 막는다).
+    // 내용이 없으면 화면은 그대로 두되, 빈 레코드를 다시 저장한다. 이게 없으면 패널을 다시 열 때 더 오래된 Trail이 지금 Trail로 되살아난다.
+    const now = Date.now();
+    const hasContent =
+      messages.some((m) => m.role === 'user') || ($state.snapshot(trailNodes) as TrailNode[]).some((n) => !n.tentative);
+    if (hasContent) startFreshState(now, '기록을 삭제했습니다. 새로운 탐색 세션이 시작되었습니다. 질문을 입력해주세요.');
+    skipRestore = true;
+    const marker = snapshotRecord(now);
+    void enqueueWrite(() => trailStore.save(marker));
+    return { ok: true, deleted, resetCurrent: hasContent };
   }
 
   return {
@@ -584,14 +657,13 @@ function createTrailChatStore(): TrailChatStore {
     get activePaperId() {
       return activePaperId;
     },
-    get canMergeIntoPrevious() {
-      return ragStatus === 'IDLE' && canMergeIntoPrevious(messages);
-    },
     registerPaper,
     askQuestion,
     resetTrail,
     listPreviousTrails,
     switchToTrail,
+    previewClearTrails,
+    clearTrails,
   };
 }
 
