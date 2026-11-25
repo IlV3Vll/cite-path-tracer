@@ -8,7 +8,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 코드 기준점 | `progressed` = 37e8c39 (PR #23까지 병합, 이전 05 보관본 제거를 위해 2026-11-23 이력을 다시 썼다). `claude/dev`는 그 위에 이 문서 갱신, 임베딩 영속화·Trail 잠정/확정·TTL·오류 수정, wip에서 옮긴 도구·README가 있고(PR #25, `progressed`에 병합됨 0c5b78c), 그 뒤에 Trail 저장소(`trails` store)·Trail 메뉴·기간별 기록 삭제·탭 파서 주입 커밋이 이어진다(PR #26, PR #25에는 들어 있지 않다) |
+| 코드 기준점 | `progressed` = 9d3c99c (PR #25 병합 커밋. PR #23까지는 37e8c39였고 이전 05 보관본 제거를 위해 2026-11-23 이력을 다시 썼다). `claude/dev`는 그 위에 이 문서 갱신, 임베딩 영속화·Trail 잠정/확정·TTL·오류 수정, wip에서 옮긴 도구·README가 있고(PR #25, `progressed`에 병합됨 0c5b78c), 그 뒤에 Trail 저장소(`trails` store)·Trail 메뉴·기간별 기록 삭제·탭 파서 주입 커밋이 이어진다(PR #26, PR #25에는 들어 있지 않다) |
 | `claude/wip` | 모든 작업의 시작점. 2026-11-26에 dev 끝(17379dc)으로 reset했고(이전 5a1395e의 실험 도구·결과·README·고지문은 PR #25로 dev에 있다) 이후 작업은 wip에서 완성한 뒤 dev로 옮긴다. 옮긴 직후에는 dev와 같은 트리다(§7) |
 | 프론트엔드 | `npm test` 220건 통과, `npm run build` 통과, `tsc --noEmit` 오류 0건 (claude/dev d1d4221, 2026-11-26, Node 22) |
 | 서버 | `unittest` 94건 통과, `Event loop is closed` 출력 0건 (claude/dev 22663f5, 2026-11-26, Python 3.13. 이후 서버 코드 변경 없음). 3.11 결과는 PR #23 시점 |
@@ -178,7 +178,7 @@
 | 브랜치 | 역할 | 상태 |
 |---|---|---|
 | `main` | 최종본만 관리 | 빈 Initial Commit(1154993). 병합은 승인 항목 |
-| `progressed` | 사용자의 개발 과정 | 37e8c39 (이력 재작성 후. 이전 해시 c65bc48 등은 더 이상 이 브랜치에 없다) |
+| `progressed` | 사용자의 개발 과정 | 9d3c99c (PR #25 병합 커밋. 이력 재작성 시점은 37e8c39이고 이전 해시 c65bc48 등은 더 이상 이 브랜치에 없다) |
 | `claude/dev` | 완성본만 올리는 브랜치, 병합 판단선 | progressed 위에 구현 현황 표, 임베딩 영속화, Trail 잠정/확정, 이전 임베딩 정리, 오류 수정, 논문 캐시 TTL, wip 도구 이관(PR #25, 병합됨)과 그 뒤의 Trail 저장소·Trail 메뉴·기간별 기록 삭제·탭 파서 주입(PR #26) |
 | `claude/wip` | 모든 작업의 시작점: 시도·실험·구현(PR 대상 아님, `--force-with-lease` 사전 승인) | dev 끝에서 시작, 완성본을 dev로 옮긴 뒤 같은 트리 |
 | `experiment/api-test` | 보류 | — |
