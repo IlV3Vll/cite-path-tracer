@@ -8,8 +8,8 @@
 
 | 항목 | 값 |
 |---|---|
-| 코드 기준점 | `progressed` = 37e8c39 (PR #23까지 병합, 이전 05 보관본 제거를 위해 2026-11-23 이력을 다시 썼다). `claude/dev`는 그 위에 이 문서 갱신과 임베딩 영속화·Trail 잠정/확정 커밋이 있다(PR #25) |
-| `claude/wip` | 5a1395e. 실험 도구·결과, README 초안, 모델 고지문 수정이 있고 dev에는 없다(§7) |
+| 코드 기준점 | `progressed` = 37e8c39 (PR #23까지 병합, 이전 05 보관본 제거를 위해 2026-11-23 이력을 다시 썼다). `claude/dev`는 그 위에 이 문서 갱신, 임베딩 영속화·Trail 잠정/확정·TTL·오류 수정, wip에서 옮긴 도구·README 커밋이 있다(PR #25) |
+| `claude/wip` | 5a1395e. 실험 도구·결과, README, 모델 고지문 수정은 dev(PR #25)로 옮겼다. wip는 이후 새 시도용으로 남긴다(§7) |
 | 프론트엔드 | `npm test` 176건 통과, `npm run build` 통과, `tsc --noEmit` 오류 0건 (claude/dev 22663f5, 2026-11-26, Node 22) |
 | 서버 | `unittest` 94건 통과, `Event loop is closed` 출력 0건 (claude/dev 22663f5, 2026-11-26, Python 3.13). 3.11 결과는 PR #23 시점 |
 | 요구 버전 | Node 22.12+ (vite 8.3.6 engines), Python 3.10+ (3.9는 import에서 실패). 실행해 본 것은 Python 3.10·3.11·3.13이고 3.12는 실행하지 않았다. 서버 의존성은 `>=`로 고정하지 않았다 |
@@ -44,8 +44,8 @@
 | 근거 위치로 페이지 이동 (`pageLocator`) | Completed* | 합성 arXiv HTML·가짜 브라우저 테스트, 사용자 확인 | id 없는 섹션(`sec-N`)은 본문 앞부분 일치로만 찾는다 |
 | 대화 기록 로컬 저장·복원 | Completed* | 단위 테스트, 가짜 `chrome.storage` 하네스, 사용자 확인 | 메시지 200개·약 2 MB 상한. 단일 Trail 임시 형태. D-6의 `trails` store는 없다 |
 | Trail 잠정/확정 멤버십 (D-6 일부, 2026-11-26) | Needs Verification | 순수 로직·세션 직렬화 단위 테스트 8건. 실제 사이드패널·탭 전환 확인 없음 | 논문을 열면 캐시·임베딩은 바로 저장하고 Trail 노드는 잠정으로 둔다. 그 논문에서 첫 질문을 보내면 확정하고, 질문 없이 다른 논문으로 옮기거나 패널을 닫으면 잠정 노드는 Trail에서 빠진다(캐시는 유지). 검색 범위는 확정 노드 + 현재 논문이다. 이력 패널·`trails` store·병합·`referredFrom`은 없다. 잠정 칩은 점선으로 표시. "New Trail"은 지금 읽는 논문을 잠정 노드로 남긴다(이전에는 비워서 다음 질문이 빈 Trail을 검색했다). 답변 생성 중 "New Trail"을 눌러도 이전 질문의 종료 처리가 새 대화의 상태·turn을 덮어쓰지 않는다. 스토어 자체는 Node에서 실행할 수 없어 사이드패널 동작은 미확인 |
-| 제3자 고지문 (`frontend/public/THIRD_PARTY_NOTICES.txt`) | Needs Verification | 빌드 산출물에 복사됨 | 모델 저작권 줄은 허브 표기를 근거로 한 표기이고 저작권자 본인 확인은 없다(KI-21). 수정본은 wip에만 있다 |
-| README | In Progress | — | dev의 `README.md`는 0바이트(KI-15). 초안은 wip에 있고 사용자가 새 환경에서 절차를 시험해 확인했다(2026-11-23). dev 이관 대기 |
+| 제3자 고지문 (`frontend/public/THIRD_PARTY_NOTICES.txt`) | Needs Verification | 빌드 산출물에 복사됨 | 모델 저작권 줄은 허브 표기를 근거로 한 표기(사용자 지정)이고 저작권자 본인 확인은 없다(KI-21). 수정본은 PR #25로 dev에 옮겼다 |
+| README | Completed* | 사용자가 새 환경에서 절차를 시험해 동작 확인(2026-11-23, Python 3.13 Windows) | PR #25에서 dev로 옮겼다. 이후 추가한 TTL·Trail 멤버십 문단은 사용자 확인 전 |
 
 ### 3.2 논문 파싱과 저장
 
@@ -115,13 +115,13 @@
 |---|---|---|
 | KI-11 | OpenAlex 해소 결과가 `arxivId`를 채우지 않는다. DOI(`10.48550/arxiv.*`)에서 ID를 유도해야 한다 | Open (D-7 선행 조건) |
 | KI-14 | 수식이 chunk 텍스트에 렌더링 글자와 LaTeX로 이중 추출되던 문제 | **수정 병합**(PR #23, `PARSER_VERSION` 4, 수식은 LaTeX 한 번). 수정 전 파서 기준 코퍼스 5편 chunk 519개 중 97개(18.7%)의 텍스트가 달라진다. 잔여: 파서 DOM 테스트 없음, 답변에 주는 영향 미측정, 저장된 논문은 재파싱 필요, E1·E3·RQ2 수치는 수정 전 텍스트 기준 |
-| KI-15 | 추적되는 0바이트 `README.md` | Open (wip 초안, 절차는 사용자가 11-23 확인, dev 이관 대기) |
+| KI-15 | 추적되는 0바이트 `README.md` | 해결(PR #25로 README 이관, 절차는 사용자가 11-23 확인) |
 | KI-16 | 빌드 산출물에 쓰이지 않는 asyncify ORT wasm(약 27 MB) 포함, `sidepanel` 청크 약 620 kB | Open (빌드 설정 변경이라 별도 검토) |
 | KI-17 | 검색 범위에 임계값이 없어 인사말에도 상위 5개가 서버로 간다. 점수로는 분리되지 않았다(실험 F) | Open (잡담 게이트는 사용자가 직접 관리) |
 | KI-18 | 서버 저장소가 메모리, 토큰 발급·요청 크기·레이트 리밋 없음. 주소가 공개되면 누구나 토큰을 받아 LLM 비용을 쓸 수 있다. Cloudflare 퀵 터널은 SSE 미지원·주소 변경·가동 보장 없음 | Open (호스팅·보존 정책과 함께 결정, 사용자 외부 확인 대상) |
 | KI-19 | 프롬프트 효과 검증이 제한적이다(문항 48·12개, 채점자 한 종류). `no_retrieval` 직접 답변과 저자 의도 단정 금지 준수는 평가하지 않았다 | Open |
 | KI-20 | `localSearch.ts`가 최상위 `onnxruntime-web` 1.31.1을 쓰고 Transformers.js는 중첩된 1.31.0-dev를 쓴다 | Open (하네스에서는 동작) |
-| KI-21 | 모델 MIT 고지문의 저작권자가 허브에 표기되어 있지 않다. 고지문 표기는 사용자가 정했고 저작권자 확인은 없다 | Open (수정본은 wip) |
+| KI-21 | 모델 MIT 고지문의 저작권자가 허브에 표기되어 있지 않다. 고지문 표기는 사용자가 정했고 저작권자 확인은 없다 | Open (고지문 수정본은 PR #25로 dev에 있음, 저작권자 확인은 사용자) |
 | KI-22 | `types/index.ts`의 `TrailSession`·`TrailNode`가 미사용 | Open (삭제는 승인 대상) |
 | KI-24 | 제목형 짧은 chunk가 그림·표 안 `p.ltx_p`일 가능성(DOM 미확인) | 완화(D-20) |
 | KI-25 | 실패한 OpenAlex 조회가 캐시되지 않는다 | 완화(D-21 쿨다운) |
@@ -178,7 +178,7 @@
 | `claude/wip` | 시도·실험 브랜치(PR 대상 아님, `--force-with-lease` 사전 승인) | 5a1395e |
 | `experiment/api-test` | 보류 | — |
 
-wip에만 있고 dev에 없는 것: KI-35 도구·결과, C1 진단, RQ2 전체와 C'' 도구·결과, E1 전체(`experiments/e1-chunking/`), 수식 표현 비교, README 초안, 모델 고지문 수정. wip의 `LICENSE`(내용은 라이선스가 아니라 고지 항목)는 사용자 요청으로 wip에서 삭제했다(2026-11-23, 별도 커밋). 프로젝트 라이선스는 아직 정하지 않았다. 논문 본문은 어느 브랜치에도 커밋하지 않는다(논문별 라이선스).
+wip의 실험 도구·결과(KI-35, C1 진단, RQ2 전체와 C'' , E1 전체, 수식 표현 비교), README, 모델 고지문 수정은 PR #25로 dev에 옮겼고 `experiments/`·README·고지문은 wip와 파일 내용이 같다. 이 실험의 Python 테스트 일부(`test_answer_run`, `test_rq2_inputs`)는 gitignore된 `.work/` 산출물이 있어야 통과한다(없으면 실패. `.work` 포함 63건 통과 확인). wip의 `LICENSE`(내용은 라이선스가 아니라 고지 항목)는 사용자 요청으로 wip에서 삭제했다(2026-11-23, 별도 커밋). 프로젝트 라이선스는 아직 정하지 않았다. 논문 본문은 어느 브랜치에도 커밋하지 않는다(논문별 라이선스).
 
 ## 8. 승인·확인 대기
 
@@ -198,13 +198,13 @@ wip에만 있고 dev에 없는 것: KI-35 도구·결과, C1 진단, RQ2 전체�
 
 제출 마감은 2026-11-29다.
 
-1. wip → dev 도구 PR: KI-35·C1·RQ2·C''·E1·수식 표현 도구와 결과 문서, 모델 고지문, README(LICENSE 제외). PR 본문에 "합성·탐색 데이터, 소규모, Node 하네스, 제품 성능 주장 아님"을 적는다.
-2. README·`server/hosting/README.md`에 로컬 경로(`127.0.0.1:8000`)와 퀵 터널의 SSE 제약을 반영하고 README의 구현 현황 문구를 이 문서로 바꾼다.
-3. `docs/00` §3.2의 문제 정의를 제품 서술(Trail-in-oracle + 명시적 열기 흐름)에 맞게 정정한다.
-4. 선택: KI-37 목록 chunk 묶기, 수정 파서로 E1 재측정.
+1. `server/hosting/README.md`에 로컬 경로(`127.0.0.1:8000`)와 퀵 터널의 SSE 제약을 반영한다(README는 이관 시 반영됨).
+2. `docs/00` §3.2의 문제 정의를 제품 서술(Trail-in-oracle + 명시적 열기 흐름)에 맞게 정정한다.
+3. 선택: KI-37 목록 chunk 묶기, 수정 파서로 E1 재측정.
 
 ## 10. 최근 변경
 
+- 2026-11-26(wip 이관, 사용자 요청): wip의 `experiments/`(KI-35, C1, RQ2, C', C'', E1, 수식 표현), README, 모델 고지문을 주제별 커밋 8개로 `claude/dev`에 옮겼다(PR #25). 실험 문서·도구는 합성·탐색 데이터, 소규모, Node 하네스이며 제품 성능 주장이 아니다. wip에만 있던 지워진 05 보관본(`docs/experiments/05_..._archive`)은 옮기지 않았다.
 - 2026-11-26: chunk 임베딩 IndexedDB 영속화(DB v4)와 Trail 잠정/확정 멤버십을 `claude/dev`에 구현했다(사용자 요청: 방문만 한 논문은 첫 질문 전까지 잠정, 영속화). 단위 테스트는 순수 로직과 메모리 백엔드뿐이고 실제 확장 확인은 없다(KI-39). 가정: 방문 논문의 파싱 결과·임베딩 캐시는 즉시 저장, 논문 캐시 자동 삭제는 이 시점에는 하지 않음(이후 사용자가 TTL을 요청해 아래 항목처럼 적용), 질문 없이 다른 논문으로 옮기면 잠정 노드 제거. 서버 전송 범위·API·manifest·의존성 변경 없음.
 - 2026-11-26(오류 수정, 사용자 요청): `tsc --noEmit` 오류 3건(`conversationId` 타입, `pageLocator` 인자 튜플, wasm 설정 undefined), KI-38, "New Trail" 버그 2건(현재 논문이 Trail에서 사라져 빈 Trail을 검색, 답변 생성 중 초기화 시 이전 질문이 새 대화 상태를 덮어씀)을 고쳤다. 논문 캐시 TTL(30일)을 적용했다(사용자 요청, 삭제 커밋 22663f5 분리). 점검은 chatStore·ragClient·dense·세션·서버 테스트 중심이며 파서·참고문헌 해소기 등 전체를 감사한 것은 아니다.
 - 2026-11-23: 이 문서를 표 중심으로 바꿔 저장소에 둔다(`docs/05_IMPLEMENTATION_STATUS.md`). 이전 장문판은 Claude 프로젝트에서만 관리했고 실험별 상세는 프로젝트의 `claude/05a`~`05d`와 wip의 `experiments/` 문서에 있다. `docs/experiments/05_IMPLEMENTATION_STATUS_archive_2026-11-16.md`는 progressed·dev의 git 이력에서 제거했다(사용자 승인, 2026-11-23, force push. 이 때문에 progressed와 dev의 해시가 바뀌었다). 이전 커밋은 병합된 PR의 `refs/pull/*`로 GitHub에 남아 있어 해시를 알면 내려받을 수 있다. KI-38 신설. PR #22(인용 문헌 카드)·PR #23(KI-14 수정) 병합을 반영했다.
