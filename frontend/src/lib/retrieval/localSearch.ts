@@ -4,7 +4,9 @@ import { globalPaperCache } from "../store/globalPaperCache";
 import ortWasmUrl from "onnxruntime-web/ort-wasm-simd-threaded.wasm?url";
 import ortMjsUrl from "onnxruntime-web/ort-wasm-simd-threaded.mjs?url";
 import { filterSearchableChunks } from "./chunkFilter.ts";
-import { DenseRetriever, InMemoryEmbeddingStore } from "./dense.ts";
+import { DenseRetriever, InMemoryEmbeddingStore, type EmbeddingStore } from "./dense.ts";
+import { idbEmbeddingBackend } from "./idbEmbeddingBackend.ts";
+import { EMBEDDING_CACHE_VERSION, PersistentEmbeddingStore } from "./persistentEmbeddingStore.ts";
 import type { TransformersEmbedderOptions } from "./transformersEmbedder.ts";
 import { WorkerEmbedder } from "./workerEmbedder.ts";
 import type { RetrievalResult } from "./types.ts";
@@ -21,6 +23,13 @@ import {
  */
 export const LOCAL_EMBEDDING_MODEL = "Xenova/multilingual-e5-small";
 
+/**
+ * 임베딩 모델 파일의 리비전. 영속화된 임베딩 캐시의 무효화 키에 들어간다.
+ * `public/models/`의 가중치·설정 파일이 바뀌면(tools/install-model.mjs의 SHA-256 목록이 바뀌는 경우) 올린다.
+ * 올리면 이전 벡터는 쓰이지 않고 논문을 열 때 다시 계산된다.
+ */
+export const LOCAL_EMBEDDING_REVISION = 1;
+
 /** 기본 검색 후보 수. 튜닝한 값이 아니다. */
 export const LOCAL_SEARCH_TOP_K = 5;
 
@@ -36,6 +45,17 @@ const PREFETCH_BATCH_SIZE = 1;
 
 let retriever: DenseRetriever | null = null;
 
+/** 영속 임베딩 저장소. IndexedDB를 쓸 수 없는 환경이면 메모리 저장소로 대신한다. */
+function createEmbeddingStore(): EmbeddingStore {
+  if (typeof indexedDB === "undefined") return new InMemoryEmbeddingStore();
+  return new PersistentEmbeddingStore({
+    backend: idbEmbeddingBackend,
+    // 벡터를 서로 바꿔 쓸 수 없게 만드는 조건: 모델 파일 리비전, 캐시 형식, batch 크기(구성에 따라 벡터가 달라진다, KI-27).
+    // 모델 id와 dtype, 문서 접두어는 DenseRetriever의 namespace에 이미 들어 있다.
+    salt: `rev${LOCAL_EMBEDDING_REVISION}|v${EMBEDDING_CACHE_VERSION}|b${PREFETCH_BATCH_SIZE}`,
+  });
+}
+
 /** 번들러가 준 경로(`/assets/...`)는 확장 루트 기준이므로 확장 URL로 바꾼다. 이미 절대 URL이면 그대로 둔다. */
 function extensionUrl(path: string): string {
   return /^[a-z][a-z0-9+.-]*:/i.test(path) ? path : chrome.runtime.getURL(path);
@@ -43,7 +63,8 @@ function extensionUrl(path: string): string {
 
 /**
  * 로컬 Dense 검색기. 첫 호출에서 만들고 재사용한다(모델 로드와 chunk 임베딩 캐시를 공유).
- * 임베딩 캐시는 메모리뿐이라 사이드패널을 닫으면 사라진다. 영속화는 저장 정책이 정해진 뒤에 한다.
+ * chunk 임베딩은 IndexedDB(`embeddings` 스토어)에 영속화한다. 모델·접두어·모델 리비전·캐시 형식·batch 크기·chunk 본문이
+ * 하나라도 다르면 저장된 벡터를 쓰지 않고 다시 계산한다(persistentEmbeddingStore.ts).
  */
 export function getLocalRetriever(): DenseRetriever {
   if (!retriever) {
@@ -67,15 +88,18 @@ export function getLocalRetriever(): DenseRetriever {
         return new TransformersEmbedder(options);
       },
     });
+    const store = createEmbeddingStore();
     retriever = new DenseRetriever({
       embedder,
-      store: new InMemoryEmbeddingStore(),
+      store,
       // multilingual-e5 계열은 질의와 문서에 서로 다른 접두어를 요구한다.
       queryPrefix: "query: ",
       documentPrefix: "passage: ",
       // 질의가 진행 중인 batch 하나만 기다리도록 batch를 작게 나눈다.
       batchSize: PREFETCH_BATCH_SIZE,
     });
+    // 모델·설정이 바뀌어 더는 쓸 수 없는 이전 벡터를 정리한다(파생 데이터. 논문은 다시 열 때 현재 설정으로 다시 계산된다).
+    if (store instanceof PersistentEmbeddingStore) void store.pruneStale(retriever.namespace);
   }
   return retriever;
 }
@@ -83,7 +107,7 @@ export function getLocalRetriever(): DenseRetriever {
 /**
  * 논문을 열었을 때 chunk 임베딩을 미리 계산한다(서버 전송 없음). 첫 질문의 대기 시간을 줄이는 준비 단계이며,
  * 실패해도 질문 시 다시 계산하므로 오류는 호출한 쪽에서 무시해도 된다.
- * 임베딩 캐시는 메모리뿐이다(`getLocalRetriever` 참고).
+ * 계산한 임베딩은 영속 저장소에 남아 다음에 같은 논문을 열면 다시 계산하지 않는다(`getLocalRetriever` 참고).
  */
 export async function prefetchPaperEmbeddings(paperId: string): Promise<number> {
   const stored: TrailChunk[] = await globalPaperCache.getChunksForTrail([paperId]);

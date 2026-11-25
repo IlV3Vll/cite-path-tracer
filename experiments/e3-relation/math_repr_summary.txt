@@ -1,0 +1,28 @@
+풀에 Gold가 없는 그룹(A 풀에서 Gold가 다른 논문에 있는 경우 등) 수: 54 | E3_B에서: 없음
+
+== E3_B (문항 42) ==
+상위5 hit 문항 수: {'DBL': 18, 'TEX': 19, 'RND': 18} | 평균 log2 순위(작을수록 좋음): {'DBL': 3.353, 'TEX': 3.282, 'RND': 3.297}
+  TEX-RND 전체      n=42 평균차(log2, TEX−RND) -0.015 [-0.132,+0.086] | RND가 나음 15·TEX가 나음 7·동점 20 | 부호검정 p=0.134 | hit TEX만 1·RND만 0
+  TEX-RND 영향 부분집합 n=14 평균차(log2, TEX−RND) -0.059 [-0.412,+0.239] | RND가 나음 7·TEX가 나음 5·동점 2 | 부호검정 p=0.774 | hit TEX만 1·RND만 0
+  DBL-TEX 전체      n=42 평균차(log2, DBL−TEX) +0.071 [-0.020,+0.197] | TEX가 나음 13·DBL가 나음 12·동점 17 | 부호검정 p=1.000 | hit DBL만 0·TEX만 1
+  DBL-TEX 영향 부분집합 n=20 평균차(log2, DBL−TEX) +0.140 [-0.049,+0.397] | TEX가 나음 8·DBL가 나음 8·동점 4 | 부호검정 p=1.000 | hit DBL만 0·TEX만 1
+  DBL-RND 전체      n=42 평균차(log2, DBL−RND) +0.056 [-0.009,+0.128] | RND가 나음 18·DBL가 나음 8·동점 16 | 부호검정 p=0.076 | hit DBL만 0·RND만 0
+  DBL-RND 영향 부분집합 n=20 평균차(log2, DBL−RND) +0.100 [-0.033,+0.243] | RND가 나음 12·DBL가 나음 4·동점 4 | 부호검정 p=0.077 | hit DBL만 0·RND만 0
+
+== E3_A (문항 30) ==
+상위5 hit 문항 수: {'DBL': 11, 'TEX': 13, 'RND': 11} | 평균 log2 순위(작을수록 좋음): {'DBL': 2.522, 'TEX': 2.48, 'RND': 2.519}
+  TEX-RND 전체      n=30 평균차(log2, TEX−RND) -0.039 [-0.208,+0.104] | RND가 나음 8·TEX가 나음 5·동점 17 | 부호검정 p=0.581 | hit TEX만 2·RND만 0
+  TEX-RND 영향 부분집합 n=10 평균차(log2, TEX−RND) -0.112 [-0.595,+0.315] | RND가 나음 4·TEX가 나음 3·동점 3 | 부호검정 p=1.000 | hit TEX만 2·RND만 0
+  DBL-TEX 전체      n=30 평균차(log2, DBL−TEX) +0.042 [-0.063,+0.204] | TEX가 나음 5·DBL가 나음 10·동점 15 | 부호검정 p=0.302 | hit DBL만 0·TEX만 2
+  DBL-TEX 영향 부분집합 n=15 평균차(log2, DBL−TEX) +0.070 [-0.126,+0.379] | TEX가 나음 2·DBL가 나음 7·동점 6 | 부호검정 p=0.180 | hit DBL만 0·TEX만 2
+  DBL-RND 전체      n=30 평균차(log2, DBL−RND) +0.003 [-0.093,+0.086] | RND가 나음 10·DBL가 나음 7·동점 13 | 부호검정 p=0.629 | hit DBL만 0·RND만 0
+  DBL-RND 영향 부분집합 n=15 평균차(log2, DBL−RND) -0.004 [-0.190,+0.150] | RND가 나음 5·DBL가 나음 5·동점 5 | 부호검정 p=1.000 | hit DBL만 0·RND만 0
+
+== RQ2_C (문항 12) ==
+상위5 hit 문항 수: {'DBL': 2, 'TEX': 1, 'RND': 1} | 평균 log2 순위(작을수록 좋음): {'DBL': 3.124, 'TEX': 3.355, 'RND': 3.315}
+  TEX-RND 전체      n=12 평균차(log2, TEX−RND) +0.039 [+0.007,+0.081] | RND가 나음 5·TEX가 나음 1·동점 6 | 부호검정 p=0.219 | hit TEX만 0·RND만 0
+  TEX-RND 영향 부분집합 n= 1 평균차(log2, TEX−RND) +0.063 [+0.063,+0.063] | RND가 나음 1·TEX가 나음 0·동점 0 | 부호검정 p=1.000 | hit TEX만 0·RND만 0
+  DBL-TEX 전체      n=12 평균차(log2, DBL−TEX) -0.230 [-0.551,-0.011] | TEX가 나음 2·DBL가 나음 4·동점 6 | 부호검정 p=0.688 | hit DBL만 1·TEX만 0
+  DBL-TEX 영향 부분집합 n= 3 평균차(log2, DBL−TEX) -0.907 [-1.807,-0.415] | TEX가 나음 0·DBL가 나음 3·동점 0 | 부호검정 p=0.250 | hit DBL만 1·TEX만 0
+  DBL-RND 전체      n=12 평균차(log2, DBL−RND) -0.191 [-0.485,+0.005] | RND가 나음 2·DBL가 나음 4·동점 6 | 부호검정 p=0.688 | hit DBL만 1·RND만 0
+  DBL-RND 영향 부분집합 n= 3 평균차(log2, DBL−RND) -0.799 [-1.585,-0.352] | RND가 나음 0·DBL가 나음 3·동점 0 | 부호검정 p=0.250 | hit DBL만 1·RND만 0

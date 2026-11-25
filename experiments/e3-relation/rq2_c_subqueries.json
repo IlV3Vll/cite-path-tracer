@@ -1,0 +1,86 @@
+{
+ "R01": {
+  "cited": "SC",
+  "refKey": "bib43",
+  "title": "Self-consistency improves chain of thought reasoning in language models",
+  "s1": "그 방법은 최종 답을 어떻게 정해?",
+  "s2": "Self-consistency improves chain of thought reasoning in language models 그 방법은 최종 답을 어떻게 정해?"
+ },
+ "R02": {
+  "cited": "CoT",
+  "refKey": "bib45",
+  "title": "Chain of thought prompting elicits reasoning in large language models",
+  "s1": "Wei et al.의 상식추론 결과는 실제로 어땠어?",
+  "s2": "Chain of thought prompting elicits reasoning in large language models Wei et al.의 상식추론 결과는 실제로 어땠어?"
+ },
+ "R03": {
+  "cited": "Demo",
+  "refKey": "bib21",
+  "title": "Rethinking the role of demonstrations: What makes in-context learning work?",
+  "s1": "Min et al.은 실제로 무엇을 보였어?",
+  "s2": "Rethinking the role of demonstrations: What makes in-context learning work? Min et al.은 실제로 무엇을 보였어?"
+ },
+ "R04": {
+  "cited": "ZSR",
+  "refKey": "bib33",
+  "title": "Large language models are zero-shot reasoners",
+  "s1": "그 zero-shot CoT는 어떻게 동작하는 방법이야?",
+  "s2": "Large language models are zero-shot reasoners 그 zero-shot CoT는 어떻게 동작하는 방법이야?"
+ },
+ "R05": {
+  "cited": "CoT",
+  "refKey": "bib58",
+  "title": "Chain of thought prompting elicits reasoning in large language models",
+  "s1": "그 기준선인 chain-of-thought prompting은 어떤 성과를 보였어?",
+  "s2": "Chain of thought prompting elicits reasoning in large language models 그 기준선인 chain-of-thought prompting은 어떤 성과를 보였어?"
+ },
+ "R06": {
+  "cited": "CoT",
+  "refKey": "bib6",
+  "title": "Chain of thought prompting elicits reasoning in large language models",
+  "s1": "Wei et al.의 접근은 어떤 결과를 보였어?",
+  "s2": "Chain of thought prompting elicits reasoning in large language models Wei et al.의 접근은 어떤 결과를 보였어?"
+ },
+ "R07": {
+  "cited": "SC",
+  "refKey": "bib32",
+  "title": "Self-consistency improves chain of thought reasoning in language models",
+  "s1": "그 다수결 방법은 원래 어떤 방법이야?",
+  "s2": "Self-consistency improves chain of thought reasoning in language models 그 다수결 방법은 원래 어떤 방법이야?"
+ },
+ "R08": {
+  "cited": "Demo",
+  "refKey": "bib27",
+  "title": "Rethinking the role of demonstrations: What makes in-context learning work?",
+  "s1": "그 연구는 무엇을 보였어?",
+  "s2": "Rethinking the role of demonstrations: What makes in-context learning work? 그 연구는 무엇을 보였어?"
+ },
+ "R09": {
+  "cited": "Demo",
+  "refKey": "bib42",
+  "title": "Rethinking the role of demonstrations: What makes in-context learning work?",
+  "s1": "Min et al.은 무엇을 보였어?",
+  "s2": "Rethinking the role of demonstrations: What makes in-context learning work? Min et al.은 무엇을 보였어?"
+ },
+ "R10": {
+  "cited": "STaR",
+  "refKey": "bib84",
+  "title": "STaR: Bootstrapping reasoning with reasoning",
+  "s1": "그 연구는 어떤 방법이야?",
+  "s2": "STaR: Bootstrapping reasoning with reasoning 그 연구는 어떤 방법이야?"
+ },
+ "R11": {
+  "cited": "STaR",
+  "refKey": "bib47",
+  "title": "Star: Bootstrapping reasoning with reasoning",
+  "s1": "자기 방법과는 어떻게 다르다고 해?",
+  "s2": "Star: Bootstrapping reasoning with reasoning 자기 방법과는 어떻게 다르다고 해?"
+ },
+ "R12": {
+  "cited": "CoT",
+  "refKey": "bib62",
+  "title": "Chain of thought prompting elicits reasoning in large language models",
+  "s1": "Wei et al.의 방법은 무엇을 보였어?",
+  "s2": "Chain of thought prompting elicits reasoning in large language models Wei et al.의 방법은 무엇을 보였어?"
+ }
+}

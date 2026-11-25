@@ -80,6 +80,7 @@ export function buildCachedPaper(input: BuildCachedPaperInput): CachedPaper {
     title: title || paperId,
     sourceUrl,
     parsedAt: now,
+    lastVisitedAt: now,
     parserVersion: PARSER_VERSION,
     references,
     chunks: buildChunks(sections),

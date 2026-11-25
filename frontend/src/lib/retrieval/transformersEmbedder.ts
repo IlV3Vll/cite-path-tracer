@@ -53,7 +53,9 @@ export class TransformersEmbedder implements Embedder {
         env.useBrowserCache = false;
       }
       if (wasmPaths) {
-        env.backends.onnx.wasm.wasmPaths = wasmPaths;
+        const wasmEnv = env.backends.onnx.wasm;
+        if (!wasmEnv) throw new Error("onnxruntime-web의 wasm 설정을 찾을 수 없다(wasmPaths를 지정할 수 없음)");
+        wasmEnv.wasmPaths = wasmPaths;
         // 기본값(true)은 wasm 실행 파일(.mjs)을 blob URL로 만들어 import한다. MV3 extension_pages CSP는
         // blob:을 script-src에 허용하지 않으므로 확장 안의 URL을 직접 import하게 한다.
         env.useWasmCache = false;

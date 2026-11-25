@@ -1,0 +1,36 @@
+{"key": "R01.1", "text": "Zero-shot-CoT 논문은 부록에서 PaLM 540B 실험에 Wang et al. (2022)를 왜 끌어오고, 그 방법은 최종 답을 어떻게 정해?", "kind": "rq2"}
+{"key": "R01.2", "text": "Zero-shot-CoT 논문은 부록에서 PaLM 540B 실험에 Wang et al. (2022)를 왜 끌어오고, 그 방법은 최종 답을 어떻게 정해?", "kind": "rq2"}
+{"key": "R01.3", "text": "Zero-shot-CoT 논문은 부록에서 PaLM 540B 실험에 Wang et al. (2022)를 왜 끌어오고, 그 방법은 최종 답을 어떻게 정해?", "kind": "rq2"}
+{"key": "R02.1", "text": "Zero-shot-CoT 논문은 상식추론에서 성능 이득이 없는 이유를 설명하면서 Wei et al.의 결과를 어떻게 끌어 쓰고, Wei et al.의 상식추론 결과는 실제로 어땠어?", "kind": "rq2"}
+{"key": "R02.2", "text": "Zero-shot-CoT 논문은 상식추론에서 성능 이득이 없는 이유를 설명하면서 Wei et al.의 결과를 어떻게 끌어 쓰고, Wei et al.의 상식추론 결과는 실제로 어땠어?", "kind": "rq2"}
+{"key": "R02.3", "text": "Zero-shot-CoT 논문은 상식추론에서 성능 이득이 없는 이유를 설명하면서 Wei et al.의 결과를 어떻게 끌어 쓰고, Wei et al.의 상식추론 결과는 실제로 어땠어?", "kind": "rq2"}
+{"key": "R03.1", "text": "Zero-shot-CoT 논문은 다른 데이터셋의 CoT 예시를 쓰는 실험을 Min et al.의 선행 연구와 어떻게 연결하고, Min et al.은 실제로 무엇을 보였어?", "kind": "rq2"}
+{"key": "R03.2", "text": "Zero-shot-CoT 논문은 다른 데이터셋의 CoT 예시를 쓰는 실험을 Min et al.의 선행 연구와 어떻게 연결하고, Min et al.은 실제로 무엇을 보였어?", "kind": "rq2"}
+{"key": "R03.3", "text": "Zero-shot-CoT 논문은 다른 데이터셋의 CoT 예시를 쓰는 실험을 Min et al.의 선행 연구와 어떻게 연결하고, Min et al.은 실제로 무엇을 보였어?", "kind": "rq2"}
+{"key": "R04.1", "text": "Self-consistency 논문은 zero-shot CoT에도 적용해 봤다고 하는데 어떤 결과를 보였고, 그 zero-shot CoT는 어떻게 동작하는 방법이야?", "kind": "rq2"}
+{"key": "R04.2", "text": "Self-consistency 논문은 zero-shot CoT에도 적용해 봤다고 하는데 어떤 결과를 보였고, 그 zero-shot CoT는 어떻게 동작하는 방법이야?", "kind": "rq2"}
+{"key": "R04.3", "text": "Self-consistency 논문은 zero-shot CoT에도 적용해 봤다고 하는데 어떤 결과를 보였고, 그 zero-shot CoT는 어떻게 동작하는 방법이야?", "kind": "rq2"}
+{"key": "R05.1", "text": "Self-consistency 논문의 주요 비교 기준선은 무엇이고, 그 기준선인 chain-of-thought prompting은 어떤 성과를 보였어?", "kind": "rq2"}
+{"key": "R05.2", "text": "Self-consistency 논문의 주요 비교 기준선은 무엇이고, 그 기준선인 chain-of-thought prompting은 어떤 성과를 보였어?", "kind": "rq2"}
+{"key": "R05.3", "text": "Self-consistency 논문의 주요 비교 기준선은 무엇이고, 그 기준선인 chain-of-thought prompting은 어떤 성과를 보였어?", "kind": "rq2"}
+{"key": "R06.1", "text": "STaR 논문은 few-shot rationale 프롬프팅에 대해 어떤 평가를 하며 Wei et al.의 연구를 어떻게 쓰고, Wei et al.의 접근은 어떤 결과를 보였어?", "kind": "rq2"}
+{"key": "R06.2", "text": "STaR 논문은 few-shot rationale 프롬프팅에 대해 어떤 평가를 하며 Wei et al.의 연구를 어떻게 쓰고, Wei et al.의 접근은 어떤 결과를 보였어?", "kind": "rq2"}
+{"key": "R06.3", "text": "STaR 논문은 few-shot rationale 프롬프팅에 대해 어떤 평가를 하며 Wei et al.의 연구를 어떻게 쓰고, Wei et al.의 접근은 어떤 결과를 보였어?", "kind": "rq2"}
+{"key": "R07.1", "text": "STaR 논문은 높은 온도 샘플링을 어떻게 평가하고, 마지막에 다수결 방식을 어떻게 언급해? 그 다수결 방법은 원래 어떤 방법이야?", "kind": "rq2"}
+{"key": "R07.2", "text": "STaR 논문은 높은 온도 샘플링을 어떻게 평가하고, 마지막에 다수결 방식을 어떻게 언급해? 그 다수결 방법은 원래 어떤 방법이야?", "kind": "rq2"}
+{"key": "R07.3", "text": "STaR 논문은 높은 온도 샘플링을 어떻게 평가하고, 마지막에 다수결 방식을 어떻게 언급해? 그 다수결 방법은 원래 어떤 방법이야?", "kind": "rq2"}
+{"key": "R08.1", "text": "STaR 논문은 CommonsenseQA few-shot 프롬프트를 고친 것이 성능에 영향이 없을 것이라는 주석에서 어떤 선행 연구를 근거로 들고, 그 연구는 무엇을 보였어?", "kind": "rq2"}
+{"key": "R08.2", "text": "STaR 논문은 CommonsenseQA few-shot 프롬프트를 고친 것이 성능에 영향이 없을 것이라는 주석에서 어떤 선행 연구를 근거로 들고, 그 연구는 무엇을 보였어?", "kind": "rq2"}
+{"key": "R08.3", "text": "STaR 논문은 CommonsenseQA few-shot 프롬프트를 고친 것이 성능에 영향이 없을 것이라는 주석에서 어떤 선행 연구를 근거로 들고, 그 연구는 무엇을 보였어?", "kind": "rq2"}
+{"key": "R09.1", "text": "Chain-of-thought 논문은 프롬프트 민감도를 말하면서 Min et al. (2022)를 어떻게 쓰고, Min et al.은 무엇을 보였어?", "kind": "rq2"}
+{"key": "R09.2", "text": "Chain-of-thought 논문은 프롬프트 민감도를 말하면서 Min et al. (2022)를 어떻게 쓰고, Min et al.은 무엇을 보였어?", "kind": "rq2"}
+{"key": "R09.3", "text": "Chain-of-thought 논문은 프롬프트 민감도를 말하면서 Min et al. (2022)를 어떻게 쓰고, Min et al.은 무엇을 보였어?", "kind": "rq2"}
+{"key": "R10.1", "text": "Chain-of-thought 논문은 중간 단계를 만드는 선행 연구에서 Zelikman et al. (2022)를 어떻게 분류하고, 그 연구는 어떤 방법이야?", "kind": "rq2"}
+{"key": "R10.2", "text": "Chain-of-thought 논문은 중간 단계를 만드는 선행 연구에서 Zelikman et al. (2022)를 어떻게 분류하고, 그 연구는 어떤 방법이야?", "kind": "rq2"}
+{"key": "R10.3", "text": "Chain-of-thought 논문은 중간 단계를 만드는 선행 연구에서 Zelikman et al. (2022)를 어떻게 분류하고, 그 연구는 어떤 방법이야?", "kind": "rq2"}
+{"key": "R11.1", "text": "Zero-shot-CoT 논문은 관련 연구에서 Zelikman et al. (2022)를 어떤 범주로 분류하고, 자기 방법과는 어떻게 다르다고 해?", "kind": "rq2"}
+{"key": "R11.2", "text": "Zero-shot-CoT 논문은 관련 연구에서 Zelikman et al. (2022)를 어떤 범주로 분류하고, 자기 방법과는 어떻게 다르다고 해?", "kind": "rq2"}
+{"key": "R11.3", "text": "Zero-shot-CoT 논문은 관련 연구에서 Zelikman et al. (2022)를 어떤 범주로 분류하고, 자기 방법과는 어떻게 다르다고 해?", "kind": "rq2"}
+{"key": "R12.1", "text": "Min et al. 논문은 후속 연구로 Madaan and Yazdanbakhsh를 소개하면서 Wei et al. (2022b)를 왜 언급하고, Wei et al.의 방법은 무엇을 보였어?", "kind": "rq2"}
+{"key": "R12.2", "text": "Min et al. 논문은 후속 연구로 Madaan and Yazdanbakhsh를 소개하면서 Wei et al. (2022b)를 왜 언급하고, Wei et al.의 방법은 무엇을 보였어?", "kind": "rq2"}
+{"key": "R12.3", "text": "Min et al. 논문은 후속 연구로 Madaan and Yazdanbakhsh를 소개하면서 Wei et al. (2022b)를 왜 언급하고, Wei et al.의 방법은 무엇을 보였어?", "kind": "rq2"}

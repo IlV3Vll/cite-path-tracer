@@ -105,7 +105,12 @@
     <!-- 3. 현재까지 밟아온 탐색 궤적(Trail Path) 렌더링 -->
     <div class="trail-breadcrumbs">
       {#each trailChatStore.trailNodes as node, idx}
-        <span class="trail-chip" class:active={node.paperId === paperId} title={node.title}>
+        <span
+          class="trail-chip"
+          class:active={node.paperId === paperId}
+          class:tentative={node.tentative}
+          title={node.tentative ? `${node.title ?? node.paperId} (질문하면 Trail에 확정됩니다)` : node.title}
+        >
           {idx + 1}. {node.paperId}
         </span>
         {#if idx < trailChatStore.trailNodes.length - 1}
@@ -200,6 +205,12 @@
     background: #dbeafe;
     color: #1d4ed8;
     font-weight: 600;
+  }
+  /* 방문만 한 논문: 첫 질문 전까지 점선으로 표시한다 */
+  .trail-chip.tentative {
+    background: transparent;
+    border: 1px dashed #94a3b8;
+    padding: 0 5px;
   }
   .trail-arrow {
     font-size: 10px;

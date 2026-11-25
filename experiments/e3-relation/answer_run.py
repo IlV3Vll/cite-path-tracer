@@ -23,6 +23,7 @@ import argparse
 import asyncio
 import hashlib
 import json
+import os
 import re
 import sys
 import time
@@ -31,14 +32,18 @@ from pathlib import Path
 from typing import Any
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parents[1] / "server"))
 
 from app.generator import make_generator  # noqa: E402
-from app.prompt import build_generation_input  # noqa: E402
 from app.schemas import ChatRequest  # noqa: E402
+from prompt_variants import VARIANTS, prompt_sha  # noqa: E402
 
-INPUTS = HERE / ".work" / "answer_inputs.json"
-RUNS = HERE / ".work" / "answer_runs.jsonl"
+# 작업 폴더. 환경변수 E3_WORK(HERE 기준 상대 경로 또는 절대 경로)로 바꿀 수 있다. 기본값 `.work`는 기존 E3 답변 단계 실행이다.
+# KI-35 측정은 `.work/ki35/p0`, `.work/ki35/v1`처럼 변형마다 폴더를 따로 쓴다.
+WORK = HERE / os.environ.get("E3_WORK", ".work")
+INPUTS = WORK / "answer_inputs.json"
+RUNS = WORK / "answer_runs.jsonl"
 # 인용 표시는 제품 화면의 배지 파서(frontend/src/lib/chat/citations.ts의 CITATION_GROUP)와 같은 규칙으로 읽는다.
 # `[T1E1]`, `[근거 T1E1]`, `[근거 T1E1, T1E3]`을 모두 받고 그 밖의 대괄호(`[1]`, `[참고]`)는 무시한다.
 _ID = r"T\d+E\d+"
@@ -130,16 +135,18 @@ async def capture_stream(gen: Any, messages: list[dict[str, str]]) -> dict[str, 
     }
 
 
-def build_messages(payload: dict[str, Any]) -> tuple[list[dict[str, str]], list[str]]:
+def build_messages(payload: dict[str, Any], variant: str = "p0") -> tuple[list[dict[str, str]], list[str]]:
+    """variant: `p0` 제품 프롬프트(server/app/prompt.py) 그대로, 그 밖의 변형은 prompt_variants.py."""
     req = ChatRequest.model_validate(payload)
-    gi = build_generation_input(req, [])
+    gi = VARIANTS[variant](req, [])
     return gi.messages, gi.evidence_ids
 
 
-async def run_one(gen: Any, entry: dict[str, Any], rep: int, retries: int = 3) -> dict[str, Any]:
-    messages, evidence_ids = build_messages(entry["payload"])
+async def run_one(gen: Any, entry: dict[str, Any], rep: int, retries: int = 3, variant: str = "p0") -> dict[str, Any]:
+    messages, evidence_ids = build_messages(entry["payload"], variant)
     base = {
         "hash": entry["hash"], "rep": rep, "id": entry["id"], "stratum": entry["stratum"], "uses": entry["uses"],
+        "variant": variant, "prompt_sha": prompt_sha(variant),
         "evidence_ids": evidence_ids, "startedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "params": gen.request_params(gen._max_tokens, gen._temperature),  # noqa: SLF001
     }
@@ -163,8 +170,10 @@ async def main_async(args: argparse.Namespace) -> int:
     jobs = [(e, r) for e in entries for r in range(1, args.reps + 1)]
     done = load_done()
     todo = [(e, r) for e, r in jobs if (e["hash"], r) not in done]
-    sizes = [sum(len(m["content"]) for m in build_messages(e["payload"])[0]) for e in entries]
+    variant = args.variant
+    sizes = [sum(len(m["content"]) for m in build_messages(e["payload"], variant)[0]) for e in entries]
     inputs_sha = hashlib.sha256(INPUTS.read_bytes()).hexdigest()[:12]
+    print(f"작업 폴더 {WORK}, 프롬프트 변형 {variant}(prompt sha {prompt_sha(variant)})")
     print(f"입력 {len(data['items'])}개 → 고유 입력 {len(entries)}개 × {args.reps}회 = {len(jobs)}건, 남은 {len(todo)}건 (answer_inputs sha {inputs_sha})")
     print(f"프롬프트 글자: 중앙값 {sorted(sizes)[len(sizes)//2]}, 최대 {max(sizes)}, 합 {sum(sizes) * args.reps}")
     if args.dry_run:
@@ -178,7 +187,7 @@ async def main_async(args: argparse.Namespace) -> int:
     async def worker(entry: dict[str, Any], rep: int) -> None:
         nonlocal finished
         async with sem:
-            rec = await run_one(gen, entry, rep)
+            rec = await run_one(gen, entry, rep, variant=variant)
         async with lock:
             with RUNS.open("a", encoding="utf-8") as f:
                 f.write(json.dumps({**rec, "inputs_sha": inputs_sha}, ensure_ascii=False) + "\n")
@@ -197,6 +206,7 @@ def main() -> int:
     ap.add_argument("--reps", type=int, default=3)
     ap.add_argument("--limit", type=int, default=0, help="앞에서 N개의 고유 입력만")
     ap.add_argument("--concurrency", type=int, default=4)
+    ap.add_argument("--variant", choices=sorted(VARIANTS), default="p0", help="프롬프트 변형(기본 p0 = 제품 프롬프트)")
     ap.add_argument("--dry-run", action="store_true")
     return asyncio.run(main_async(ap.parse_args()))
 

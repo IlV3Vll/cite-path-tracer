@@ -8,12 +8,18 @@ import type {
 } from "../types";
 import { canonicalArxivId } from "../ids/arxivId";
 import { normalizeCachedPaper, type StoredPaper } from "./paperModel";
+import type { EmbeddingRecord } from "../retrieval/persistentEmbeddingStore";
+import { isExpiredPaper } from "./paperExpiry";
 
 const DB_NAME = "scholar_global_cache";
-/** v3: papers 스토어에 식별자 인덱스(byArxivId / byDoi / byOpenAlexId) 추가. 기존 레코드는 수정하지 않는다. */
-const DB_VERSION = 3;
+/**
+ * v3: papers 스토어에 식별자 인덱스(byArxivId / byDoi / byOpenAlexId) 추가. 기존 레코드는 수정하지 않는다.
+ * v4: chunk 임베딩 캐시 스토어(embeddings) 추가. 기존 스토어와 레코드는 수정하지 않는다.
+ */
+const DB_VERSION = 4;
 const STORE_NAME = "papers";
 const REF_LINK_STORE = "refLinks";
+export const EMBEDDING_STORE = "embeddings";
 
 /** 논문 외부 식별자 종류 → papers 스토어 인덱스 이름 */
 const IDENTIFIER_INDEX = {
@@ -53,6 +59,15 @@ interface ScholarDB extends DBSchema {
     key: string;
     value: RefLinkRecord;
   };
+  /** chunk 임베딩 캐시(파생 데이터). 논문 본문에서 다시 계산할 수 있다. */
+  embeddings: {
+    key: string;
+    value: EmbeddingRecord;
+    indexes: {
+      byNamespace: string;
+      byPaper: string;
+    };
+  };
 }
 
 let dbPromise: Promise<IDBPDatabase<ScholarDB>> | null = null;
@@ -78,6 +93,12 @@ export const getDB = () => {
           db.createObjectStore(REF_LINK_STORE, {
             keyPath: "key",
           });
+        }
+
+        if (!db.objectStoreNames.contains(EMBEDDING_STORE)) {
+          const embeddings = db.createObjectStore(EMBEDDING_STORE, { keyPath: "id" });
+          embeddings.createIndex("byNamespace", "namespace");
+          embeddings.createIndex("byPaper", "paperId");
         }
       },
     });
@@ -230,6 +251,41 @@ export const globalPaperCache = {
   async putRefLink(record: RefLinkRecord): Promise<void> {
     const db = await getDB();
     await db.put(REF_LINK_STORE, record);
+  },
+
+  /**
+   * 마지막 방문 뒤 `ttlMs`가 지난 논문과 그 논문의 임베딩을 지운다(TTL). `protectedIds`는 지우지 않는다.
+   * 논문 하나의 삭제는 한 트랜잭션에서 읽은 최신 레코드로 다시 판단하므로, 그 사이에 열린(갱신된) 논문은 지워지지 않는다.
+   * refLinks(제목 → OpenAlex 링크)는 논문 간에 공유되는 작은 데이터라 지우지 않는다.
+   */
+  async removeExpiredPapers(options: {
+    now: number;
+    ttlMs: number;
+    protectedIds?: ReadonlySet<string>;
+  }): Promise<{ papers: number; embeddings: number }> {
+    const { now, ttlMs, protectedIds } = options;
+    const db = await getDB();
+    const tx = db.transaction([STORE_NAME, EMBEDDING_STORE], "readwrite");
+    const papers = tx.objectStore(STORE_NAME);
+    const embeddings = tx.objectStore(EMBEDDING_STORE);
+    const byPaper = embeddings.index("byPaper");
+
+    let paperCount = 0;
+    let embeddingCount = 0;
+    let cursor = await papers.openCursor();
+    while (cursor) {
+      const { paperId, lastVisitedAt, parsedAt } = cursor.value;
+      if (isExpiredPaper({ paperId, lastVisitedAt, parsedAt }, now, ttlMs, protectedIds)) {
+        const keys = await byPaper.getAllKeys(paperId);
+        await Promise.all(keys.map((key) => embeddings.delete(key)));
+        await cursor.delete();
+        paperCount++;
+        embeddingCount += keys.length;
+      }
+      cursor = await cursor.continue();
+    }
+    await tx.done;
+    return { papers: paperCount, embeddings: embeddingCount };
   },
 
   async getChunksForTrail(
