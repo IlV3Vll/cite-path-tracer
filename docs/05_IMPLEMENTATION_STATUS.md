@@ -8,7 +8,7 @@
 
 | 항목 | 값 |
 |---|---|
-| 코드 기준점 | `progressed` = 37e8c39 (PR #23까지 병합, 이전 05 보관본 제거를 위해 2026-11-23 이력을 다시 썼다). `claude/dev`는 그 위에 이 문서 갱신과 임베딩 영속화·Trail 잠정/확정 커밋이 있다(PR 전) |
+| 코드 기준점 | `progressed` = 37e8c39 (PR #23까지 병합, 이전 05 보관본 제거를 위해 2026-11-23 이력을 다시 썼다). `claude/dev`는 그 위에 이 문서 갱신과 임베딩 영속화·Trail 잠정/확정 커밋이 있다(PR #25) |
 | `claude/wip` | 5a1395e. 실험 도구·결과, README 초안, 모델 고지문 수정이 있고 dev에는 없다(§7) |
 | 프론트엔드 | `npm test` 171건 통과, `npm run build` 통과 (claude/dev 0da99ed, 2026-11-26, Node 22). 타입 검사(`tsc --noEmit`)는 이 변경과 무관한 기존 오류 3건이 있다(`chatStore` conversationId 타입, `pageLocator` 튜플, `transformersEmbedder` wasm) |
 | 서버 | `unittest` 94건 통과 (PR #23 병합 시점 코드, 2026-11-23, Python 3.11) |
@@ -174,7 +174,7 @@
 |---|---|---|
 | `main` | 최종본만 관리 | 빈 Initial Commit(1154993). 병합은 승인 항목 |
 | `progressed` | 사용자의 개발 과정 | 37e8c39 (이력 재작성 후. 이전 해시 c65bc48 등은 더 이상 이 브랜치에 없다) |
-| `claude/dev` | Claude 작업 브랜치, 병합 판단선 | progressed 위에 구현 현황 표, 임베딩 영속화, Trail 잠정/확정, 이전 임베딩 정리 커밋이 있다(PR 전) |
+| `claude/dev` | Claude 작업 브랜치, 병합 판단선 | progressed 위에 구현 현황 표, 임베딩 영속화, Trail 잠정/확정, 이전 임베딩 정리 커밋이 있다(PR #25) |
 | `claude/wip` | 시도·실험 브랜치(PR 대상 아님, `--force-with-lease` 사전 승인) | 5a1395e |
 | `experiment/api-test` | 보류 | — |
 
