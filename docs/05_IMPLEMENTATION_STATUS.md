@@ -8,10 +8,10 @@
 
 | 항목 | 값 |
 |---|---|
-| 코드 기준점 | `progressed` = 9d3c99c (PR #25 병합 커밋. PR #23까지는 37e8c39였고 이전 05 보관본 제거를 위해 2026-11-23 이력을 다시 썼다). `claude/dev`는 그 위에 이 문서 갱신, 임베딩 영속화·Trail 잠정/확정·TTL·오류 수정, wip에서 옮긴 도구·README가 있고(PR #25, `progressed`에 병합됨 0c5b78c), 그 뒤에 Trail 저장소(`trails` store)·Trail 메뉴·기간별 기록 삭제·탭 파서 주입 커밋이 이어진다(PR #26, PR #25에는 들어 있지 않다) |
-| `claude/wip` | 모든 작업의 시작점. 2026-11-26에 dev 끝(17379dc)으로 reset했고(이전 5a1395e의 실험 도구·결과·README·고지문은 PR #25로 dev에 있다) 이후 작업은 wip에서 완성한 뒤 dev로 옮긴다. 옮긴 직후에는 dev와 같은 트리다(§7) |
-| 프론트엔드 | `npm test` 220건 통과, `npm run build` 통과, `tsc --noEmit` 오류 0건 (claude/dev d1d4221, 2026-11-26, Node 22) |
-| 서버 | `unittest` 94건 통과, `Event loop is closed` 출력 0건 (claude/dev 22663f5, 2026-11-26, Python 3.13. 이후 서버 코드 변경 없음). 3.11 결과는 PR #23 시점 |
+| 코드 기준점 | `progressed` = f76e7f7 (PR #25 병합 커밋. PR #23까지는 7b663cb였고 이전 05 보관본 제거를 위해 2026-11-23 이력을 다시 썼다). `claude/dev`는 그 위에 이 문서 갱신, 임베딩 영속화·Trail 잠정/확정·TTL·오류 수정, wip에서 옮긴 도구·README가 있고(PR #25, `progressed`에 병합됨 f3e6b8c), 그 뒤에 Trail 저장소(`trails` store)·Trail 메뉴·기간별 기록 삭제·탭 파서 주입 커밋이 이어진다(PR #26, PR #25에는 들어 있지 않다) |
+| `claude/wip` | 모든 작업의 시작점. 2026-11-26에 dev 끝(00df6db)으로 reset했고(이전 5a1395e의 실험 도구·결과·README·고지문은 PR #25로 dev에 있다) 이후 작업은 wip에서 완성한 뒤 dev로 옮긴다. 옮긴 직후에는 dev와 같은 트리다(§7) |
+| 프론트엔드 | `npm test` 220건 통과, `npm run build` 통과, `tsc --noEmit` 오류 0건 (claude/dev 2b06567, 2026-11-26, Node 22) |
+| 서버 | `unittest` 94건 통과, `Event loop is closed` 출력 0건 (claude/dev 424fdad, 2026-11-26, Python 3.13. 이후 서버 코드 변경 없음). 3.11 결과는 PR #23 시점 |
 | 요구 버전 | Node 22.12+ (vite 8.3.6 engines), Python 3.10+ (3.9는 import에서 실패). 실행해 본 것은 Python 3.10·3.11·3.13이고 3.12는 실행하지 않았다. 서버 의존성은 `>=`로 고정하지 않았다 |
 | 테스트 공백 | 파서(DOM)·IndexedDB·Svelte UI는 자동 테스트가 없다(저장소 로직은 메모리 백엔드로만 단위 테스트). IndexedDB 업그레이드·삭제 루프, chatStore 저장·복원, Trail 메뉴(목록·이동·기간별 삭제·ripple)는 저장소에 두지 않은 임시 하네스를 헤드리스 Chrome(일반 페이지, 확장 사이드패널 아님)에서 실행해 한 번 확인했다(2026-11-26, KI-39). 합성 데이터와 저장한 arXiv HTML의 헤드리스 Chrome 실행으로 확인한 부분이 많다 |
 | 사용자 확인 | 사용자가 사이드패널에서 확장의 모든 기능을 확인했다고 보고했다(2026-11-22). **항목별 기록은 없다.** README 설치·실행 절차는 사용자가 새 환경에서 직접 시험해 동작을 확인했다(2026-11-23, Python 3.13 Windows). 어느 항목을 어떤 논문으로 봤는지는 기록되지 않았다 |
@@ -65,7 +65,7 @@
 | Retriever 인터페이스, BM25, Hybrid(RRF), 평가 지표 | Needs Verification | 합성 데이터·장난감 모델 테스트 | 재정렬 모델 구현 없음 |
 | 토크나이저 (한글/영문 경계 분리) | Needs Verification | 단위 테스트 | 한국어만 쓴 질문은 BM25로 후보 0개. Dense가 필요 |
 | 임베딩 (`multilingual-e5-small` q8, Web Worker, 논문 열 때 사전 임베딩, passage batch 1) | Completed* | Node·Chrome 하네스, 사용자 확인 | **임베딩이 batch 구성·런타임(Node 대 브라우저 WASM)에 따라 달라지고 chunk 한 글자 편집도 순위를 바꾼다(KI-27).** 모델 호출부 단위 테스트 없음 |
-| 임베딩 영속화 (`PersistentEmbeddingStore`, IndexedDB `embeddings`, 2026-11-26) | Needs Verification | 메모리 백엔드로 저장소 로직·Dense 통합 단위 테스트 8건. IndexedDB 백엔드(put/get/다른 namespace 정리)는 헤드리스 Chrome에서 확인했으나 실제 확장·실제 모델 벡터로는 확인하지 않음 | 키: 모델·dtype·접두어 + 모델 리비전(`LOCAL_EMBEDDING_REVISION`)·캐시 형식·batch 크기 + chunk 키·본문 지문. 하나라도 다르거나 손상된 레코드는 쓰지 않고 다시 계산한다. 현재 namespace가 아닌 레코드는 검색기 생성 때 정리한다(별도 커밋 0da99ed, 파생 데이터 삭제). **용량 상한 없음.** 논문 TTL로 논문을 지울 때 그 논문의 임베딩도 함께 지운다. 저장 벡터는 float32이고 계산 환경이 다르면 같은 키라도 값이 조금 다를 수 있어 KI-27의 민감도가 영속화로 사라지지 않는다. 모델 파일을 바꾸면 리비전을 올려야 한다(수동) |
+| 임베딩 영속화 (`PersistentEmbeddingStore`, IndexedDB `embeddings`, 2026-11-26) | Needs Verification | 메모리 백엔드로 저장소 로직·Dense 통합 단위 테스트 8건. IndexedDB 백엔드(put/get/다른 namespace 정리)는 헤드리스 Chrome에서 확인했으나 실제 확장·실제 모델 벡터로는 확인하지 않음 | 키: 모델·dtype·접두어 + 모델 리비전(`LOCAL_EMBEDDING_REVISION`)·캐시 형식·batch 크기 + chunk 키·본문 지문. 하나라도 다르거나 손상된 레코드는 쓰지 않고 다시 계산한다. 현재 namespace가 아닌 레코드는 검색기 생성 때 정리한다(별도 커밋 b6a1c56, 파생 데이터 삭제). **용량 상한 없음.** 논문 TTL로 논문을 지울 때 그 논문의 임베딩도 함께 지운다. 저장 벡터는 float32이고 계산 환경이 다르면 같은 키라도 값이 조금 다를 수 있어 KI-27의 민감도가 영속화로 사라지지 않는다. 모델 파일을 바꾸면 리비전을 올려야 한다(수동) |
 | 로컬 검색 (Dense 상위 5, 짧은 chunk 제외 D-20, 초록 chunk 선택 D-26) | Completed* | 단위 테스트, 사용자 확인 | 검색 범위는 임시로 `trailNodes` 전체(평평한 목록). 인사말에도 상위 5개가 서버로 간다(KI-17, 사용자가 직접 관리) |
 | 검색 계획 적용 (검증, 순위 교대 병합, 다중 질의) | Needs Verification | 순수 로직 단위 테스트 14건, 하네스 | 서버 경유 지연 미측정(KI-26). 계획 실패 시 질문 그대로 top-5로 대체 |
 | 근거 payload 구성 (`chatPayload`) | Completed | 단위 테스트 5건 | 한도 10건·8,000자. 승인된 전송 필드만 담는다 |
@@ -143,7 +143,7 @@
 | KI-39 | 영속 임베딩, Trail 잠정/확정, New Trail 수정, 논문 TTL, `trails` store, Trail 메뉴·기록 삭제, 탭 파서 주입(2026-11-26)은 **실제 확장 사이드패널에서 확인하지 않았다.** 헤드리스 Chrome(일반 페이지, 시드 데이터, chrome.storage는 가짜)에서는 v3·v4 → v5 업그레이드, TTL 삭제 루프, 임베딩 백엔드, trails 저장·복원·New Trail, 예전 세션 이관, 질문 뒤 저장·복원, Trail 메뉴(목록·이동·기간별 삭제·ripple)가 통과했다. 파서 주입은 임시 확장에서 통과했다. 미확인: 실제 사이드패널·실제 `chrome.storage`·실제 arxiv.org 탭에서의 파서 주입·실제 모델 벡터로 벡터 재사용, 사이드패널을 닫았다 열 때의 시점 문제, 점선 칩 표시, 실제 사용자 데이터가 든 DB 업그레이드 | Open (사용자 확인 필요) |
 | KI-40 | 임베딩 영속 저장소에 용량 상한이 없다(논문 TTL이 오래된 논문과 임베딩을 지우지만 30일 안에 많은 논문을 열면 쌓인다). 논문당 약 150 KB 추정(384차원 float32, 논문당 약 100개 chunk 가정, 측정 아님) | Open (정책은 승인 대상) |
 | KI-41 | Trail 이력(`trails`)은 "New Trail"을 누를 때마다 쌓이고 **자동 삭제·보존 한도가 없다.** 지우는 방법은 Trail 메뉴 설정의 기간별 수동 삭제(전체·1시간·24시간·7일)뿐이고 Trail 하나만 골라 지우는 기능은 없다. Trail 메뉴는 최근 8개만 보여 준다. 레코드마다 메시지 200개·약 2 MB가 상한이라 많이 쌓이면 커질 수 있다. 전체 삭제는 확인 단계를 거치지만 나머지 기간은 확인 없이 한 번에 실행된다. 이전 Trail에 속한 논문 캐시는 TTL로 지워지므로 Trail 메뉴로 열면 사라진 논문은 다시 열어야 한다 | Open (자동 삭제·한도 정책은 승인 대상. 수동 삭제 화면은 사용자 요청으로 구현) |
-| KI-42 | `frontend/node_modules`가 자기 자신의 절대 경로를 가리키는 심볼릭 링크로 저장소에 추적되고 있었다(커밋 fc4e970). `.gitignore`의 `node_modules/`는 디렉터리만 걸러 심볼릭 링크는 `git add`에 잡혔다. | **해결**(사용자 승인 2026-11-26): 별도 커밋으로 추적을 끊고(`git rm --cached`) `.gitignore`를 `node_modules`(슬래시 없이)로 바꿨다. 이 변경이 `progressed`에 병합되기 전까지 `progressed`에는 링크가 남아 있다 |
+| KI-42 | `frontend/node_modules`가 자기 자신의 절대 경로를 가리키는 심볼릭 링크로 저장소에 추적되고 있었다(커밋 c2fe3cd). `.gitignore`의 `node_modules/`는 디렉터리만 걸러 심볼릭 링크는 `git add`에 잡혔다. | **해결**(사용자 승인 2026-11-26): 별도 커밋으로 추적을 끊고(`git rm --cached`) `.gitignore`를 `node_modules`(슬래시 없이)로 바꿨다. 이 변경이 `progressed`에 병합되기 전까지 `progressed`에는 링크가 남아 있다 |
 
 해결됨: KI-1, 2, 3, 4(제한적), 5, 6, 7, 8(제한적), 9, 10, 12, 13, 23, 38(2026-11-26, 테스트에서 클라이언트를 닫음).
 
@@ -178,7 +178,7 @@
 | 브랜치 | 역할 | 상태 |
 |---|---|---|
 | `main` | 최종본만 관리 | 빈 Initial Commit(1154993). 병합은 승인 항목 |
-| `progressed` | 사용자의 개발 과정 | 9d3c99c (PR #25 병합 커밋. 이력 재작성 시점은 37e8c39이고 이전 해시 c65bc48 등은 더 이상 이 브랜치에 없다) |
+| `progressed` | 사용자의 개발 과정 | f76e7f7 (PR #25 병합 커밋. 이력 재작성 시점은 7b663cb이고 이전 해시 c65bc48 등은 더 이상 이 브랜치에 없다) |
 | `claude/dev` | 완성본만 올리는 브랜치, 병합 판단선 | progressed 위에 구현 현황 표, 임베딩 영속화, Trail 잠정/확정, 이전 임베딩 정리, 오류 수정, 논문 캐시 TTL, wip 도구 이관(PR #25, 병합됨)과 그 뒤의 Trail 저장소·Trail 메뉴·기간별 기록 삭제·탭 파서 주입(PR #26) |
 | `claude/wip` | 모든 작업의 시작점: 시도·실험·구현(PR 대상 아님, `--force-with-lease` 사전 승인) | dev 끝에서 시작, 완성본을 dev로 옮긴 뒤 같은 트리 |
 | `experiment/api-test` | 보류 | — |
@@ -211,6 +211,7 @@
 
 ## 10. 최근 변경
 
+- 2026-11-26(이력 재작성, 사용자 허용): 커밋 메시지의 `Claude-Session` 트레일러(7개 커밋)를 `progressed`·`claude/dev`·`claude/wip`에서 모두 지웠다. 조상이 바뀐 커밋까지 합쳐 162개 중 147개의 해시가 바뀌었고(force push), 커밋별 트리·작성자·날짜와 트레일러 외 메시지는 같음을 확인했다. 이 문서의 커밋 해시는 새 해시로 바꿨다. 이미 병합된 PR(#25 등)의 `refs/pull/*`에는 옛 커밋이 GitHub에 남아 있다. 이 문서 밖(PR 본문, 커밋 본문)에 적힌 옛 해시는 바꾸지 않았다.
 - 2026-11-26(KI-42, 사용자 승인): 추적되던 `frontend/node_modules` 심볼릭 링크를 별도 삭제 커밋으로 인덱스에서 제거하고(작업 트리 파일은 유지) `.gitignore`의 `node_modules/`를 `node_modules`로 바꿨다.
 - 2026-11-26(전체 삭제 확인, 사용자 요청): 설정 → 기록 삭제에서 "전체"를 고르고 삭제를 누르면 바로 지우지 않고 확인 단계(지울 Trail 수·되돌릴 수 없음, 취소·모두 삭제)를 거친다. 나머지 기간은 그대로 바로 지운다. 헤드리스 Chrome 하네스에서 확인 전 비삭제·취소·기간 변경 해제·확인 뒤 삭제를 확인했고(실제 사이드패널 미확인, KI-39), 단위 테스트(220건)는 UI를 포함하지 않아 늘지 않았다.
 - 2026-11-26(Trail 메뉴 후속, 사용자 요청): (1) 확장을 다시 로드하기 전에 열린 arXiv 탭에서 "DOM이 비어 있다"만 나오던 문제를 고쳤다: 파서가 없으면 탭에 직접 넣고 다시 파싱한다. (2) 질문이 있는 Trail에서도 이전 Trail로 이동할 수 있게 했다("질문이 없을 때만" 조건과 `canMergeIntoPrevious` 제거). (3) "새로운 트레일 시작하기"의 색을 없앴다. (4) 설정 → 기록 삭제(전체·지난 1시간(기본)·지난 24시간·지난 7일)를 추가했다. 단위 테스트 15건 추가(220건 통과), 헤드리스 Chrome과 임시 확장에서 확인했고 실제 사이드패널·실제 arxiv.org 탭에서는 확인하지 않았다(KI-39). 가정(사용자 동의): 삭제 기간 기준은 `updatedAt`, 지금 Trail이 대상이면 비우고 새로 시작, 서버 대화 이력과 논문 캐시는 건드리지 않음. 확인 단계는 처음에는 없었고 이후 "전체"에 추가했다(아래 항목). 서버 API·전송 범위·manifest·의존성 변경 없음. 작업 방식 변경(사용자 요청): 확정 전 작업은 `claude/wip`에서 하고 완성본만 `claude/dev`로 옮긴다(`CLAUDE.md`). 이 작업에서 `frontend/node_modules` 추적 링크를 발견했다(KI-42, 이후 승인받아 제거).
@@ -218,5 +219,5 @@
 - 2026-11-26(Trail 저장소, 사용자 요청): D-6의 `trails` store를 구현했다(IndexedDB DB v5). 대화와 확정 노드를 Trail 레코드(id = 서버 대화 키)로 저장하고, "New Trail"은 이전 Trail을 이력으로 남긴다. 예전 `chrome.storage` 세션은 한 번 옮긴 뒤 지운다. 단위 테스트 14건과 헤드리스 Chrome 확인(업그레이드, 저장·복원, 이관, New Trail, TTL 루프)이 있고 확장 사이드패널에서는 확인하지 않았다(KI-39). 가정: 잠정 노드는 저장하지 않음, 이력 자동 삭제 없음(KI-41, 승인 대기), 이력 화면·병합은 이 항목의 범위 밖(이후 Trail 메뉴 항목에서 구현). 서버 API·전송 범위·manifest·의존성 변경 없음.
 - 2026-11-26(wip 이관, 사용자 요청): wip의 `experiments/`(KI-35, C1, RQ2, C', C'', E1, 수식 표현), README, 모델 고지문을 주제별 커밋 8개로 `claude/dev`에 옮겼다(PR #25). 실험 문서·도구는 합성·탐색 데이터, 소규모, Node 하네스이며 제품 성능 주장이 아니다. wip에만 있던 지워진 05 보관본(`docs/experiments/05_..._archive`)은 옮기지 않았다.
 - 2026-11-26: chunk 임베딩 IndexedDB 영속화(DB v4)와 Trail 잠정/확정 멤버십을 `claude/dev`에 구현했다(사용자 요청: 방문만 한 논문은 첫 질문 전까지 잠정, 영속화). 단위 테스트는 순수 로직과 메모리 백엔드뿐이고 실제 확장 확인은 없다(KI-39). 가정: 방문 논문의 파싱 결과·임베딩 캐시는 즉시 저장, 논문 캐시 자동 삭제는 이 시점에는 하지 않음(이후 사용자가 TTL을 요청해 아래 항목처럼 적용), 질문 없이 다른 논문으로 옮기면 잠정 노드 제거. 서버 전송 범위·API·manifest·의존성 변경 없음.
-- 2026-11-26(오류 수정, 사용자 요청): `tsc --noEmit` 오류 3건(`conversationId` 타입, `pageLocator` 인자 튜플, wasm 설정 undefined), KI-38, "New Trail" 버그 2건(현재 논문이 Trail에서 사라져 빈 Trail을 검색, 답변 생성 중 초기화 시 이전 질문이 새 대화 상태를 덮어씀)을 고쳤다. 논문 캐시 TTL(30일)을 적용했다(사용자 요청, 삭제 커밋 22663f5 분리). 점검은 chatStore·ragClient·dense·세션·서버 테스트 중심이며 파서·참고문헌 해소기 등 전체를 감사한 것은 아니다.
+- 2026-11-26(오류 수정, 사용자 요청): `tsc --noEmit` 오류 3건(`conversationId` 타입, `pageLocator` 인자 튜플, wasm 설정 undefined), KI-38, "New Trail" 버그 2건(현재 논문이 Trail에서 사라져 빈 Trail을 검색, 답변 생성 중 초기화 시 이전 질문이 새 대화 상태를 덮어씀)을 고쳤다. 논문 캐시 TTL(30일)을 적용했다(사용자 요청, 삭제 커밋 424fdad 분리). 점검은 chatStore·ragClient·dense·세션·서버 테스트 중심이며 파서·참고문헌 해소기 등 전체를 감사한 것은 아니다.
 - 2026-11-23: 이 문서를 표 중심으로 바꿔 저장소에 둔다(`docs/05_IMPLEMENTATION_STATUS.md`). 이전 장문판은 Claude 프로젝트에서만 관리했고 실험별 상세는 프로젝트의 `claude/05a`~`05d`와 wip의 `experiments/` 문서에 있다. `docs/experiments/05_IMPLEMENTATION_STATUS_archive_2026-11-16.md`는 progressed·dev의 git 이력에서 제거했다(사용자 승인, 2026-11-23, force push. 이 때문에 progressed와 dev의 해시가 바뀌었다). 이전 커밋은 병합된 PR의 `refs/pull/*`로 GitHub에 남아 있어 해시를 알면 내려받을 수 있다. KI-38 신설. PR #22(인용 문헌 카드)·PR #23(KI-14 수정) 병합을 반영했다.
