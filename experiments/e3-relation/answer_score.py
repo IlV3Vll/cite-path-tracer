@@ -25,10 +25,10 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from answer_run import CITE_GROUP, INPUTS, RUNS, parse_citations, payload_hash  # noqa: E402
+from answer_run import CITE_GROUP, INPUTS, RUNS, WORK, parse_citations, payload_hash  # noqa: E402
 
 QUESTIONS = HERE / "questions_draft3.json"
-OUT = HERE / ".work" / "answer_scores.json"
+OUT = WORK / "answer_scores.json"
 STRATA = ["S1", "S2a", "S2b", "S3", "S4", "S5"]
 
 
@@ -90,12 +90,29 @@ def fmt(x, d=2):
     return "-" if x is None else f"{x:.{d}f}"
 
 
+def map_gold_papers(qs: dict[str, dict], pmap: dict[str, str] | None) -> dict[str, dict]:
+    """입력의 paperId가 논문 키(약어)에서 arXiv ID로 바뀐 경우(KI-35, `meta.paperIdMap`) Gold의 논문도 같은 ID로 바꾼다."""
+    if not pmap:
+        return qs
+    out = {}
+    for qid, q in qs.items():
+        q = json.loads(json.dumps(q))
+        for key in ("gold", "gold_alt"):
+            for g in q.get(key) or []:
+                g["paper"] = pmap.get(g["paper"], g["paper"])
+        for grp in q.get("gold_groups") or []:
+            for g in grp:
+                g["paper"] = pmap.get(g["paper"], g["paper"])
+        out[qid] = q
+    return out
+
+
 def load():
     data = json.loads(INPUTS.read_text(encoding="utf-8"))
     runs = [json.loads(l) for l in RUNS.read_text(encoding="utf-8").splitlines() if l.strip()]
     runs = [r for r in runs if not r.get("error")]
     qs = {q["id"]: q for q in json.loads(QUESTIONS.read_text(encoding="utf-8"))["questions"]}
-    return data, runs, qs
+    return data, runs, map_gold_papers(qs, (data.get("meta") or {}).get("paperIdMap"))
 
 
 def score_all(data, runs, qs):
