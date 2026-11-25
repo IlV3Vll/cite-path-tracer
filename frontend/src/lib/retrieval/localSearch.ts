@@ -88,15 +88,18 @@ export function getLocalRetriever(): DenseRetriever {
         return new TransformersEmbedder(options);
       },
     });
+    const store = createEmbeddingStore();
     retriever = new DenseRetriever({
       embedder,
-      store: createEmbeddingStore(),
+      store,
       // multilingual-e5 계열은 질의와 문서에 서로 다른 접두어를 요구한다.
       queryPrefix: "query: ",
       documentPrefix: "passage: ",
       // 질의가 진행 중인 batch 하나만 기다리도록 batch를 작게 나눈다.
       batchSize: PREFETCH_BATCH_SIZE,
     });
+    // 모델·설정이 바뀌어 더는 쓸 수 없는 이전 벡터를 정리한다(파생 데이터. 논문은 다시 열 때 현재 설정으로 다시 계산된다).
+    if (store instanceof PersistentEmbeddingStore) void store.pruneStale(retriever.namespace);
   }
   return retriever;
 }
