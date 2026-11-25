@@ -106,6 +106,11 @@ export interface CachedPaper {
   title: string;
   sourceUrl: string;
   parsedAt: number;
+  /**
+   * 마지막으로 논문 페이지를 연(등록한) 시각. 캐시 만료(TTL) 기준이다. 참고문헌 링크 갱신 등 백그라운드 쓰기는 바꾸지 않는다.
+   * 이 필드가 없는 기존 레코드는 parsedAt(방문마다 갱신되던 값)을 쓴다.
+   */
+  lastVisitedAt?: number;
   parserVersion: ParserVersion;
 
   /** 해당 논문이 인용하는 문헌 */
