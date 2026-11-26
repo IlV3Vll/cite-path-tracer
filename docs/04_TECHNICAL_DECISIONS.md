@@ -148,7 +148,7 @@ export interface Retriever {
 | 2. BM25 + Decision | `RerankingRetriever` + `Reranker` 인터페이스 | 재정렬 모델 구현은 없음 |
 | 3. Dense only | `DenseRetriever` + `Embedder` 인터페이스 | 제품 로컬 검색이 이 구성을 쓴다. 임베딩은 `Embedder`로 주입하고 제품은 Web Worker에서 도는 `multilingual-e5-small`(D-10, D-12)이다 |
 | 4. BM25 + Dense + 결합 + Decision | `HybridRetriever`(RRF) + `RerankingRetriever` 조합 | |
-| 평가 | `evaluateRetriever`, `compareRetrievers` | Recall@K, Precision@K, MRR, NDCG@K, 지연시간. 데이터셋은 없음 |
+| 평가 | `evaluateRetriever`, `compareRetrievers` | Recall@K, Precision@K, MRR, NDCG@K, 지연시간. 데이터셋은 없음. 코드에만 있고 실험 하네스(`experiments/`)는 이 함수를 쓰지 않았다. E1·E3·RQ2에서 실제로 쓴 지표는 03 §4~§5, D-30 |
 
 소비 측 주의: `RetrievedContext.referenceIds`는 parserVersion 1 레코드에서 `[]`가 "정보 없음"이다(§3.6). 현재 `TrailChunk`는 parserVersion을 담고 있지 않으므로, 인용 관계를 활용하는 검색(Relation-aware)을 만들 때 `TrailChunk`에 parserVersion을 추가해야 한다.
 
@@ -301,6 +301,7 @@ Microsoft Decision-1과 vLLM Semantic Router의 Decision 3.0/d3는 이름이 비
 | D-27 | 검색어 번역 단계는 두지 않는다(사용자 결정 2026-11-18). 한국어 질의가 영어 질의보다 눈에 띄게 나쁘지 않았다(05 §6 J, 30개 소규모, 번역은 AI 작성·미검수) |
 | D-28 | **PROPOSED** 계획 중 분류(action·scope·이전 대화 의존·복합)를 OpenAI Decisions API(`POST /v1/decisions`, 문서상 `gpt-6-luna`만 지원)로 하고, 검색어 생성이 필요한 질문(의존·복합 확률이 문턱 이상)과 Decisions 오류만 기존 생성형 계획기가 맡는 하이브리드(사용자가 방향 승인 2026-11-18). 나머지는 질문 원문이 검색어이고 생성 호출이 없다(계획기가 질문을 바꿔 recall이 낮아지는 문제를 피한다). 검색 생략은 P(no_retrieval)가 문턱 이상일 때만 한다(애매하면 검색). `PLANNER_MODE=decisions`로 켜고 기본값은 `generative`라 제품 동작은 그대로다. `/v1/plan` 응답 형식과 전송 범위는 바뀌지 않는다. 문턱 값은 임시·미튜닝이고 검색 품질(recall)은 측정하지 않았다. 생성형 계획기보다 낫지 않으면 폐기한다. 요청·응답 스키마는 공식 문서의 예시를 따랐으나 실제 제공자 호출은 사용자가 실행한 평가 1회뿐이다(05 KI-30) |
 | D-29 | Flex 처리(`LLM_SERVICE_TIER=flex`, 비용 절반·느림·가끔 429)는 오프라인 평가에만 쓰고 사용자가 기다리는 `/v1/plan`·`/v1/chat`에는 쓰지 않는다. `LLM_FLEX_FALLBACK=1`이면 429에서 표준 처리로 한 번 재시도하며 이때는 표준 단가가 든다(사용자 제안·승인 2026-11-18, 사용 범위 한정은 구현 측 판단). 기본값은 등급을 보내지 않는다. 실제 지연·429 비율은 확인하지 않았고 지연을 재는 실행에는 쓰지 않는다 |
+| D-30 | 평가 지표를 실제 측정에 맞게 정정한다(사용자 승인 2026-11-26, 제안서 프로젝트 `claude/10`). (A) E1 주 지표는 글자 예산 안 문항 hit이고 K 고정 Recall@K·Precision@K는 chunk 크기가 다른 비교에 쓰지 않으며 MRR·NDCG는 쓰지 않는다. (B) E3 주 지표는 층별 hit@5(검색)와 P·U·X·S·D1·D2(답변)다. (C) Evidence Coverage=P, Faithfulness=U, Citation Correctness=D1·D2·X(RQ2는 CC)로 정의하고 03 §5.2의 Evidence Coverage 정의를 바로잡았다. (D) RQ2는 Pb를 주 지표로 하고 Pa·X·S·과잉 거절을 명시한다. (E) 사용자의 유용성 등 평가는 이번 범위에서 하지 않고 "사용자 평가"는 채점자 일치도(보조)로 적는다. RQ4 문구는 바꾸지 않고 한계로 적었다. (F) 실험 순서(E3→E2→E1)와 chunker 고정, E1·E3 배치 차이를 03 §7 한계에 적었다. 연구 질문·비교군·문항·Gold·채점 지시문·기존 수치는 바꾸지 않았다 |
 
 ### D-6 요약
 
