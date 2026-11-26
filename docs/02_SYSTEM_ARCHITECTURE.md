@@ -67,18 +67,15 @@ interface PaperChunk {
 
 ### 2.3 Local Paper Cache
 
-브라우저 저장소(현재 구현 논의에서는 IndexedDB 사용)를 통해 논문 데이터를 보존한다.
+브라우저 IndexedDB(DB `scholar_global_cache` v5, `idb` 사용)에 논문 데이터를 보존한다. 스토어는 `papers`(파싱 결과, chunk, 인용 위치, 식별자 인덱스), `refLinks`(참고문헌 링크 해소 결과), `embeddings`(chunk 임베딩), `trails`(Trail 레코드)다.
 
-저장 데이터 후보:
+저장 데이터(구현 기준, 05 §3.2):
 
-- Paper metadata
-- Paper sections / paragraphs
-- Citation items
-- References
-- Chunks
-- Embeddings
-- Parser version
-- Cache timestamps
+- Paper metadata: `title`만 저장한다. authors·date는 저장하지 않는다.
+- Paper sections / paragraphs, Citation items, References, Chunks
+- Embeddings: 영속화한다(384차원 float32). 저장 키에 모델·dtype·접두어·모델 리비전·캐시 형식·batch 크기·chunk 본문 지문이 들어가고, 하나라도 다르면 다시 계산한다. 용량 상한은 없다(05 KI-40).
+- Parser version(현재 4), 마지막 방문 시각(`lastVisitedAt`)
+- 만료: 마지막 방문 뒤 30일(임시 값)이 지난 논문과 그 임베딩을 사이드패널 시작 5초 뒤 한 번 지운다. 현재 Trail과 읽는 중인 논문, `refLinks`는 제외한다.
 
 캐시와 Trail 관계는 구분한다.
 
@@ -93,6 +90,8 @@ interface PaperChunk {
 - 탐색 순서와 문헌 간 관계 보존
 - 특정 Trail의 검색 대상 논문 목록 제공
 
+저장: Trail 하나(확정된 노드와 그 대화)가 IndexedDB `trails` 스토어의 레코드 하나다. 레코드 id는 서버 대화 키(conversationId)와 같고(D-5), 마지막으로 갱신된 레코드가 지금 Trail이다. Trail 구조는 서버로 보내지 않는다(D-3). 논문 본문은 `papers` 스토어(캐시)에 있고 Trail은 논문 ID만 참조한다. 구현은 `frontend/src/lib/chat/trailStore.ts`이며 헤더의 Trail 메뉴(`TrailMenu.svelte`)가 이전 Trail 8개를 보여 주고, 선택한 Trail로 옮긴다(`chatStore.switchToTrail`). 질문이 있는 Trail에서도 옮길 수 있고 지금 Trail은 이력에 남는다. 메뉴의 설정에서 Trail의 마지막 갱신 시각 기준으로 기간별(전체·1시간·24시간·7일) 수동 삭제를 한다(`chatStore.clearTrails`). 자동 삭제는 아직 없다(05 KI-41).
+
 데이터 모델은 최소한 다음 관계를 구분해야 한다.
 
 - `VISITED`: 사용자가 해당 논문을 방문함
@@ -100,6 +99,8 @@ interface PaperChunk {
 - `NAVIGATED_TO`: 사용자가 한 논문에서 다른 논문으로 이동함
 
 서지학적 인용 관계와 사용자의 실제 탐색 행위를 같은 간선으로 취급하지 않는다.
+
+현재 구현은 위 세 관계를 간선으로 저장하지 않는다. Trail 레코드에는 확정된 논문 노드 목록만 있고, 인용 관계는 논문 캐시의 `references`·`citations`에 있으며, 탐색 이동 경로(`referredFrom`)는 구현하지 않았다(05 §3.5). 노드는 두 상태다. 논문을 열면 잠정(tentative)이고, 그 논문에서 첫 질문을 보내면 확정(confirmed)되며, 저장하는 것은 확정 노드뿐이다. 검색 범위는 확정 노드와 지금 읽는 논문이다.
 
 ### 2.5 Chunking and Embedding
 
@@ -112,9 +113,9 @@ interface PaperChunk {
 - 인접 문단 문맥을 위한 overlap
 - 청크에 paperId, sectionId, referenceIds 등 메타데이터 연결
 
-Embedding은 Dense Retrieval을 도입할 때 사용한다.
+Embedding은 Dense Retrieval에 사용한다.
 
-모델, 실행 위치, 저장 형식, 차원은 아직 확정되지 않았다.
+현재 구현: `multilingual-e5-small`(q8 양자화, ONNX)을 브라우저 안에서 WASM으로 실행한다(결정 D-9, D-10, D-12). 모델 로드와 추론은 Web Worker에서 하고(Worker를 쓸 수 없으면 메인 스레드로 대체), 논문을 열 때 chunk를 미리 임베딩한다(passage batch 1). 임베딩은 서버로 보내지 않는다(D-3). 벡터는 IndexedDB `embeddings`에 영속화한다(§2.3). 이 모델의 순위는 batch 구성, 런타임(Node 대 브라우저 WASM), chunk 한 글자 편집에 민감하다(05 KI-27). q8 양자화가 그 원인인지는 검증하지 않았다.
 
 ### 2.6 Retrieval Layer
 
@@ -136,6 +137,8 @@ Retriever는 검색 전략을 교체할 수 있도록 독립된 구성 요소로
 - Decision Model 또는 별도 Reranker
 
 초기 기준선은 단순한 BM25 또는 passthrough 구현 등으로 시작할 수 있다. 구체적 선택은 실험 설계와 현재 데이터 규모를 고려해 결정한다.
+
+현재 제품 경로(`frontend/src/lib/retrieval/localSearch.ts`)는 Dense 검색기 하나이며 질의마다 상위 5개를 반환한다(검색 계획이 있으면 질의별 k를 따르고 병합한다, §3.2). 50자 미만 chunk는 검색에서 제외한다(D-20). BM25, Hybrid(RRF), `RerankingRetriever`는 인터페이스와 실험용 구현으로 있고 제품 경로에는 연결하지 않았다. 재정렬 모델 구현은 없다(05 §3.3).
 
 검색 전략의 주요 한계:
 
@@ -314,9 +317,9 @@ Answer + Evidence References
 
 | 데이터 | 기본 처리 방향 | 결정이 필요한 사항 |
 |---|---|---|
-| 원문 HTML / 본문 | 브라우저에서 파싱 | 저장 가능 범위와 보존 기간 |
-| 파싱된 문단 | 로컬 저장 우선 | 일부 텍스트가 서버로 전송되는지 |
-| 임베딩 | 로컬 저장 후보 | 임베딩 생성 위치 및 외부 전송 여부 |
+| 원문 HTML / 본문 | 브라우저에서 파싱 | 원문 HTML은 저장하지 않고 파싱 결과(chunk 등)를 저장한다. 보존 기간은 논문 캐시 TTL 30일(임시 값, 05 §3.2) |
+| 파싱된 문단 | 로컬 IndexedDB에 저장 | 검색으로 고른 chunk만 생성 API로 전송(D-13). 논문 전체는 보내지 않는다 |
+| 임베딩 | 브라우저에서 생성(D-10), 로컬 IndexedDB에 저장 | 서버로 보내지 않는다(D-3). 저장 용량 상한은 정하지 않았다(05 KI-40) |
 | 검색된 청크 | 생성 API로 전달(결정 D-3, D-13) | 필드 범위는 §2.9 API 계약. 서버는 저장하지 않고 로그에 남기지 않는다(D-14) |
 | 제목·초록·서지정보 | 서버 보조 조회는 MVP 제외(결정 D-1) | 도입 시 데이터 출처와 이용 조건 |
 | 질문 | 먼저 `/v1/plan`으로 전달되어 LLM에 이전 대화와 함께 들어가고, 근거가 필요하면 `/v1/chat`으로 다시 전달됨. 질문과 답변은 서버에 한 번만 저장(D-4, D-22) | 보존 기간·삭제 정책·제3자(LLM 제공자) 처리 정책 |
@@ -339,9 +342,9 @@ Answer + Evidence References
 ## 6. 미결정 아키텍처 질문
 
 - (해소, 결정 D-6) 페이지 단위의 여러 독립 Trail을 지원한다. 규칙은 04 §10 참고.
-- 탐색 순서와 인용 그래프를 검색 점수에 어떤 방식으로 반영할 것인가?
-- 임베딩을 브라우저에서 생성할 것인가, 서버에서 생성할 것인가?
-- 로컬 검색 인덱스는 어떤 라이브러리 또는 자료구조로 구현할 것인가?
+- 탐색 순서와 인용 그래프를 검색 점수에 어떤 방식으로 반영할 것인가? (E3의 C1·C2 오프라인 측정에서 유의한 이득이 없었고 제품에는 넣지 않았다, 03 §4.1)
+- (해소, 결정 D-10) 임베딩은 브라우저에서 생성한다.
+- (현황) 로컬 검색 인덱스는 외부 라이브러리 없이 메모리의 Dense 유사도 계산이며 chunk 임베딩만 IndexedDB에 영속화한다. 규모가 커질 때의 색인은 정하지 않았다.
 - (해소, 결정 D-1) 서버 fallback은 MVP에서 제외한다.
 - (해소, 결정 D-13, D-14) 검색된 원문 일부를 생성 API에 전달하는 범위는 §2.9 API 계약, 서버는 저장하지 않는다.
-- 사용자가 문헌 및 Trail 데이터를 내보내거나 삭제할 수 있는가?
+- (일부 구현) 사용자가 Trail 데이터를 삭제할 수 있는가? Trail 메뉴 설정에서 기간별(전체·1시간·24시간·7일)로 지운다. 논문 캐시는 TTL로 지워지고 사용자가 고르는 삭제는 없다. 자동 삭제·보존 한도와 데이터 내보내기는 없다(05 KI-41).

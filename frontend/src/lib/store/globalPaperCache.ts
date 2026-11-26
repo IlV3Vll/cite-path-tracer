@@ -9,17 +9,20 @@ import type {
 import { canonicalArxivId } from "../ids/arxivId";
 import { normalizeCachedPaper, type StoredPaper } from "./paperModel";
 import type { EmbeddingRecord } from "../retrieval/persistentEmbeddingStore";
+import type { TrailRecord } from "../chat/trailStore";
 import { isExpiredPaper } from "./paperExpiry";
 
 const DB_NAME = "scholar_global_cache";
 /**
  * v3: papers 스토어에 식별자 인덱스(byArxivId / byDoi / byOpenAlexId) 추가. 기존 레코드는 수정하지 않는다.
  * v4: chunk 임베딩 캐시 스토어(embeddings) 추가. 기존 스토어와 레코드는 수정하지 않는다.
+ * v5: Trail 저장소(trails) 추가(D-6). 기존 스토어와 레코드는 수정하지 않는다.
  */
-const DB_VERSION = 4;
+const DB_VERSION = 5;
 const STORE_NAME = "papers";
 const REF_LINK_STORE = "refLinks";
 export const EMBEDDING_STORE = "embeddings";
+export const TRAIL_STORE = "trails";
 
 /** 논문 외부 식별자 종류 → papers 스토어 인덱스 이름 */
 const IDENTIFIER_INDEX = {
@@ -68,6 +71,14 @@ interface ScholarDB extends DBSchema {
       byPaper: string;
     };
   };
+  /** Trail(대화 + 확정 노드) 이력. 다시 만들 수 없는 사용자 데이터다(chat/trailStore.ts). */
+  trails: {
+    key: string;
+    value: TrailRecord;
+    indexes: {
+      byUpdatedAt: number;
+    };
+  };
 }
 
 let dbPromise: Promise<IDBPDatabase<ScholarDB>> | null = null;
@@ -99,6 +110,11 @@ export const getDB = () => {
           const embeddings = db.createObjectStore(EMBEDDING_STORE, { keyPath: "id" });
           embeddings.createIndex("byNamespace", "namespace");
           embeddings.createIndex("byPaper", "paperId");
+        }
+
+        if (!db.objectStoreNames.contains(TRAIL_STORE)) {
+          const trails = db.createObjectStore(TRAIL_STORE, { keyPath: "id" });
+          trails.createIndex("byUpdatedAt", "updatedAt");
         }
       },
     });
@@ -167,6 +183,19 @@ export const globalPaperCache = {
 
     const db = await getDB();
     return db.getKeyFromIndex(STORE_NAME, IDENTIFIER_INDEX[kind], normalized);
+  },
+
+  /**
+   * 주어진 paperId 중 캐시에 없는 것(TTL로 지워졌거나 아직 열지 않은 논문)을 돌려준다.
+   * 이전 Trail로 합칠 때 검색되지 않는 논문을 알리는 용도다. 본문은 읽지 않고 키만 확인한다.
+   */
+  async findMissingPaperIds(paperIds: readonly string[]): Promise<string[]> {
+    if (paperIds.length === 0) return [];
+    const db = await getDB();
+    const tx = db.transaction(STORE_NAME, "readonly");
+    const keys = await Promise.all(paperIds.map((id) => tx.store.getKey(id)));
+    await tx.done;
+    return paperIds.filter((_, i) => keys[i] === undefined);
   },
 
   async setPaper(paper: CachedPaper): Promise<void> {
