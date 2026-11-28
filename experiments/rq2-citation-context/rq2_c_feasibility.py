@@ -23,10 +23,12 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+E3 = HERE.parent / "e3-relation"  # 공용 도구·데이터(.work, corpus.json, answer_*.py)는 e3-relation에 있다
 sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(E3))
 import rq2_judge as J  # noqa: E402
 
-W = HERE / ".work"
+W = E3 / ".work"
 KS = [1, 3, 5, 10, 15, 20, 30]
 NO_ABSTRACT_QS = ["R01", "R02", "R04", "R07", "R11"]  # 인용 대상 Gold에 초록 chunk가 없는 문항(rq2_questions.json 기준으로 아래에서 다시 계산한다)
 

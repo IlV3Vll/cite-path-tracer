@@ -9,7 +9,9 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+E3 = HERE.parent / "e3-relation"  # 공용 도구·데이터(.work, corpus.json, answer_*.py)는 e3-relation에 있다
 sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(E3))
 from rq2_c_feasibility import W, auc, boot_ci, is_abs, load_rank, mrr, phi_inv, q_recall_at, recall_at  # noqa: E402
 
 KS = [1, 3, 5, 10, 20, 30]

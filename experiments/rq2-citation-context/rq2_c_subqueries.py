@@ -16,7 +16,8 @@ import re
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-W = HERE / ".work"
+E3 = HERE.parent / "e3-relation"  # 공용 도구·데이터(.work, corpus.json, answer_*.py)는 e3-relation에 있다
+W = E3 / ".work"
 
 
 def last_clause(q: str) -> str:

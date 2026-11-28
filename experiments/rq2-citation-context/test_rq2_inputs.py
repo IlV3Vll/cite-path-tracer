@@ -9,14 +9,15 @@ import unittest
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+E3 = HERE.parent / "e3-relation"  # 공용 도구·데이터(.work, corpus.json, answer_*.py)는 e3-relation에 있다
 sys.path.insert(0, str(HERE.parents[1] / "server"))
 from app.schemas import ChatRequest  # noqa: E402
 
 Q = json.loads((HERE / "rq2_questions.json").read_text(encoding="utf-8"))["questions"]
-INP = json.loads((HERE / ".work" / "rq2_inputs.json").read_text(encoding="utf-8"))
-CRES = json.loads((HERE / ".work" / "rq2_c_results_ctx.json").read_text(encoding="utf-8"))
-CRES_ALL = {m: json.loads((HERE / ".work" / n).read_text(encoding="utf-8")) for m, n in [("orig", "rq2_c_results.json"), ("ctx", "rq2_c_results_ctx.json"), ("qctx", "rq2_c_results_qctx.json")]}
-PMAP = {p["key"]: p["arxivId"] for p in json.loads((HERE / "corpus.json").read_text(encoding="utf-8"))["papers"]}
+INP = json.loads((E3 / ".work" / "rq2_inputs.json").read_text(encoding="utf-8"))
+CRES = json.loads((E3 / ".work" / "rq2_c_results_ctx.json").read_text(encoding="utf-8"))
+CRES_ALL = {m: json.loads((E3 / ".work" / n).read_text(encoding="utf-8")) for m, n in [("orig", "rq2_c_results.json"), ("ctx", "rq2_c_results_ctx.json"), ("qctx", "rq2_c_results_qctx.json")]}
+PMAP = {p["key"]: p["arxivId"] for p in json.loads((E3 / "corpus.json").read_text(encoding="utf-8"))["papers"]}
 BY = {it["key"]: it for it in INP["items"]}
 
 

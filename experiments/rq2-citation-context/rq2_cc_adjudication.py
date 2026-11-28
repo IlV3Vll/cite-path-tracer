@@ -14,6 +14,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "e3-relation"))
 import rq2_judge as R  # noqa: E402
 from answer_judge import evidence_text  # noqa: E402
 

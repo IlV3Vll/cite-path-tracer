@@ -11,7 +11,9 @@ import unittest
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+E3 = HERE.parent / "e3-relation"  # 공용 도구·데이터(.work, corpus.json, answer_*.py)는 e3-relation에 있다
 sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(E3))
 sys.path.insert(0, str(HERE.parents[1] / "server"))
 
 import ki35_compare as K  # noqa: E402
@@ -146,17 +148,17 @@ class CompareTest(unittest.TestCase):
 class NoSampleAndWorkDirTest(unittest.TestCase):
     def test_e3_work_env_changes_work_dir(self):
         env = {**os.environ, "E3_WORK": ".work/ki35/p0"}
-        out = subprocess.run([sys.executable, "-c", "import answer_run as a; print(a.WORK)"], cwd=HERE, env=env, capture_output=True, text=True, check=True).stdout.strip()
+        out = subprocess.run([sys.executable, "-c", "import answer_run as a; print(a.WORK)"], cwd=E3, env=env, capture_output=True, text=True, check=True).stdout.strip()
         self.assertTrue(out.endswith(".work/ki35/p0"), out)
 
-    @unittest.skipUnless((HERE / ".work/ki35/p0/answer_inputs.json").exists(), "ki35_inputs.py를 먼저 실행해야 한다")
+    @unittest.skipUnless((E3 / ".work/ki35/p0/answer_inputs.json").exists(), "ki35_inputs.py를 먼저 실행해야 한다")
     def test_no_sample_packets_write_key_without_sample(self):
         # 가짜 생성 결과(내용 한 줄)로 packets를 만들어 key.json에 표본이 비어 있는지 본다.
         import shutil
         import tempfile
         with tempfile.TemporaryDirectory() as d:
             work = Path(d)
-            shutil.copy(HERE / ".work/ki35/p0/answer_inputs.json", work / "answer_inputs.json")
+            shutil.copy(E3 / ".work/ki35/p0/answer_inputs.json", work / "answer_inputs.json")
             data = json.loads((work / "answer_inputs.json").read_text(encoding="utf-8"))
             import answer_run
             lines = []
@@ -166,7 +168,7 @@ class NoSampleAndWorkDirTest(unittest.TestCase):
                     lines.append(json.dumps({"hash": h, "rep": rep, "id": it["id"], "stratum": it["stratum"], "uses": [], "content": "답변 [T1E1]", "inputs_sha": "t"}, ensure_ascii=False))
             (work / "answer_runs.jsonl").write_text("\n".join(lines), encoding="utf-8")
             env = {**os.environ, "E3_WORK": str(work)}
-            subprocess.run([sys.executable, "answer_judge.py", "packets", "--no-sample"], cwd=HERE, env=env, capture_output=True, text=True, check=True)
+            subprocess.run([sys.executable, "answer_judge.py", "packets", "--no-sample"], cwd=E3, env=env, capture_output=True, text=True, check=True)
             key = json.loads((work / "judge" / "key.json").read_text(encoding="utf-8"))
             self.assertEqual(key["sample"], [])
             self.assertTrue(key["groups"])

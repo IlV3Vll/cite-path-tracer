@@ -24,7 +24,9 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+E3 = HERE.parent / "e3-relation"  # 공용 도구·데이터(.work, corpus.json, answer_*.py)는 e3-relation에 있다
 sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(E3))
 sys.path.insert(0, str(HERE.parents[1] / "server"))
 from answer_run import CITE_GROUP, INPUTS, RUNS, WORK, parse_citations  # noqa: E402
 from answer_judge import (INSTRUCTIONS, INSTRUCTIONS_SHA, PAPER_NAMES, cohen_kappa, evidence_text,  # noqa: E402

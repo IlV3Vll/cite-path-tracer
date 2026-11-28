@@ -25,14 +25,16 @@ from collections import defaultdict
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+E3 = HERE.parent / "e3-relation"  # 공용 도구·데이터(.work, corpus.json, answer_*.py)는 e3-relation에 있다
 sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(E3))
 sys.path.insert(0, str(HERE.parents[1] / "server"))
 
 from answer_judge import INSTRUCTIONS_SHA, evidence_text, legend  # noqa: E402
 from answer_run import payload_hash  # noqa: E402
 from answer_score import QUESTIONS, STRATA, fmt, gold_groups, map_gold_papers, mean, score_answer, sign_test  # noqa: E402
 
-BASE = Path(os.environ.get("KI35_BASE", str(HERE / ".work" / "ki35")))
+BASE = Path(os.environ.get("KI35_BASE", str(E3 / ".work" / "ki35")))
 SEED = 20261121
 N_X0_SAMPLE = 10   # 사용자 확인에 섞는 X=0 답변 수(채점자가 놓친 오귀속 점검)
 VARIANTS = ("p0", "v1")

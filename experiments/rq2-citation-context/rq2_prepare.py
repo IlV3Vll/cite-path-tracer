@@ -11,7 +11,8 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-SRC = HERE / ".work" / "rq2_inputs.json"
+E3 = HERE.parent / "e3-relation"  # 공용 도구·데이터(.work, corpus.json, answer_*.py)는 e3-relation에 있다
+SRC = E3 / ".work" / "rq2_inputs.json"
 
 
 def payload_hash(payload: dict) -> str:
@@ -34,7 +35,7 @@ def build(src: dict, variant: str = "p0") -> dict:
 
 def main() -> int:
     variant = sys.argv[1] if len(sys.argv) > 1 else "p0"
-    out_dir = HERE / ".work" / "rq2" / variant
+    out_dir = E3 / ".work" / "rq2" / variant
     out_dir.mkdir(parents=True, exist_ok=True)
     out = build(json.loads(SRC.read_text(encoding="utf-8")), variant)
     (out_dir / "answer_inputs.json").write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")

@@ -4,7 +4,8 @@ from pathlib import Path
 
 from rq2_cc_instructions import CC_INSTRUCTIONS, CC_INSTRUCTIONS_SHA
 
-HERE = Path(__file__).parent
+HERE = Path(__file__).resolve().parent
+E3 = HERE.parent / "e3-relation"  # 공용 도구·데이터(.work, corpus.json, answer_*.py)는 e3-relation에 있다
 
 
 class RQ2CCInstructions(unittest.TestCase):

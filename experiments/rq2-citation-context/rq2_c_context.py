@@ -10,7 +10,8 @@ import re
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-WORK = HERE / ".work"
+E3 = HERE.parent / "e3-relation"  # 공용 도구·데이터(.work, corpus.json, answer_*.py)는 e3-relation에 있다
+WORK = E3 / ".work"
 
 
 def norm(s):
@@ -18,7 +19,7 @@ def norm(s):
 
 
 def main():
-    corpus = json.loads((HERE / "corpus.json").read_text(encoding="utf-8"))
+    corpus = json.loads((E3 / "corpus.json").read_text(encoding="utf-8"))
     by_arxiv = {p["arxivId"]: p["key"] for p in corpus["papers"]}
     prefix = {p["key"]: p["titlePrefix"] for p in corpus["papers"]}
     parsed = {k: json.loads((WORK / "parsed" / f"{k}.json").read_text(encoding="utf-8")) for k in prefix}

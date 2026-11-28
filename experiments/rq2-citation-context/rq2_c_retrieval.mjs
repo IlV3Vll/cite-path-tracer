@@ -16,6 +16,7 @@ import { join, extname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
+const e3 = (p) => fileURLToPath(new URL(`../e3-relation/${p}`, import.meta.url)); // 공용 데이터(.work, corpus.json)는 e3-relation에 있다
 const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf(`--${n}`); return i >= 0 ? args[i + 1] : d; };
 const K = Number(opt("k", 5));
@@ -23,12 +24,12 @@ const OUT = opt("out", null); // 진단용: 기본 출력 파일을 덮어쓰지
 const MODE = opt("mode", "orig"); // orig: 질문 원문 / ctx: 현재 논문 인용 chunk의 인용 맥락 문장(rq2_c_context.py) / qctx: 질문 + 맥락
 if (!["orig", "ctx", "qctx", "sub1", "sub2", "tctx", "hind", "plan"].includes(MODE)) throw new Error(`--mode: ${MODE}`);
 
-const parsedDir = here(".work/parsed");
+const parsedDir = e3(".work/parsed");
 const papers = {};
 for (const f of readdirSync(parsedDir).filter((x) => x.endsWith(".json"))) papers[f.replace(/\.json$/, "")] = true;
 const Qs = JSON.parse(readFileSync(here("rq2_questions.json"), "utf8")).questions;
 // product_main.ts의 runProduct는 A(현재 논문만)와 trails를 검색한다. current=인용 대상, trails.C=[인용 대상]으로 준다.
-const CTX = ["ctx", "qctx", "tctx"].includes(MODE) ? JSON.parse(readFileSync(here(".work/rq2_c_context.json"), "utf8")) : {};
+const CTX = ["ctx", "qctx", "tctx"].includes(MODE) ? JSON.parse(readFileSync(e3(".work/rq2_c_context.json"), "utf8")) : {};
 const SUB = ["sub1", "sub2", "tctx"].includes(MODE) ? JSON.parse(readFileSync(here("rq2_c_subqueries.json"), "utf8")) : {}; // C' 후보 2(rq2_c_subqueries.py, 사전 등록): sub1=인용 대상 쪽 마지막 절, sub2=제목+마지막 절
 const queryOf = (q) => (MODE === "orig" ? q.question : MODE === "ctx" ? CTX[q.id].query : MODE === "sub1" ? SUB[q.id].s1 : MODE === "sub2" ? SUB[q.id].s2 : MODE === "tctx" ? `${SUB[q.id].title} ${CTX[q.id].query}` : MODE === "hind" ? q.points.filter((p) => p.tag === "b").map((p) => p.text).join(" ") : `${q.question} ${CTX[q.id].query}`);
 const PLANS = opt("plans", null); // --mode plan --plans <eval_planner.py plans 출력 jsonl>: 키는 "R01.1"처럼 문항.반복
@@ -44,7 +45,7 @@ if (MODE === "plan") {
 } else items = Qs.map((q) => ({ id: q.id, question: queryOf(q), current: q.cited, trails: { C: [q.cited] } }));
 const planJson = JSON.stringify({ papers: Object.keys(papers), items, k: K });
 
-const dist = here(".work/bench_dist");
+const dist = e3(".work/bench_dist");
 const models = here("../../frontend/public/models");
 const mime = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".wasm": "application/wasm", ".json": "application/json" };
 const server = http.createServer((req, res) => {
@@ -75,7 +76,7 @@ const rows = result.rows.map((r) => {
   const found = want.filter((w) => top.includes(w)).length;
   return { id: r.id, cited: q.cited, top, gold: want, found, total: want.length, hitAll: found === want.length, hitAny: found > 0, ...(MODE === "plan" ? { full: r.B.C, perQuery: r.perQuery, foundFull: want.filter((w) => r.B.C.includes(w)).length } : {}) };
 });
-writeFileSync(here(OUT ?? (MODE === "orig" ? ".work/rq2_c_results.json" : `.work/rq2_c_results_${MODE}.json`)), JSON.stringify({ meta: { mode: MODE, k: K, totalMs: result.totalMs, crossOriginIsolated: result.crossOriginIsolated, hardwareConcurrency: result.hardwareConcurrency, note: "인용 대상 논문 한 편만 Trail로 준 제품 searchTrail" }, rows }, null, 1));
+writeFileSync(e3(OUT ?? (MODE === "orig" ? ".work/rq2_c_results.json" : `.work/rq2_c_results_${MODE}.json`)), JSON.stringify({ meta: { mode: MODE, k: K, totalMs: result.totalMs, crossOriginIsolated: result.crossOriginIsolated, hardwareConcurrency: result.hardwareConcurrency, note: "인용 대상 논문 한 편만 Trail로 준 제품 searchTrail" }, rows }, null, 1));
 console.log(`C 검색 mode=${MODE} (제품 searchTrail, WASM, k=${K}) crossOriginIsolated=${result.crossOriginIsolated} 코어=${result.hardwareConcurrency} ${(result.totalMs / 1000).toFixed(0)}s`);
 for (const r of rows) console.log(r.id.padEnd(4), r.cited.padEnd(5), `Gold ${r.found}/${r.total}`, r.hitAll ? "전부" : r.hitAny ? "일부" : "없음");
 console.log(`\n전부 ${rows.filter((r) => r.hitAll).length}/${rows.length}, 일부(1개 이상) ${rows.filter((r) => r.hitAny).length}/${rows.length}`);

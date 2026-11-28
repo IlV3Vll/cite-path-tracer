@@ -18,14 +18,16 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+E3 = HERE.parent / "e3-relation"  # 공용 도구·데이터(.work, corpus.json, answer_*.py)는 e3-relation에 있다
 sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(E3))
 sys.path.insert(0, str(HERE.parents[1] / "server"))
 
 from app.schemas import ChatRequest  # noqa: E402
 
-SRC = HERE / ".work" / "answer_inputs.json"
-CORPUS = HERE / "corpus.json"
-OUT_DIRS = [HERE / ".work" / "ki35" / "p0", HERE / ".work" / "ki35" / "v1"]
+SRC = E3 / ".work" / "answer_inputs.json"
+CORPUS = E3 / "corpus.json"
+OUT_DIRS = [E3 / ".work" / "ki35" / "p0", E3 / ".work" / "ki35" / "v1"]
 
 
 def paper_id_map(corpus: dict) -> dict[str, str]:

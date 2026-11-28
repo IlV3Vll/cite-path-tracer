@@ -11,8 +11,10 @@ import unittest
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-SRC = HERE / ".work" / "rq2" / "p0"
+E3 = HERE.parent / "e3-relation"  # 공용 도구·데이터(.work, corpus.json, answer_*.py)는 e3-relation에 있다
+SRC = E3 / ".work" / "rq2" / "p0"
 sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(E3))
 
 
 @unittest.skipUnless((SRC / "answer_inputs.json").exists() and (SRC / "answer_runs.jsonl").exists(), "RQ2 입력·생성 결과가 없다")
