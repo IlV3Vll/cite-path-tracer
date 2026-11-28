@@ -2,7 +2,7 @@
  * 제품의 searchTrail을 헤드리스 Chrome(WASM, 제품 Worker·batch 정책)에서 그대로 호출해 A·B 검색 결과를 얻고,
  * Node 하네스(batch_<크기>.json 벡터)와 상위 5개·hit을 대조한다.
  *   cd frontend && npx vite build -c ../experiments/common/scripts/bench_browser/vite.bench.config.js
- *   PUPPETEER_DIR=/tmp/pptr node product_browser.mjs [--node-batch 1]
+ *   PUPPETEER_DIR=/tmp/pptr node scripts/product_browser.mjs [--node-batch 1]
  * 결과: .work/product_results.json
  * 조건: A = 현재 논문만, B = Trail 전체(D0: 현재 논문 + 코어 안에서 인용한 논문, D3: + 방해 3편), k=5, 계획기 off.
  */

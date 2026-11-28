@@ -3,7 +3,7 @@
 서버의 ChatRequest(extra=forbid)로 모든 payload를 파싱해 전송 범위가 계약(D-13) 안인지 확인하고,
 build_generation_input으로 서버가 만들 메시지의 글자 수를 낸다.
 
-사용: cd experiments/e3-relation && python3 answer_inputs_check.py
+사용: cd experiments/e3-relation && python3 scripts/answer_inputs_check.py
 """
 import json
 import statistics

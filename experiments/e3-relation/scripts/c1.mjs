@@ -1,6 +1,6 @@
 /**
  * E3 조건 C1(주)·C2(보조) 측정. 규칙과 파라미터는 DESIGN_DRAFT3.md §9에서 실행 전에 고정했다.
- *   node c1.mjs [--questions questions_draft3.json] [--parsed .work/parsed] [--out .work/c1_results.json]
+ *   node scripts/c1.mjs [--questions questions_draft3.json] [--parsed .work/parsed] [--out .work/c1_results.json]
  *
  * C1: 질문의 인용 키(`[N]`, `N번 문헌`, `Name et al. (YYYY)`)를 현재 논문의 참고문헌으로 해석해
  *     인용 문맥 chunk(a=2) + 인용 논문 chunk(b=2) + B 순위 채움(나머지)으로 k=5를 구성한다. 모호한 키는 무시, 해석 못 하면 B와 같다.

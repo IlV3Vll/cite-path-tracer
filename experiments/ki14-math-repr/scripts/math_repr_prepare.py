@@ -1,5 +1,5 @@
 """수식 텍스트 표현 비교(MATH_REPR_PROTOCOL.md): 임베딩할 고유 텍스트 목록을 만든다. LLM 호출 없음. 논문 본문을 쓰므로 출력은 .work에만 둔다.
-실행: python3 math_repr_prepare.py  ->  .work/math_repr_texts.json  { texts: [접두 포함 문자열...], arms: {arm: {paper: [{id, ti}]}}, queries: {...} }
+실행: python3 scripts/math_repr_prepare.py  ->  .work/math_repr_texts.json  { texts: [접두 포함 문자열...], arms: {arm: {paper: [{id, ti}]}}, queries: {...} }
 """
 import json
 import re

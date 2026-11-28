@@ -1,6 +1,6 @@
 /**
  * 임베딩 batch 크기가 검색 순위와 hit에 주는 영향 측정 (E3 하네스 vs 제품 Worker의 batch 차이 확인용).
- *   node batch_check.mjs [--sizes 1,8,16]
+ *   node scripts/batch_check.mjs [--sizes 1,8,16]
  *
  * 각 batch 크기마다 chunk("passage: " + 본문, 50자 미만 제외)를 논문 순서·문단 순서대로 해당 크기로 묶어 임베딩한다
  * (제품은 논문 단위로 batch 8). 공유 임베딩 캐시(.work/emb_cache.json)는 읽지도 쓰지도 않고

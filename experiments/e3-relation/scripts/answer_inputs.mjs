@@ -12,7 +12,7 @@
  * goldInEvidence: 근거 안에 Gold가 있는지(검색 단계 hit과 같은 규칙, 결정적). S4는 그룹마다 하나씩.
  *   S5는 Gold가 없어 null.
  *
- * 사용: node answer_inputs.mjs [--results .work/product_results.json]
+ * 사용: node scripts/answer_inputs.mjs [--results .work/product_results.json]
  * 요구: Node 22+(.ts 직접 import), .work/parsed/*.json(parse_html.mjs 출력)
  */
 import { readFileSync, writeFileSync } from "node:fs";

@@ -58,7 +58,7 @@ def pick(entries: list[dict], n: int, include_long: bool) -> list[dict]:
 
 async def main_async(args: argparse.Namespace) -> int:
     if not INPUTS.exists():
-        print("`.work/answer_inputs.json`이 없다. 먼저 `node answer_inputs.mjs`를 실행한다.", file=sys.stderr)
+        print("`.work/answer_inputs.json`이 없다. 먼저 `node scripts/answer_inputs.mjs`를 실행한다.", file=sys.stderr)
         return 2
     entries = unique_inputs(json.loads(INPUTS.read_text(encoding="utf-8"))["items"])
     gen = make_generator("openai")  # GENERATOR=openai와 LLM_API_KEY가 없으면 여기서 오류가 난다

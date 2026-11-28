@@ -6,7 +6,7 @@
   2) 키 span이 정답 위치 밖의 chunk(5편 전체)에서도 coverage>=0.8이면 보고한다. 정답 위치 = 그 gold span의 키 span 평균 coverage가
      가장 높은 chunk와 같은 섹션의 chunk. 같은 내용을 되풀이한 chunk(예: 부록의 재서술)는 사람이 보고 '정당한 중복'으로 표시한다.
   3) 정답 위치 안에서 coverage>=0.8인 chunk가 하나도 없으면(목록형은 합집합) 오류로 보고한다.
-실행: cd experiments/e1-chunking && python3 validate_key_spans.py [.work/e1_questions_draft2.json]
+실행: cd experiments/e1-chunking && python3 scripts/validate_key_spans.py [.work/e1_questions_draft2.json]
 """
 from __future__ import annotations
 

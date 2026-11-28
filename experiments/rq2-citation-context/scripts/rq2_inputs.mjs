@@ -9,7 +9,7 @@
  *   CO: A + 인용 대상 논문의 Gold chunk(gold_cited)를 직접 넣은 오라클. 검색 실패와 모델의 활용 능력을 분리하는 상한 조건이며 제품에서 만들 수 없다.
  * paperId는 제품과 같은 canonical arXiv ID(corpus.json)로 쓴다.
  * 출력: .work/rq2_inputs.json { meta, items: [{ key, id, cond, payload, evidenceChars, evidenceKeys }] }, key = `${id}|${cond}`
- * 사용: node rq2_inputs.mjs [--c-results .work/rq2_c_results_ctx.json]   (Node 22+, .work/parsed 필요)
+ * 사용: node scripts/rq2_inputs.mjs [--c-results .work/rq2_c_results_ctx.json]   (Node 22+, .work/parsed 필요)
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";

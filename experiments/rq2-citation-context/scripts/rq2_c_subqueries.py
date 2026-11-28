@@ -7,7 +7,7 @@
        항목 제목이며 끝의 ", 20xx"는 뗀다. 제품이 IndexedDB에 저장하는 값이다(인용 대상 논문 본문에서 가져오지 않는다).
 한계: 현재 논문 쪽 하위 질의는 RQ2 입력에서 현재 논문 chunk를 오라클로 직접 주므로 검색하지 않는다. R11처럼 마지막 절이 인용 대상 내용을 묻지
 않는 문항은 그대로 둔다(규칙을 문항별로 바꾸지 않음). 제품 계획기의 실제 분해(LLM)는 별도 단계이며 이것은 규칙 기반 대리다.
-사용: python3 rq2_c_subqueries.py   → .work/rq2_c_subqueries.json 과 rq2_c_subqueries.json(저장소용 사본)을 쓴다.
+사용: python3 scripts/rq2_c_subqueries.py   → .work/rq2_c_subqueries.json 과 rq2_c_subqueries.json(저장소용 사본)을 쓴다.
 """
 from __future__ import annotations
 

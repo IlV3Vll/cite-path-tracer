@@ -4,8 +4,8 @@
   .work/ki35/p0/{answer_inputs.json, answer_runs.jsonl, judge/judged.json}
   .work/ki35/v1/{같은 파일들}
 사용:
-  python3 ki35_compare.py xcheck    # Gemini가 X=1로 판정한 답변(양쪽 변형 전부) + X=0 답변 표본을 변형 숨기고 섞어 사용자 확인 묶음으로 만든다
-  python3 ki35_compare.py compare   # 표와 사전 고정 판정 규칙. 사용자가 .work/ki35/xcheck_user.json을 저장했으면 확인 결과를 함께 쓴다
+  python3 scripts/ki35_compare.py xcheck    # Gemini가 X=1로 판정한 답변(양쪽 변형 전부) + X=0 답변 표본을 변형 숨기고 섞어 사용자 확인 묶음으로 만든다
+  python3 scripts/ki35_compare.py compare   # 표와 사전 고정 판정 규칙. 사용자가 .work/ki35/xcheck_user.json을 저장했으면 확인 결과를 함께 쓴다
 
 판정 규칙(KI35_PROTOCOL.md에 결과 보기 전에 고정): 아래 네 조건을 모두 만족하면 "V1을 RQ2 프롬프트로 쓴다".
   1. X=1인 답변 수: V1이 P0보다 적다(사용자 확인이 있으면 확인으로 확정된 수).

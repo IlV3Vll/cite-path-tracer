@@ -13,9 +13,9 @@
 
 사용:
   cd experiments/e3-relation   # 기본 작업 폴더는 e3-relation/.work
-  python3 answer_run.py --dry-run                 # 호출 없이 생성 수·프롬프트 크기만
-  python3 answer_run.py --limit 3 --reps 1        # 소량
-  python3 answer_run.py --reps 3                  # 전체(입력 수 × 3)
+  python3 ../common/scripts/answer_run.py --dry-run                 # 호출 없이 생성 수·프롬프트 크기만
+  python3 ../common/scripts/answer_run.py --limit 3 --reps 1        # 소량
+  python3 ../common/scripts/answer_run.py --reps 3                  # 전체(입력 수 × 3)
 """
 from __future__ import annotations
 

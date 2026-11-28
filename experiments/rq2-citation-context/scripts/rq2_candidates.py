@@ -3,7 +3,7 @@
 코어 5편(CoT, ZSR, SC, Demo, STaR)이 코퍼스의 다른 논문을 인용하는 관계를 찾는다.
 연결: 참고문헌의 arXiv ID가 코퍼스 논문과 같으면 `arxivId`, 아니면 정규화한 제목이 titlePrefix로 시작하면 `title`.
 출력: .work/rq2_candidates.json, .work/rq2_candidates.md (저장소에 올리지 않는다)
-사용: python3 rq2_candidates.py
+사용: python3 scripts/rq2_candidates.py
 """
 from __future__ import annotations
 

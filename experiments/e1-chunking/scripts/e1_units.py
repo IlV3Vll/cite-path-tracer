@@ -1,7 +1,7 @@
 """E1 검색 단위 생성(arm별). 논문 본문을 쓰므로 출력은 로컬 .work에만 둔다(저장소에 올리지 않음).
 
 각 단위 = 문서 텍스트 위의 구간 [start,end) + 임베딩 텍스트. 문서 텍스트 = 본문 chunk(공백 정리 후 50자 이상)를 공백 하나로 이은 것.
-실행: cd experiments/e1-chunking && python3 e1_units.py  ->  .work/e1_units.json
+실행: cd experiments/e1-chunking && python3 scripts/e1_units.py  ->  .work/e1_units.json
 """
 from __future__ import annotations
 

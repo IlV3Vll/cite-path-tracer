@@ -1,6 +1,6 @@
 /**
  * 수식 텍스트 표현 비교 임베딩(LLM 호출 없음). .work/math_repr_texts.json의 고유 텍스트를 multilingual-e5-small q8로 batch 1로 임베딩한다.
- *   node math_repr_embed.mjs [--out .work/math_repr_vecs.json] [--check 30]
+ *   node scripts/math_repr_embed.mjs [--out .work/math_repr_vecs.json] [--check 30]
  * --check N: 무작위 N개를 다시 임베딩해 1−cos 최대값을 stderr에 쓴다(재현성 점검).
  */
 import { readFileSync, writeFileSync } from "node:fs";

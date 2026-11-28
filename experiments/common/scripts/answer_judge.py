@@ -1,14 +1,14 @@
 """E3 답변 단계 2층 채점 도구: Gemini 4 Neon 챗봇용 채점 묶음, 붙여넣은 결과 파서, 사용자 표본, 보고.
 
 사용 순서(ANSWER_STAGE_DRAFT §4):
-  1) python3 answer_judge.py packets      → .work/judge/ 에 채점 묶음(batch_NN.txt), 재채점(recheck.txt),
+  1) python3 ../common/scripts/answer_judge.py packets      → .work/judge/ 에 채점 묶음(batch_NN.txt), 재채점(recheck.txt),
                                              사용자 표본(user_sample.md, user_grades_template.json), key.json 생성
   2) 사용자가 batch_NN.txt를 Gemini 4 Neon 새 대화마다 하나씩 올려 JSON을 받아 .work/judge/out/ 에 저장
      (recheck.txt도 새 대화에서 한 번 더). 사용자는 user_sample.md를 직접 채점해 .work/judge/user_grades.json 에 저장
-  3) python3 answer_judge.py parse        → 형식 검증, 빠진 항목·형식 오류 목록, .work/judge/judged.json
-  3b) (빠진 답변이 있으면) python3 answer_judge.py retry → .work/judge/retry/retry_NN.txt (빠진 답변만, id·지시문 동일).
+  3) python3 ../common/scripts/answer_judge.py parse        → 형식 검증, 빠진 항목·형식 오류 목록, .work/judge/judged.json
+  3b) (빠진 답변이 있으면) python3 ../common/scripts/answer_judge.py retry → .work/judge/retry/retry_NN.txt (빠진 답변만, id·지시문 동일).
       Gemini 결과를 .work/judge/out/retry_NN.json 으로 저장하고 3)을 다시 실행한다.
-  4) python3 answer_judge.py report       → P·U·X·R 층별 표, B 대 A 쌍체, 채점자 일치(Gemini 두 번, Gemini 대 사용자)
+  4) python3 ../common/scripts/answer_judge.py report       → P·U·X·R 층별 표, B 대 A 쌍체, 채점자 일치(Gemini 두 번, Gemini 대 사용자)
 
 채점 단위는 "생성 한 건"(입력 해시 × 반복)이다. 같은 입력의 답변 3개는 한 항목(G###)에 묶어 같은 근거·요점을 한 번만 보여 준다.
 채점자에게는 조건(A/B)·Trail·반복 번호를 숨기고 항목·답변 순서를 섞는다.
@@ -295,7 +295,7 @@ def cmd_retry(args) -> int:
     """parse 이후 빠진 main 답변만 다시 채점 묶음으로 만든다. id·지시문은 그대로 두므로 결과를 out/에 저장하고 parse를 다시 돌리면 합쳐진다."""
     jf = JUDGE / "judged.json"
     if not jf.exists():
-        print("judged.json이 없다. 먼저 `python3 answer_judge.py parse`를 실행한다.")
+        print("judged.json이 없다. 먼저 `python3 ../common/scripts/answer_judge.py parse`를 실행한다.")
         return 2
     key = json.loads((JUDGE / "key.json").read_text(encoding="utf-8"))
     if key["instructions_sha"] != INSTRUCTIONS_SHA:

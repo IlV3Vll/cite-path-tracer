@@ -1,6 +1,6 @@
 """RQ2 입력 생성기(rq2_inputs.mjs, rq2_c_retrieval.mjs 결과 형식) 검증. LLM·네트워크 없음.
 
-실행: cd experiments/rq2-citation-context && node rq2_inputs.mjs && python3 -m unittest test_rq2_inputs -v
+실행: cd experiments/rq2-citation-context && node scripts/rq2_inputs.mjs && python3 -m unittest test_rq2_inputs -v
 (.work/rq2_inputs.json, .work/rq2_c_results.json, .work/parsed가 있어야 한다.)
 """
 import json

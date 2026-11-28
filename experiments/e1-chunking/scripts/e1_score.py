@@ -2,7 +2,7 @@
 
 입력(로컬, 저장소에 올리지 않음): .work/e1_units.json, .work/e1_vectors.json, .work/e1_questions_draft3.json, .work/e1_supplement_rq2_candidates_v2.json
 출력: .work/e1_results.json(문항별 지표), e1_results_per_question.csv(문항 ID와 hit만, 본문 없음)
-실행: python3 e1_score.py [--vectors 파일] [--questions 파일] [--tag 접미사]  (태그가 있으면 *{태그} 파일에 쓴다)
+실행: python3 scripts/e1_score.py [--vectors 파일] [--questions 파일] [--tag 접미사]  (태그가 있으면 *{태그} 파일에 쓴다)
 """
 from __future__ import annotations
 

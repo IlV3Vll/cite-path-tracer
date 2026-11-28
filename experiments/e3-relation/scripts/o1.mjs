@@ -1,6 +1,6 @@
 /**
  * E3 보조 탐색 O1: 로컬 임베딩 기반 논문 단위 라우팅(서버 전송·API 계약 변경 없음).
- *   node o1.mjs --questions questions_draft3.json [--parsed .work/parsed] [--out .work/o1_results.json]
+ *   node scripts/o1.mjs --questions questions_draft3.json [--parsed .work/parsed] [--out .work/o1_results.json]
  *
  * 프로토콜(DESIGN_DRAFT3 §6):
  *   논문 벡터 = 제목 + 초록 chunk의 임베딩("passage: " + 제목 + ". " + 초록).

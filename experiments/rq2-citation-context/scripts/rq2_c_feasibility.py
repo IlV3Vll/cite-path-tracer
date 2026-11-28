@@ -10,7 +10,7 @@
      A와 CO에서 정한 모형이 C의 관측을 설명하는지로, C와 CO의 차이가 검색 때문인지 활용 능력 때문인지 가른다.
   4) 검정력: 새 문항 세트에서 효과를 보려면 문항이 몇 개 필요한가(쌍체 이분형, 정확 부호 검정).
 주의: 12문항(5편에서 나옴), Gold는 제가 작성했고 7문항의 Gold에 초록 chunk가 있다. 12문항을 이미 본 뒤의 사후 분석이며 효과 주장이 아니라 실현 가능성의 크기 추정이다.
-실행: cd experiments/rq2-citation-context && ANSWER_WORK=rq2-citation-context/.work/rq2/p0 python3 rq2_c_feasibility.py
+실행: cd experiments/rq2-citation-context && ANSWER_WORK=rq2-citation-context/.work/rq2/p0 python3 scripts/rq2_c_feasibility.py
 """
 from __future__ import annotations
 

@@ -1,6 +1,6 @@
 /**
  * E3 기준선: 조건 C(관계 인식 검색)를 만들기 전에 A, B, B+cur의 검색 결과만 측정한다.
- *   node baseline.mjs --questions questions_draft3.json [--parsed .work/parsed] [--out .work/baseline_results.json]
+ *   node scripts/baseline.mjs --questions questions_draft3.json [--parsed .work/parsed] [--out .work/baseline_results.json]
  *
  * 설정은 제품의 질문 원문 경로를 재구현한 것이다(제품 코드 경로를 그대로 부르지 않는다):
  *   multilingual-e5-small q8, 질의 "query: ", chunk "passage: ", 공백 정리 후 50자 미만 chunk 제외, 코사인(정규화 내적) 상위 k=5, 플래너 off.

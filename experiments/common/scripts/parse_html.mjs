@@ -1,6 +1,6 @@
 /**
  * 저장된 arXiv HTML을 제품 파서로 파싱해 .work/parsed/<key>.json 으로 쓴다.
- *   PUPPETEER_DIR=<puppeteer-core가 설치된 디렉터리> node parse_html.mjs <htmlDir> [outDir]
+ *   PUPPETEER_DIR=<puppeteer-core가 설치된 디렉터리> node ../common/scripts/parse_html.mjs <htmlDir> [outDir]
  * 요구: puppeteer-core(저장소 의존성 아님, 로컬 설치), Chrome(CHROME 환경변수, 기본 /usr/bin/google-chrome),
  *       .work/extractor/extractor.js (vite.extractor.config.js로 빌드).
  *
@@ -16,7 +16,7 @@ import { pathToFileURL, fileURLToPath } from "node:url";
 const here = (p) => fileURLToPath(new URL("../" + p, import.meta.url)); // 실험 폴더 기준(scripts/의 상위)
 const dir = process.argv[2];
 const out = process.argv[3] ?? here(".work/parsed");
-if (!dir) { console.error("usage: node parse_html.mjs <htmlDir> [outDir]"); process.exit(1); }
+if (!dir) { console.error("usage: node ../common/scripts/parse_html.mjs <htmlDir> [outDir]"); process.exit(1); }
 mkdirSync(out, { recursive: true });
 const puppeteer = createRequire(join(process.env.PUPPETEER_DIR ?? process.cwd(), "x.js"))("puppeteer-core");
 const ext = readFileSync(process.env.EXTRACTOR ?? here(".work/extractor/extractor.js"), "utf8");

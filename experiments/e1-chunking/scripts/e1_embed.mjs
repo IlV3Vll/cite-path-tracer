@@ -1,6 +1,6 @@
 /**
  * E1 임베딩(LLM 호출 없음). .work/e1_units.json의 단위와 질문을 multilingual-e5-small q8로 임베딩해 .work/e1_vectors.json에 쓴다.
- *   node e1_embed.mjs [--batch 16] [--out .work/e1_vectors.json]
+ *   node scripts/e1_embed.mjs [--batch 16] [--out .work/e1_vectors.json]
  * 접두: 문서 `passage: `, 질문 `query: `. 정규화된 벡터(내적 = 코사인). run_title_query.mjs와 같은 모델·경로.
  */
 import { readFileSync, writeFileSync } from "node:fs";

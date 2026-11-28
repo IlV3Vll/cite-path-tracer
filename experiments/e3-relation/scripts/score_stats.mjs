@@ -1,6 +1,6 @@
 /**
  * 정답 라벨을 쓰지 않는 점수 분포 통계(C2 이웃 prior의 가산점 λ를 고정하는 데만 쓴다).
- *   node score_stats.mjs [--questions questions_draft3.json]
+ *   node scripts/score_stats.mjs [--questions questions_draft3.json]
  * baseline.mjs가 만든 chunk 임베딩 캐시(.work/emb_cache.json)를 쓰고 질문 임베딩만 모델로 계산한다. hit·Gold·문항 층 결과는 계산하지 않는다.
  * 출력: Trail D0 / D3에서 B(Trail 전체 flat) 상위 5개의 점수 폭(1위 − 5위)과 1위 − 6위 분위수.
  */

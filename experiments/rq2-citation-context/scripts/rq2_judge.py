@@ -5,13 +5,13 @@ P·U·X·근거 부족 → answer_judge.INSTRUCTIONS(sha 6d9189e76d92), CC → r
 E3·KI-35 묶음과 다른 점: 항목마다 `[질문이 가리키는 현재 논문]` 줄을 넣는다(RQ2_PROTOCOL §4, 지시문 본문은 그대로).
 
 실행은 ANSWER_WORK=rq2-citation-context/.work/rq2/p0 에서 한다(answer_inputs.json, answer_runs.jsonl이 거기 있어야 한다).
-  1) python3 rq2_judge.py packets   → .work/rq2/p0/judge/ 에 batch_NN.txt(P·U·X), cc_batch_NN.txt(CC), user_sample.md, 템플릿, key.json
+  1) python3 scripts/rq2_judge.py packets   → .work/rq2/p0/judge/ 에 batch_NN.txt(P·U·X), cc_batch_NN.txt(CC), user_sample.md, 템플릿, key.json
   2) Gemini 새 대화마다 묶음 하나씩 올려 JSON 응답을 judge/out/ 에 저장(batch_NN.json, cc_batch_NN.json). 사용자는 user_sample.md를 채점해
      judge/user_grades.json, judge/user_cc_grades.json 으로 저장
-  3) python3 rq2_judge.py parse     → 형식 검증, 빠진 id 목록, judged.json
-  3b) python3 rq2_judge.py retry    → 빠진 답변만 다시 채점할 묶음(retry/retry_NN.txt, cc_retry_NN.txt). 결과는 out/retry_NN.json, out/cc_retry_NN.json
-  4) python3 rq2_judge.py xcheck    → Gemini X=1 답변 전부 + X=0 표본을 조건 숨겨 사용자 확인 묶음(xcheck.md)
-  5) python3 rq2_judge.py report    → 결정적 점수, 조건·부분집합별 표, 쌍 비교, CC, 채점자 일치, 오귀속 확인 대조
+  3) python3 scripts/rq2_judge.py parse     → 형식 검증, 빠진 id 목록, judged.json
+  3b) python3 scripts/rq2_judge.py retry    → 빠진 답변만 다시 채점할 묶음(retry/retry_NN.txt, cc_retry_NN.txt). 결과는 out/retry_NN.json, out/cc_retry_NN.json
+  4) python3 scripts/rq2_judge.py xcheck    → Gemini X=1 답변 전부 + X=0 표본을 조건 숨겨 사용자 확인 묶음(xcheck.md)
+  5) python3 scripts/rq2_judge.py report    → 결정적 점수, 조건·부분집합별 표, 쌍 비교, CC, 채점자 일치, 오귀속 확인 대조
 """
 from __future__ import annotations
 
@@ -289,7 +289,7 @@ def cmd_parse(args) -> int:
 def cmd_retry(args) -> int:
     jf = JUDGE / "judged.json"
     if not jf.exists():
-        print("judged.json이 없다. 먼저 `python3 rq2_judge.py parse`를 실행한다.")
+        print("judged.json이 없다. 먼저 `python3 scripts/rq2_judge.py parse`를 실행한다.")
         return 2
     qs = load_questions()
     data, runs = load_data()
