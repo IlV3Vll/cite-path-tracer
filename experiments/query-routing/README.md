@@ -3,7 +3,17 @@
 질문 유형 판별과 근거 개수 선택(Adaptive-k)이 이 프로젝트의 모델(`multilingual-e5-small` q8)·언어(한국어 포함)·
 규모(논문 한 편, chunk 수십–100여 개)에서 동작하는지 확인하는 **별도 측정**이다. `docs/03` 평가 설계에는 포함하지 않는다. 결과는 제품 성능 주장에 쓰지 않는다. 논문 5.1의 보조 실험(BM25 대 Dense, 한영 질의, 계획기, 제목 접두)과 RQ2의 C'' 검증(Qasper)이 이 폴더의 도구를 쓴다. 논문 절과의 대응은 `../README.md`에 있다.
 
-> **읽는 법.** 아래 표의 "상태" 열과 계획기 절의 "실제 모델로는 한 번도 실행하지 않았다"는 문장은 초기 기록이다. 이후 Qasper 실측과 `gpt-6-luna`로 한 계획기 평가가 있었고(`docs/05_IMPLEMENTATION_STATUS.md` §6, KI-26, `../e3-relation/RQ2_C2_RESULT.md`), 이 표는 그에 맞춰 갱신하지 않았다. 결과 파일(`results_*.json`, `qasper_*.jsonl`, `cache_qasper/`)은 **이 폴더 바로 아래**에 생성되고 커밋하지 않는다(`.gitignore`). 다른 실험 폴더가 쓰는 `.work/`와 다르다(`../README.md` §2.2).
+> **읽는 법.** 아래 표의 "상태" 열과 계획기 절의 "실제 모델로는 한 번도 실행하지 않았다"는 문장은 초기 기록이다. 이후 Qasper 실측과 `gpt-6-luna`로 한 계획기 평가가 있었고(`docs/05_IMPLEMENTATION_STATUS.md` §6, KI-26, `../rq2-citation-context/docs/RQ2_C2_RESULT.md`), 이 표는 그에 맞춰 갱신하지 않았다. 결과 파일(`results_*.json`, `qasper_*.jsonl`, `cache_qasper/`)은 **이 폴더 바로 아래**에 생성되고 커밋하지 않는다(`.gitignore`). 다른 실험 폴더가 쓰는 `.work/`와 다르다(`../README.md` §2.2).
+
+## 폴더 구성
+
+| 위치 | 내용 | 저장소 |
+|---|---|---|
+| `scripts/` | 스크립트와 단위 테스트(`*.test.mjs`, `test_*.py`) | 있음 |
+| `data/` | 입력 데이터(`queries_ai_draft.jsonl`) | 있음 |
+| 이 폴더 바로 아래 | 내려받은 Qasper 데이터와 결과(`qasper_*.jsonl`, `results_*.json`, `cache_qasper/`) | 없음(gitignore) |
+
+다른 실험 폴더와 달리 `docs/`, `results/`, `.work/`가 없다(스크립트가 경로를 코드에서 정한다. `../README.md` §2.2). 명령은 이 폴더(`experiments/query-routing`)에서 실행한다. 아래 표의 파일명은 `scripts/`(질문 데이터는 `data/`) 안의 이름이다.
 
 ## 구성
 
@@ -21,13 +31,13 @@
 ```bash
 # 1) 사용자 환경 (허브 접속 가능한 곳)
 pip install datasets
-python export_qasper.py --split validation --papers 50 --out qasper_validation_50.jsonl
+python scripts/export_qasper.py --split validation --papers 50 --out qasper_validation_50.jsonl
 #   마지막 줄의 "evidence matched/total" 일치율을 먼저 확인한다.
 
-# 2) 모델이 frontend/public/models/ 에 있는 환경
-node run_adaptive_k.mjs qasper_validation_50.jsonl --gold first
-node run_adaptive_k.mjs qasper_validation_50.jsonl --gold union
-node run_router_prototypes.mjs queries_ai_draft.jsonl
+# 2) 모델이 extension/public/models/ 에 있는 환경
+node scripts/run_adaptive_k.mjs qasper_validation_50.jsonl --gold first
+node scripts/run_adaptive_k.mjs qasper_validation_50.jsonl --gold union
+node scripts/run_router_prototypes.mjs data/queries_ai_draft.jsonl
 ```
 
 ## 설계상 주의
@@ -61,16 +71,16 @@ cd experiments/query-routing
 pip install -r ../../server/requirements.txt   # 이미 했다면 생략
 
 # A) 질의 140개 (후속 질문 포함, 약 140회 호출)
-python eval_planner.py queries --queries queries_ai_draft.jsonl --out planner_queries_results.json
+python scripts/eval_planner.py queries --queries data/queries_ai_draft.jsonl --out planner_queries_results.json
 
 # B) Qasper 검색 성능 (약 230회 호출: 단일 169 + 복합 64)
-node export_eval_inputs.mjs qasper_validation_50.jsonl --out eval_inputs.jsonl
-python eval_planner.py plans --inputs eval_inputs.jsonl --out plans_eval.jsonl
-node run_planned.mjs qasper_validation_50.jsonl plans_eval.jsonl --gold first --cache cache_qasper [--tag 모델별_이름]
-node run_planned.mjs qasper_validation_50.jsonl plans_eval.jsonl --gold union --cache cache_qasper [--tag 모델별_이름]
+node scripts/export_eval_inputs.mjs qasper_validation_50.jsonl --out eval_inputs.jsonl
+python scripts/eval_planner.py plans --inputs eval_inputs.jsonl --out plans_eval.jsonl
+node scripts/run_planned.mjs qasper_validation_50.jsonl plans_eval.jsonl --gold first --cache cache_qasper [--tag 모델별_이름]
+node scripts/run_planned.mjs qasper_validation_50.jsonl plans_eval.jsonl --gold union --cache cache_qasper [--tag 모델별_이름]
 
 # C) 서버 종단 지연·실패율 (서버를 실제 LLM으로 띄운 뒤)
-python eval_planner.py http --base-url http://127.0.0.1:8000 --queries queries_ai_draft.jsonl --out planner_http_results.json
+python scripts/eval_planner.py http --base-url http://127.0.0.1:8000 --queries data/queries_ai_draft.jsonl --out planner_http_results.json
 ```
 
 `run_planned.mjs`는 `--tag luna`를 주면 `results_planned_first_luna.json`처럼 저장해 모델별 결과가 덮어쓰이지 않는다. `<plans>.meta.json`이 있으면 계획 생성 모델 정보를 결과의 `plannerMeta`에 넣는다.
@@ -93,7 +103,7 @@ Groq 무료 `openai/gpt-oss-120b`(30 RPM, 8K TPM, 1K RPD, 200K TPD)의 여유 �
 
 ### 다른 제공자·모델로 돌릴 때
 
-먼저 `python eval_planner.py ping`으로 연결을 확인한다. 계획기와 같은 요청(temperature 0, max_tokens 1024)을 2번 보내 성공 여부, 사용량(입력·캐시·출력·추론 토큰), 한도 헤더, 파싱된 계획을 출력한다(키는 출력하지 않는다).
+먼저 `python scripts/eval_planner.py ping`으로 연결을 확인한다. 계획기와 같은 요청(temperature 0, max_tokens 1024)을 2번 보내 성공 여부, 사용량(입력·캐시·출력·추론 토큰), 한도 헤더, 파싱된 계획을 출력한다(키는 출력하지 않는다).
 모델과 주소는 `--llm-model`, `--llm-base-url` 옵션(queries·plans·ping)으로 바꿀 수 있고 키는 항상 환경변수 `LLM_API_KEY`로 준다(셸 기록에 남지 않게).
 `LLM_API_KEY`, `LLM_BASE_URL`, `LLM_MODEL`을 **평가를 돌리는 셸의 환경변수로만** 지정한다(`server/.env`는 환경변수가 없을 때만 쓰이고, 섞이지 않게 `.env`는 건드리지 않는다).
 결과(queries는 `config`, plans는 `<out>.meta.json`)에 모델 이름과 제공자 호스트(키는 제외)가 남는다. **모델이 다른 결과끼리는 수치를 비교하거나 제품 계획기 성능으로 읽지 않는다.**
@@ -113,7 +123,7 @@ OpenAI 신형(추론) 모델은 `max_tokens` 대신 `max_completion_tokens`만 �
 - **B) 복합 질문**: planner가 `ideal-split`(사람이 나눴다고 가정한 상한)에 얼마나 가까운지, 같은 근거 수의 `joint`보다 나은지 본다.
 - **scope 사후 재라벨**: `mixed-05`·`cm-global-02`·`cm-global-03`(섹션을 가리키는 질문)과 `adjacent_unanswerable-02`·`-08`(후속 연구)은 결과를 본 뒤 두 scope를 모두 허용하도록
   `scope_candidates`를 달았다(`label`은 그대로). `summary`에 엄격 값(`scope_accuracy_among_retrieve`)과 완화 값(`scope_accuracy_relaxed(사후 재라벨 허용)`)을 둘 다 남기며,
-  결과를 본 뒤 라벨을 바꾼 것이므로 보고할 때 두 값을 함께 적는다. 저장된 결과는 LLM 호출 없이 `python eval_planner.py rescore --results <queries 결과> --queries queries_ai_draft.jsonl`로 다시 채점한다.
+  결과를 본 뒤 라벨을 바꾼 것이므로 보고할 때 두 값을 함께 적는다. 저장된 결과는 LLM 호출 없이 `python scripts/eval_planner.py rescore --results <queries 결과> --queries data/queries_ai_draft.jsonl`로 다시 채점한다.
 - k 표(`planner.py`의 `K_BY_QUERY_COUNT`)는 LLM을 다시 부르지 않고 `--k-table "1:5,2:5,3:3,4:2"`로 바꿔 재계산할 수 있다. 값은 이 결과로 정한다(지금 값은 임시).
 - 한계: 질문은 영어 Qasper와 한국어 AI 초안이며 한 작성자가 썼다. scope(global)의 효과(초록 부착)는 Qasper로 잴 수 없다(정보 탐색형 질문뿐).
 

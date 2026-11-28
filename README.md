@@ -14,10 +14,21 @@
 
 | 경로 | 내용 |
 |---|---|
-| `frontend/` | Chrome 확장(Manifest V3, Svelte 5 + Vite/CRXJS, TypeScript). arXiv HTML 파싱, 로컬 캐시(IndexedDB), 브라우저 안 임베딩·검색, 사이드패널 대화 UI |
+| `extension/` | Chrome 확장(Manifest V3, Svelte 5 + Vite/CRXJS, TypeScript). arXiv HTML 파싱, 로컬 캐시(IndexedDB), 브라우저 안 임베딩·검색, 사이드패널 대화 UI |
 | `server/` | 생성 서버(FastAPI). 질문과 검색된 근거 chunk를 받아 LLM 답변을 SSE로 스트리밍. 검색 계획 단계(`/v1/plan`) 포함 |
 | `docs/` | 프로젝트 개요·제품 정의·구조·연구/평가 계획·기술 결정(`00`~`04`) |
-| `experiments/` | 평가 스크립트와 결과 기록(`e1-chunking/`, `e3-relation/`, `rq2-citation-context/`, `ki35-attribution/`, `ki14-math-repr/`, `query-routing/`; 색인은 `experiments/README.md`). 논문 본문은 포함하지 않는다 |
+| `experiments/` | 평가 스크립트와 결과 기록(`e1-chunking/`, `e3-relation/`, `rq2-citation-context/`, `ki35-attribution/`, `ki14-math-repr/`, `query-routing/`, 공용 도구·데이터 `common/`; 색인은 `experiments/README.md`). 논문 본문은 포함하지 않는다 |
+
+**README 기준.** README는 아래 폴더에만 둔다. 한 가지 종류의 파일만 담는 폴더(`docs/`, `scripts/`, `data/`, `results/`, `tests/`, `src/` 등)에는 두지 않고, 상위 README의 폴더 표가 설명한다(`results/`는 `MANIFEST.md`가 생성 스크립트와 입력 sha를 적는다).
+
+| README가 있는 곳 | 기준 |
+|---|---|
+| 저장소 루트 | 프로젝트 입구 |
+| `extension/`, `server/` | 따로 설치·빌드·실행하는 최상위 단위 |
+| `server/hosting/` | 본 코드와 별개의 배포 절차가 있는 하위 폴더 |
+| `experiments/`와 그 아래 모든 폴더(`common/` 포함) | `experiments/README.md`가 색인, 각 폴더가 입구(폴더 규약 §0) |
+
+README는 폴더가 무엇인지, 어디서 어떻게 실행하는지, 입력과 출력이 어디에 있는지를 적는다. 수치와 해석은 결과 문서에 두고 README에 옮기지 않는다.
 
 동작 개요: 확장이 arXiv HTML(`arxiv.org/html/…`) 논문을 파싱해 문단·인용·참고문헌을 로컬에 저장하고, chunk를 브라우저에서 임베딩한다. 사용자가 질문하면 Trail에 있는 논문들에서 Dense 검색으로 상위 chunk를 고르고, 그 chunk와 서지정보만 서버로 보내 답변을 받는다.
 
@@ -43,22 +54,22 @@
 모델은 `Xenova/multilingual-e5-small`(`intfloat/multilingual-e5-small`의 ONNX 변환본, q8)으로 https://huggingface.co/Xenova/multilingual-e5-small에서 확인할 수 있다. Hugging Face에 등록된 파일에서 `config.json`, `tokenizer.json`, `tokenizer_config.json`, `special_tokens_map.json`, `onnx/model_quantized.onnx`를 한 경로에 두고 설치 스크립트로 복사한다. 스크립트는 SHA-256이 기대값과 모두 일치할 때만 복사한다.
 
 ```bash
-cd frontend
+cd extension
 npm install
 npm run model:install -- <받은 모델 디렉터리>
 ```
 
 ### 2) 확장 빌드와 로드
 
-서버는 3단계에서 `--port 8000`으로 실행하므로 서버 주소는 `http://127.0.0.1:8000`이다. 이 주소는 빌드할 때 확장에 포함되므로 **빌드 전에** `frontend/.env.local`의 `VITE_API_BASE_URL`에 작성한다. 주소를 바꾸면 다시 빌드한다.
+서버는 3단계에서 `--port 8000`으로 실행하므로 서버 주소는 `http://127.0.0.1:8000`이다. 이 주소는 빌드할 때 확장에 포함되므로 **빌드 전에** `extension/.env.local`의 `VITE_API_BASE_URL`에 작성한다. 주소를 바꾸면 다시 빌드한다.
 
 ```bash
-cd frontend
+cd extension
 cp .env.example .env.local   # VITE_API_BASE_URL=http://127.0.0.1:8000 으로 작성
 npm run build
 ```
 
-Chrome `chrome://extensions`에서 개발자 모드를 켜고 **압축해제된 확장 프로그램을 로드**로 `frontend/dist`를 선택한다. 로드 후 표시되는 **확장 ID**를 확인해 둔다(3단계에서 사용한다).
+Chrome `chrome://extensions`에서 개발자 모드를 켜고 **압축해제된 확장 프로그램을 로드**로 `extension/dist`를 선택한다. 로드 후 표시되는 **확장 ID**를 확인해 둔다(3단계에서 사용한다).
 
 ### 3) 서버 실행
 
@@ -89,7 +100,7 @@ arXiv의 **HTML 버전**(`https://arxiv.org/html/<ID>`)이 있는 논문을 열�
 ## 테스트
 
 ```bash
-cd frontend && npm test && npm run build
+cd extension && npm test && npm run build
 cd server && python -m unittest discover -s tests -t .
 ```
 
@@ -108,11 +119,11 @@ cd server && python -m unittest discover -s tests -t .
 
 - **RQ1 청킹(E1, `experiments/e1-chunking/`):** 고정 길이에 불리하도록 정한 스트레스 테스트를 진행했다. 28문항(+보강 12)에서, 구조 기반 청킹이 400자 고정 길이보다 앞섰고(20 대 11/27문항, 불일치 9:0) 길이를 맞춘 600자와는 방향은 같지만 차이가 불확실했다(20 대 15). 번호 목록 질문은 구조 기반 청킹이 항목을 쪼개 모든 방식이 실패했다.
 - **RQ2 인용 맥락 결합(`experiments/rq2-citation-context/`):** 12문항. 인용 맥락으로 검색한 인용 대상 chunk를 넣은 답변은 넣지 않은 답변보다 낫다고 하기 어려웠고 오라클과의 차이가 컸다(검색이 병목). 오귀속은 관찰되지 않았다.
-- **RQ3 Trail 검색 범위(`experiments/e3-relation/RQ3_RESULT.md`):** 48문항, 층별 6–12문항. 인용된 논문에 정답이 있는 질문에서 Trail 전체 검색의 이득이 보였고 어떤 비교도 통계적으로 유의하지 않았다.
+- **RQ3 Trail 검색 범위(`experiments/e3-relation/docs/RQ3_RESULT.md`):** 48문항, 층별 6–12문항. 인용된 논문에 정답이 있는 질문에서 Trail 전체 검색의 이득이 보였고 어떤 비교도 통계적으로 유의하지 않았다.
 
 ## 알려진 한계
 
-- 파서가 수식을 "렌더링 글자 + LaTeX 대체 텍스트"로 이중 추출하던 문제(KI-14)의 수정안이 있다(`PARSER_VERSION` 4, 수식을 LaTeX 한 번만 넣음, 병합 전). 수정 전 파서에서는 E3 코퍼스 5편의 chunk 519개 중 97개(18.7%)의 텍스트가 이 문제로 달라졌다. 이미 저장한 논문은 다시 열어야 새 파서로 갱신된다. 수식 표현(LaTeX 대 렌더링 글자)을 검색 수준에서 비교했을 때 구분되지 않았고(`experiments/ki14-math-repr/MATH_REPR_RESULT.md`) 답변에 주는 영향은 측정하지 않았다.
+- 파서가 수식을 "렌더링 글자 + LaTeX 대체 텍스트"로 이중 추출하던 문제(KI-14)의 수정안이 있다(`PARSER_VERSION` 4, 수식을 LaTeX 한 번만 넣음, 병합 전). 수정 전 파서에서는 E3 코퍼스 5편의 chunk 519개 중 97개(18.7%)의 텍스트가 이 문제로 달라졌다. 이미 저장한 논문은 다시 열어야 새 파서로 갱신된다. 수식 표현(LaTeX 대 렌더링 글자)을 검색 수준에서 비교했을 때 구분되지 않았고(`experiments/ki14-math-repr/docs/MATH_REPR_RESULT.md`) 답변에 주는 영향은 측정하지 않았다.
 - 번호·글머리 목록은 항목별 chunk로 쪼개져 열거형 질문에서 검색되기 어렵다(E1).
 - arXiv HTML 논문만 지원한다. 참고문헌 연결 일부는 OpenAlex 제목 검색(외부 호출)에 의존한다.
 - 서버 저장소는 메모리이고 토큰 발급·요청 제한이 없다. 공개 호스팅은 하지 않았다(KI-18).
@@ -125,6 +136,6 @@ cd server && python -m unittest discover -s tests -t .
 ## 라이선스와 고지
 
 - 프로젝트 라이선스: MIT(`LICENSE`). 이 라이선스는 이 저장소의 코드와 문서에 적용되며, 제3자 구성요소(임베딩 모델 가중치, 라이브러리)는 아래 고지문의 조건을 따른다. 논문 본문과 평가 데이터에는 적용되지 않는다.
-- 제3자 고지: `frontend/public/THIRD_PARTY_NOTICES.txt`. 임베딩 모델(`intfloat/multilingual-e5-small`)은 Hugging Face에 MIT로 표시되어 있고, 고지문의 저작권 줄은 그 표시를 근거로 한 표기다.
+- 제3자 고지: `extension/public/THIRD_PARTY_NOTICES.txt`. 임베딩 모델(`intfloat/multilingual-e5-small`)은 Hugging Face에 MIT로 표시되어 있고, 고지문의 저작권 줄은 그 표시를 근거로 한 표기다.
 - 이 저장소의 코드와 문서 일부는 AI(Claude)의 도움으로 작성되었다.
 - 평가에 쓴 논문 본문은 저장소에 포함하지 않는다(논문별 라이선스가 다르다).

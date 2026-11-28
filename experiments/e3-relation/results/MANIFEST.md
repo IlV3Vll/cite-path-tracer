@@ -4,7 +4,7 @@
 
 | 항목 | 내용 |
 |---|---|
-| 생성 스크립트 | `../export_results.py` (입력은 로컬 `.work/`, 저장소에 없음) |
+| 생성 스크립트 | `../scripts/export_results.py` (입력은 로컬 `.work/`, 저장소에 없음) |
 | 생성일 | 2026-11-28 |
 | 채점 지시문 sha | `6d9189e76d92` (judged.json 기록값) |
 | 입력 sha | `e03952faf6ca` (E3 answer_inputs, 문서 기록값) |

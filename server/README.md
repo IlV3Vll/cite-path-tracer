@@ -34,7 +34,7 @@ uvicorn app.main:app --port 8000
 
 이력은 최근 턴부터 담고, 두 상한 중 먼저 걸리는 쪽에서 멈춘다. 턴을 중간에서 자르지 않고 오래된 턴을 통째로 버린다. 요약 압축은 하지 않는다.
 
-프론트엔드는 `frontend/.env.local`의 `VITE_API_BASE_URL`에 서버 주소를 지정한다.
+프론트엔드는 `extension/.env.local`의 `VITE_API_BASE_URL`에 서버 주소를 지정한다.
 
 ## 테스트
 

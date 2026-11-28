@@ -122,7 +122,7 @@ interface RetrievedContext {
 
 검색 전략이 바뀌어도 호출 측 코드가 크게 변하지 않도록 인터페이스를 분리한다.
 
-구현된 인터페이스(`frontend/src/lib/retrieval/types.ts`):
+구현된 인터페이스(`extension/src/lib/retrieval/types.ts`):
 
 ```ts
 export interface Retriever {
@@ -283,7 +283,7 @@ Microsoft Decision-1과 vLLM Semantic Router의 Decision 3.0/d3는 이름이 비
 | D-9 | 사용자 질문 언어에 한국어를 포함한다. 논문 본문은 영어다. 한국어 질문만으로 영어 본문을 BM25 검색하면 후보가 0개이므로 교차언어 1단계(다국어 Dense)가 필요하다. |
 | D-10 | 브라우저 안에서 모델을 실행하기 위한 `@huggingface/transformers`(onnxruntime-web 포함) 의존성 추가를 허용한다. 필요하면 manifest `offscreen` 권한 추가도 허용한다. 후보 chunk를 재정렬 API로 전송하는 안은 승인하지 않았다(D-3 경계 유지). |
 | D-11 | 로컬 모델 실행을 위해 manifest에 `content_security_policy.extension_pages`의 `'wasm-unsafe-eval'`과 `cross_origin_embedder_policy`·`cross_origin_opener_policy`를 추가한다. |
-| D-12 | 임베딩 모델 가중치는 확장에 포함해 배포한다(런타임 허브 다운로드 안 함). 공식 출처는 원 모델 [`intfloat/multilingual-e5-small`](https://huggingface.co/intfloat/multilingual-e5-small)과 그 ONNX 변환본을 담은 허브 저장소 `Xenova/multilingual-e5-small`이다(병기). 가중치는 저장소에 커밋하지 않고(.gitignore) `frontend/`에서 `npm run model:install`로 해시를 확인하며 복사한다. 라이선스(2026-11-16 사용자 확인): 원 모델 `intfloat/multilingual-e5-small`은 MIT, `Xenova/multilingual-e5-small`은 별도 라이선스 표기가 없다. 작업 환경은 허브에 접근할 수 없어 직접 확인하지 못했다. |
+| D-12 | 임베딩 모델 가중치는 확장에 포함해 배포한다(런타임 허브 다운로드 안 함). 공식 출처는 원 모델 [`intfloat/multilingual-e5-small`](https://huggingface.co/intfloat/multilingual-e5-small)과 그 ONNX 변환본을 담은 허브 저장소 `Xenova/multilingual-e5-small`이다(병기). 가중치는 저장소에 커밋하지 않고(.gitignore) `extension/`에서 `npm run model:install`로 해시를 확인하며 복사한다. 라이선스(2026-11-16 사용자 확인): 원 모델 `intfloat/multilingual-e5-small`은 MIT, `Xenova/multilingual-e5-small`은 별도 라이선스 표기가 없다. 작업 환경은 허브에 접근할 수 없어 직접 확인하지 못했다. |
 | D-13 | 생성 API로 보내는 근거 범위. 근거 chunk마다 `evidenceId`, `paperId`, `chunkId`, `sectionHeading`, `text`, `referenceIds`를 보낸다. 그 chunk가 인용한 참고문헌에 한해 `{paperId, refKey, label, title, authors, year}`를 함께 보낸다. 보내지 않는 것: `rawText`, URL, DOI, 임베딩, 검색 점수, Trail 구조, 전체 본문, 논문 전체 참고문헌 목록. 필드 정의는 02 §2.9 |
 | D-14 | 서버는 근거 chunk(`text`, 참고문헌 메타데이터)를 저장하지 않고 로그에도 남기지 않는다. 저장하는 것은 질문과 답변뿐이다(D-5의 세부안 확정, 2026-11-16) |
 | D-15 | 생성 서버는 기존 `backend/`를 개조하지 않고 새로 만든다(`server/`, 2026-11-16). 기존 `backend/`는 폐기(D-2)했고 이후 삭제했다 |
@@ -319,6 +319,6 @@ Microsoft Decision-1과 vLLM Semantic Router의 Decision 3.0/d3는 이름이 비
 - D-7의 점수 산출 방식, 임계값, k (기준선 실험 후 결정)
 - 03의 RQ2 조건 B(인용 문장 + 인용 대상 초록): D-1이 제외한 것은 Trail 밖 논문의 서버 측 초록 조회이고, 인용 대상 논문이 Trail에 있으면 이미 저장된 초록 chunk(D-26)를 쓸 수 있어 C와 같은 전제에서 제품에서도 가능하다(다만 인용 대상 논문에 초록을 붙이는 클라이언트 단계는 현재 제품에 없다). 사용자가 B를 오프라인 참고 조건으로 진행하기로 했고(2026-11-21) 03은 이에 맞춰 수정했다(PR #21). 제품에 넣을지는 결정하지 않았다.
 - 임베딩 실행 위치는 브라우저 로컬 실행으로 정했다(D-10). 모델 실행은 Web Worker로 옮겼고(PR #19), `offscreen` 권한은 manifest에 추가하지 않았다. 사용자가 사이드패널에서 확장의 모든 기능을 확인했다고 보고했으나(2026-11-22) 항목별 기록이 없어 Worker 로드와 실제 PC 속도는 확인된 것으로 적지 않는다(05 KI-33).
-- 가중치 재배포 조건: 원 모델은 MIT이나 변환본(`Xenova`) 저장소에는 라이선스 표기가 없다. MIT 고지문과 Transformers.js(Apache-2.0), onnxruntime-web(MIT) 고지를 `frontend/public/THIRD_PARTY_NOTICES.txt`로 확장 패키지에 포함했다. 모델 허브 페이지에 저작권자 표기가 없어 모델 MIT 전문의 저작권 줄은 `[저작권자 미확인]`으로 비워 두었다. 저작권자 확인 필요
+- 가중치 재배포 조건: 원 모델은 MIT이나 변환본(`Xenova`) 저장소에는 라이선스 표기가 없다. MIT 고지문과 Transformers.js(Apache-2.0), onnxruntime-web(MIT) 고지를 `extension/public/THIRD_PARTY_NOTICES.txt`로 확장 패키지에 포함했다. 모델 허브 페이지에 저작권자 표기가 없어 모델 MIT 전문의 저작권 줄은 `[저작권자 미확인]`으로 비워 두었다. 저작권자 확인 필요
 - 생성 서버의 호스팅(PROPOSED: 호스팅을 `server/hosting/`로 분리해 교체 가능하게 하고 원래 방식인 로컬 서버 + cloudflared 터널을 기본 후보로 둔다. 확정 아님), LLM 제공자 비용·한도, 대화 보존 기간·삭제 정책, 익명 토큰 남용 방지(D-13–D-17로 계약과 서버 코드는 정했으나 이들은 미결정이다)
 - 대화 이력 요약 압축(오래된 턴을 LLM으로 요약해 앞에 붙이는 방식)과 유휴 시간 기반 삭제(TTL)는 제안 단계다. 요약은 LLM 호출이 늘고 요약문이 근거 없는 서술이 될 수 있어 도입하지 않았다
