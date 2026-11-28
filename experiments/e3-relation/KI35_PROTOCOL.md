@@ -1,7 +1,7 @@
 # KI-35 측정 프로토콜 (결과를 보기 전에 고정)
 
 상태: 실험용(`claude/wip`). 제품 프롬프트(`server/app/prompt.py`)는 바꾸지 않는다. 이 문서의 결과는 제품 성능 주장이 아니라 RQ2 프롬프트를 고르기 위한 방향 확인이다.
-제안서: Claude 프로젝트 `claude/07_KI35_ATTRIBUTION_PROPOSAL.md`. 범위는 사용자 결정에 따라 V1까지(V2 현재 논문 표시, V3 논문 제목 전송은 전송 범위·API 계약 변경이라 승인 전에는 하지 않는다).
+제안서: Claude 프로젝트 `claude/07_KI35_ATTRIBUTION_PROPOSAL.md`. 범위는 결정에 따라 V1까지(V2 현재 논문 표시, V3 논문 제목 전송은 전송 범위·API 계약 변경이라 승인 전에는 하지 않는다).
 
 ## 1. 비교 대상
 
