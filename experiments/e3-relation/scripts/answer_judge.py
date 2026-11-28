@@ -24,8 +24,8 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE))
+HERE = Path(__file__).resolve().parent.parent  # 실험 폴더(scripts/의 상위). 데이터는 data/, 로컬 작업은 .work/
+sys.path.insert(0, str(HERE / "scripts"))
 sys.path.insert(0, str(HERE.parents[1] / "server"))
 from answer_run import INPUTS, RUNS, WORK, payload_hash  # noqa: E402
 from answer_score import STRATA, fmt, gold_groups, mean, sign_test, load, score_all  # noqa: E402
@@ -34,7 +34,7 @@ from app.schemas import ChatRequest  # noqa: E402
 
 JUDGE = WORK / "judge"
 OUT_DIR = JUDGE / "out"
-POINTS = HERE / "required_points_draft.json"
+POINTS = HERE / "data" / "required_points_draft.json"
 SEED = 20261121
 SAMPLE_PER_STRATUM = 4          # 사용자 층화 표본 24 = 6층 × 4문항 (사용자 확정)
 GROUPS_PER_BATCH = 8

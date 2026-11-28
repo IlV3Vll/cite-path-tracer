@@ -17,16 +17,16 @@ import json
 import sys
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).resolve().parent.parent  # 실험 폴더(scripts/의 상위). 데이터는 data/, 로컬 작업은 .work/
 E3 = HERE.parent / "e3-relation"  # 공용 도구·데이터(.work, corpus.json, answer_*.py)는 e3-relation에 있다
-sys.path.insert(0, str(HERE))
-sys.path.insert(0, str(E3))
+sys.path.insert(0, str(HERE / "scripts"))
+sys.path.insert(0, str(E3 / "scripts"))
 sys.path.insert(0, str(HERE.parents[1] / "server"))
 
 from app.schemas import ChatRequest  # noqa: E402
 
 SRC = E3 / ".work" / "answer_inputs.json"
-CORPUS = E3 / "corpus.json"
+CORPUS = E3 / "data" / "corpus.json"
 OUT_DIRS = [E3 / ".work" / "ki35" / "p0", E3 / ".work" / "ki35" / "v1"]
 
 

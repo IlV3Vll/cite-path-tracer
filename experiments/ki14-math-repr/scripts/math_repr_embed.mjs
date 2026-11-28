@@ -5,10 +5,10 @@
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { pipeline, env } from "../../frontend/node_modules/@huggingface/transformers/src/transformers.js";
+import { pipeline, env } from "../../../frontend/node_modules/@huggingface/transformers/src/transformers.js";
 
-const here = (p) => fileURLToPath(new URL(p, import.meta.url));
-const e3 = (p) => fileURLToPath(new URL(`../e3-relation/${p}`, import.meta.url)); // 공용 데이터(.work, corpus.json)는 e3-relation에 있다
+const here = (p) => fileURLToPath(new URL("../" + p, import.meta.url)); // 실험 폴더 기준(scripts/의 상위)
+const e3 = (p) => fileURLToPath(new URL(`../../e3-relation/${p}`, import.meta.url)); // 공용 데이터(.work, corpus.json)는 e3-relation에 있다
 env.allowRemoteModels = false;
 env.localModelPath = here("../../frontend/public/models/");
 const extractor = await pipeline("feature-extraction", "Xenova/multilingual-e5-small", { dtype: "q8", device: "cpu" });

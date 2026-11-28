@@ -17,14 +17,14 @@
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { buildChatPayload } from "../../frontend/src/lib/chat/chatPayload.ts";
+import { buildChatPayload } from "../../../frontend/src/lib/chat/chatPayload.ts";
 
-const here = (p) => fileURLToPath(new URL(p, import.meta.url));
+const here = (p) => fileURLToPath(new URL("../" + p, import.meta.url)); // 실험 폴더 기준(scripts/의 상위)
 const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf(`--${n}`); return i >= 0 ? args[i + 1] : d; };
 
 const results = JSON.parse(readFileSync(here(opt("results", ".work/product_results.json")), "utf8"));
-const qFile = JSON.parse(readFileSync(here("questions_draft3.json"), "utf8"));
+const qFile = JSON.parse(readFileSync(here("data/questions_draft3.json"), "utf8"));
 const questions = new Map(qFile.questions.map((q) => [q.id, q]));
 
 // chunk와 참고문헌 로드. 키는 `paper:chunkId`(product_results의 표기와 같다).

@@ -16,12 +16,12 @@
 import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { pipeline, env } from "../../frontend/node_modules/@huggingface/transformers/src/transformers.js";
+import { pipeline, env } from "../../../frontend/node_modules/@huggingface/transformers/src/transformers.js";
 
-const here = (p) => fileURLToPath(new URL(p, import.meta.url));
+const here = (p) => fileURLToPath(new URL("../" + p, import.meta.url)); // 실험 폴더 기준(scripts/의 상위)
 const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf(`--${n}`); return i >= 0 ? args[i + 1] : d; };
-const qFile = opt("questions", here("questions_draft3.json"));
+const qFile = opt("questions", here("data/questions_draft3.json"));
 const parsedDir = opt("parsed", here(".work/parsed"));
 const outFile = opt("out", here(".work/o1_results.json"));
 const K = 5, MIN_CHARS = 50;
@@ -29,7 +29,7 @@ const K = 5, MIN_CHARS = 50;
 const DELTAS = [0, 0.01, 0.02, 0.03, 0.05, 0.08, Infinity];
 mkdirSync(here(".work"), { recursive: true });
 
-const corpus = JSON.parse(readFileSync(here("corpus.json"), "utf8"));
+const corpus = JSON.parse(readFileSync(here("data/corpus.json"), "utf8"));
 const meta = Object.fromEntries(corpus.papers.map((p) => [p.key, p]));
 const norm = (t) => t.toLowerCase().replace(/[^a-z]/g, "");
 const papers = {};
@@ -38,7 +38,7 @@ const missing = corpus.papers.filter((p) => !papers[p.key]).map((p) => p.key);
 if (missing.length) { console.error("파싱 결과가 없는 논문:", missing.join(", ")); process.exit(1); }
 
 env.allowRemoteModels = false;
-env.localModelPath = fileURLToPath(new URL("../../frontend/public/models/", import.meta.url));
+env.localModelPath = fileURLToPath(new URL("../../../frontend/public/models/", import.meta.url));
 const extractor = await pipeline("feature-extraction", "Xenova/multilingual-e5-small", { dtype: "q8", device: "cpu" });
 const cachePath = here(process.env.E3_EMB_CACHE ?? ".work/emb_cache.json");
 const PRODUCT_BATCH = !!process.env.E3_EMB_CACHE; // 제품 batch(8, 논문 단위)로 미리 만든 캐시만 쓴다. 없는 passage는 새로 계산하지 않고 오류로 멈춘다.

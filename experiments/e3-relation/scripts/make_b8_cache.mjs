@@ -7,7 +7,7 @@
 import { readFileSync, writeFileSync, readdirSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
-const here = (p) => fileURLToPath(new URL(p, import.meta.url));
+const here = (p) => fileURLToPath(new URL("../" + p, import.meta.url)); // 실험 폴더 기준(scripts/의 상위)
 const h = (s) => createHash("sha1").update(s).digest("hex");
 const len = (t) => t.replace(/\s+/g, " ").trim().length;
 const parsedDir = here(".work/parsed");

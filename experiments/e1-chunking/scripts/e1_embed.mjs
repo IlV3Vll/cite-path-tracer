@@ -5,10 +5,10 @@
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { pipeline, env } from "../../frontend/node_modules/@huggingface/transformers/src/transformers.js";
+import { pipeline, env } from "../../../frontend/node_modules/@huggingface/transformers/src/transformers.js";
 
 env.allowRemoteModels = false;
-env.localModelPath = fileURLToPath(new URL("../../frontend/public/models/", import.meta.url));
+env.localModelPath = fileURLToPath(new URL("../../../frontend/public/models/", import.meta.url));
 const extractor = await pipeline("feature-extraction", "Xenova/multilingual-e5-small", { dtype: "q8", device: "cpu" });
 const argv = process.argv.slice(2);
 const opt = (n, d) => { const i = argv.indexOf(`--${n}`); return i >= 0 ? argv[i + 1] : d; };
@@ -22,10 +22,10 @@ async function embed(texts, batch = BATCH) {
   }
   return out;
 }
-const units = JSON.parse(readFileSync(new URL("./.work/e1_units.json", import.meta.url), "utf8"));
+const units = JSON.parse(readFileSync(new URL("../.work/e1_units.json", import.meta.url), "utf8"));
 const qs = [
-  ...JSON.parse(readFileSync(new URL("./.work/e1_questions_draft3.json", import.meta.url), "utf8")).questions,
-  ...JSON.parse(readFileSync(new URL("./.work/e1_supplement_rq2_candidates_v2.json", import.meta.url), "utf8")).questions,
+  ...JSON.parse(readFileSync(new URL("../.work/e1_questions_draft3.json", import.meta.url), "utf8")).questions,
+  ...JSON.parse(readFileSync(new URL("../.work/e1_supplement_rq2_candidates_v2.json", import.meta.url), "utf8")).questions,
 ];
 const result = { questions: {}, units: {} };
 const qv = await embed(qs.map((q) => `query: ${q.question}`));
@@ -38,5 +38,5 @@ for (const [paper, v] of Object.entries(units)) {
     console.error(paper, arm, list.length, `${((Date.now() - t0) / 1000).toFixed(1)}s`);
   }
 }
-writeFileSync(new URL(`./${OUT}`, import.meta.url), JSON.stringify(result));
+writeFileSync(new URL(`../${OUT}`, import.meta.url), JSON.stringify(result));
 console.error("done", Object.keys(result.questions).length, "questions");

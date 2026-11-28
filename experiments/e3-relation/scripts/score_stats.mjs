@@ -7,19 +7,19 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { pipeline, env } from "../../frontend/node_modules/@huggingface/transformers/src/transformers.js";
-const here = (p) => fileURLToPath(new URL(p, import.meta.url));
+import { pipeline, env } from "../../../frontend/node_modules/@huggingface/transformers/src/transformers.js";
+const here = (p) => fileURLToPath(new URL("../" + p, import.meta.url)); // 실험 폴더 기준(scripts/의 상위)
 const args = process.argv.slice(2);
-const qFile = args.includes("--questions") ? args[args.indexOf("--questions") + 1] : here("questions_draft3.json");
+const qFile = args.includes("--questions") ? args[args.indexOf("--questions") + 1] : here("data/questions_draft3.json");
 const cache = JSON.parse(readFileSync(here(".work/emb_cache.json"), "utf8"));
 const h = (s) => createHash("sha1").update(s).digest("hex");
 env.allowRemoteModels = false;
-env.localModelPath = fileURLToPath(new URL("../../frontend/public/models/", import.meta.url));
+env.localModelPath = fileURLToPath(new URL("../../../frontend/public/models/", import.meta.url));
 const extractor = await pipeline("feature-extraction", "Xenova/multilingual-e5-small", { dtype: "q8", device: "cpu" });
 const embedQ = async (t) => (await extractor(["query: " + t], { pooling: "mean", normalize: true })).tolist()[0];
 const dot = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s; };
 const len = (t) => t.replace(/\s+/g, " ").trim().length;
-const corpus = JSON.parse(readFileSync(here("corpus.json"), "utf8"));
+const corpus = JSON.parse(readFileSync(here("data/corpus.json"), "utf8"));
 const papers = {};
 for (const f of readdirSync(here(".work/parsed")).filter((x) => x.endsWith(".json"))) papers[f.replace(/\.json$/, "")] = JSON.parse(readFileSync(here(".work/parsed/" + f), "utf8"));
 const norm = (t) => t.toLowerCase().replace(/[^a-z]/g, "");

@@ -27,8 +27,8 @@ import json
 import sys
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE))
+HERE = Path(__file__).resolve().parent.parent  # 실험 폴더(scripts/의 상위). 데이터는 data/, 로컬 작업은 .work/
+sys.path.insert(0, str(HERE / "scripts"))
 
 from answer_run import INPUTS, parse_citations, build_messages, capture_stream, unique_inputs  # noqa: E402
 from app.generator import make_generator  # noqa: E402

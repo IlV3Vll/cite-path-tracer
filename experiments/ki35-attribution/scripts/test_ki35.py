@@ -10,10 +10,10 @@ import sys
 import unittest
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).resolve().parent.parent  # 실험 폴더(scripts/의 상위). 데이터는 data/, 로컬 작업은 .work/
 E3 = HERE.parent / "e3-relation"  # 공용 도구·데이터(.work, corpus.json, answer_*.py)는 e3-relation에 있다
-sys.path.insert(0, str(HERE))
-sys.path.insert(0, str(E3))
+sys.path.insert(0, str(HERE / "scripts"))
+sys.path.insert(0, str(E3 / "scripts"))
 sys.path.insert(0, str(HERE.parents[1] / "server"))
 
 import ki35_compare as K  # noqa: E402
@@ -148,7 +148,7 @@ class CompareTest(unittest.TestCase):
 class NoSampleAndWorkDirTest(unittest.TestCase):
     def test_e3_work_env_changes_work_dir(self):
         env = {**os.environ, "E3_WORK": ".work/ki35/p0"}
-        out = subprocess.run([sys.executable, "-c", "import answer_run as a; print(a.WORK)"], cwd=E3, env=env, capture_output=True, text=True, check=True).stdout.strip()
+        out = subprocess.run([sys.executable, "-c", "import answer_run as a; print(a.WORK)"], cwd=E3 / "scripts", env=env, capture_output=True, text=True, check=True).stdout.strip()
         self.assertTrue(out.endswith(".work/ki35/p0"), out)
 
     @unittest.skipUnless((E3 / ".work/ki35/p0/answer_inputs.json").exists(), "ki35_inputs.py를 먼저 실행해야 한다")
@@ -168,7 +168,7 @@ class NoSampleAndWorkDirTest(unittest.TestCase):
                     lines.append(json.dumps({"hash": h, "rep": rep, "id": it["id"], "stratum": it["stratum"], "uses": [], "content": "답변 [T1E1]", "inputs_sha": "t"}, ensure_ascii=False))
             (work / "answer_runs.jsonl").write_text("\n".join(lines), encoding="utf-8")
             env = {**os.environ, "E3_WORK": str(work)}
-            subprocess.run([sys.executable, "answer_judge.py", "packets", "--no-sample"], cwd=E3, env=env, capture_output=True, text=True, check=True)
+            subprocess.run([sys.executable, "answer_judge.py", "packets", "--no-sample"], cwd=E3 / "scripts", env=env, capture_output=True, text=True, check=True)
             key = json.loads((work / "judge" / "key.json").read_text(encoding="utf-8"))
             self.assertEqual(key["sample"], [])
             self.assertTrue(key["groups"])

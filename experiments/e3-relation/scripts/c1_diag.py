@@ -22,7 +22,7 @@ import sys
 
 import numpy as np
 
-W = os.path.dirname(os.path.abspath(__file__)) + "/"
+W = os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + "/"  # 실험 폴더
 ln = lambda t: len(re.sub(r"\s+", " ", t).strip())  # noqa: E731
 
 
@@ -31,7 +31,7 @@ def main() -> int:
     chunks = [(k, p["chunkId"]) for k in sorted(parsed) for s in parsed[k]["sections"] for p in s["paragraphs"] if ln(p["text"]) >= 50]
     P = np.array(json.load(open(W + ".work/batch_1.json")))
     Q = np.array(json.load(open(W + ".work/batch_queries.json")))
-    qs = [q for q in json.load(open(W + "questions_draft3.json", encoding="utf-8"))["questions"] if q.get("track") != "skip"]
+    qs = [q for q in json.load(open(W + "data/questions_draft3.json", encoding="utf-8"))["questions"] if q.get("track") != "skip"]
     if not (len(chunks) == len(P) and len(qs) == len(Q)):
         print(f"입력 크기 불일치: chunk {len(chunks)} 대 벡터 {len(P)}, 질문 {len(qs)} 대 벡터 {len(Q)}", file=sys.stderr)
         return 1

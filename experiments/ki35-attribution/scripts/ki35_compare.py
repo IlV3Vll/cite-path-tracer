@@ -24,10 +24,10 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).resolve().parent.parent  # 실험 폴더(scripts/의 상위). 데이터는 data/, 로컬 작업은 .work/
 E3 = HERE.parent / "e3-relation"  # 공용 도구·데이터(.work, corpus.json, answer_*.py)는 e3-relation에 있다
-sys.path.insert(0, str(HERE))
-sys.path.insert(0, str(E3))
+sys.path.insert(0, str(HERE / "scripts"))
+sys.path.insert(0, str(E3 / "scripts"))
 sys.path.insert(0, str(HERE.parents[1] / "server"))
 
 from answer_judge import INSTRUCTIONS_SHA, evidence_text, legend  # noqa: E402

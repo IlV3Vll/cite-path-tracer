@@ -15,8 +15,8 @@ import { createRequire } from "node:module";
 import { join, extname } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const here = (p) => fileURLToPath(new URL(p, import.meta.url));
-const e3 = (p) => fileURLToPath(new URL(`../e3-relation/${p}`, import.meta.url)); // 공용 데이터(.work, corpus.json)는 e3-relation에 있다
+const here = (p) => fileURLToPath(new URL("../" + p, import.meta.url)); // 실험 폴더 기준(scripts/의 상위)
+const e3 = (p) => fileURLToPath(new URL(`../../e3-relation/${p}`, import.meta.url)); // 공용 데이터(.work, corpus.json)는 e3-relation에 있다
 const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf(`--${n}`); return i >= 0 ? args[i + 1] : d; };
 const K = Number(opt("k", 5));
@@ -27,10 +27,10 @@ if (!["orig", "ctx", "qctx", "sub1", "sub2", "tctx", "hind", "plan"].includes(MO
 const parsedDir = e3(".work/parsed");
 const papers = {};
 for (const f of readdirSync(parsedDir).filter((x) => x.endsWith(".json"))) papers[f.replace(/\.json$/, "")] = true;
-const Qs = JSON.parse(readFileSync(here("rq2_questions.json"), "utf8")).questions;
+const Qs = JSON.parse(readFileSync(here("data/rq2_questions.json"), "utf8")).questions;
 // product_main.ts의 runProduct는 A(현재 논문만)와 trails를 검색한다. current=인용 대상, trails.C=[인용 대상]으로 준다.
 const CTX = ["ctx", "qctx", "tctx"].includes(MODE) ? JSON.parse(readFileSync(e3(".work/rq2_c_context.json"), "utf8")) : {};
-const SUB = ["sub1", "sub2", "tctx"].includes(MODE) ? JSON.parse(readFileSync(here("rq2_c_subqueries.json"), "utf8")) : {}; // C' 후보 2(rq2_c_subqueries.py, 사전 등록): sub1=인용 대상 쪽 마지막 절, sub2=제목+마지막 절
+const SUB = ["sub1", "sub2", "tctx"].includes(MODE) ? JSON.parse(readFileSync(here("data/rq2_c_subqueries.json"), "utf8")) : {}; // C' 후보 2(rq2_c_subqueries.py, 사전 등록): sub1=인용 대상 쪽 마지막 절, sub2=제목+마지막 절
 const queryOf = (q) => (MODE === "orig" ? q.question : MODE === "ctx" ? CTX[q.id].query : MODE === "sub1" ? SUB[q.id].s1 : MODE === "sub2" ? SUB[q.id].s2 : MODE === "tctx" ? `${SUB[q.id].title} ${CTX[q.id].query}` : MODE === "hind" ? q.points.filter((p) => p.tag === "b").map((p) => p.text).join(" ") : `${q.question} ${CTX[q.id].query}`);
 const PLANS = opt("plans", null); // --mode plan --plans <eval_planner.py plans 출력 jsonl>: 키는 "R01.1"처럼 문항.반복
 let items;

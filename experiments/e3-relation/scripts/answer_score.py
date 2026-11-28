@@ -23,11 +23,11 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE))
+HERE = Path(__file__).resolve().parent.parent  # 실험 폴더(scripts/의 상위). 데이터는 data/, 로컬 작업은 .work/
+sys.path.insert(0, str(HERE / "scripts"))
 from answer_run import CITE_GROUP, INPUTS, RUNS, WORK, parse_citations, payload_hash  # noqa: E402
 
-QUESTIONS = HERE / "questions_draft3.json"
+QUESTIONS = HERE / "data" / "questions_draft3.json"
 OUT = WORK / "answer_scores.json"
 STRATA = ["S1", "S2a", "S2b", "S3", "S4", "S5"]
 

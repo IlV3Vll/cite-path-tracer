@@ -19,7 +19,7 @@ import numpy as np
 
 from validate_key_spans import coverage, toks, grams
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).resolve().parent.parent  # 실험 폴더(scripts/의 상위). 데이터는 data/, 로컬 작업은 .work/
 W = HERE / ".work"
 ARMS = ["S", "F400", "F600", "SH"]
 B = 3000
@@ -218,7 +218,7 @@ def main():
             P(f"  {q['id']} ({q['stratum']}{', 주 분석 제외' if q['id'] in EXCLUDE_PRIMARY else ''}): 오라클 실패 arm = {bad}")
     (W / f"e1_summary{TAG}.txt").write_text("\n".join(out_lines), encoding="utf-8")
 
-    with (HERE / f"e1_results_per_question{TAG}.csv").open("w", newline="", encoding="utf-8") as f:
+    with (HERE / "results" / f"e1_results_per_question{TAG}.csv").open("w", newline="", encoding="utf-8") as f:
         w = csv.writer(f)
         w.writerow(["id", "stratum", "category", "cluster", "excluded_primary"] + [f"{a}_{c.replace('/', '_')}" for c in ["budget/paper", "k5/paper", "budget/all", "k5/all"] for a in ARMS])
         for q in qs:

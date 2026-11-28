@@ -10,15 +10,15 @@
  */
 import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { pipeline, env } from "../../frontend/node_modules/@huggingface/transformers/src/transformers.js";
+import { pipeline, env } from "../../../frontend/node_modules/@huggingface/transformers/src/transformers.js";
 
-const here = (p) => fileURLToPath(new URL(p, import.meta.url));
+const here = (p) => fileURLToPath(new URL("../" + p, import.meta.url)); // 실험 폴더 기준(scripts/의 상위)
 const args = process.argv.slice(2);
 const sizes = (args.includes("--sizes") ? args[args.indexOf("--sizes") + 1] : "1,8,16").split(",").map(Number);
 const K = 5, MIN_CHARS = 50;
 mkdirSync(here(".work"), { recursive: true });
 
-const corpus = JSON.parse(readFileSync(here("corpus.json"), "utf8"));
+const corpus = JSON.parse(readFileSync(here("data/corpus.json"), "utf8"));
 const norm = (t) => t.toLowerCase().replace(/[^a-z]/g, "");
 const parsedDir = here(".work/parsed");
 const papers = {};
@@ -30,10 +30,10 @@ for (const key of Object.keys(papers).sort()) {
 }
 
 env.allowRemoteModels = false;
-env.localModelPath = fileURLToPath(new URL("../../frontend/public/models/", import.meta.url));
+env.localModelPath = fileURLToPath(new URL("../../../frontend/public/models/", import.meta.url));
 const extractor = await pipeline("feature-extraction", "Xenova/multilingual-e5-small", { dtype: "q8", device: "cpu" });
 
-const qFile = here("questions_draft3.json");
+const qFile = here("data/questions_draft3.json");
 const Qs = JSON.parse(readFileSync(qFile, "utf8")).questions.filter((q) => q.track !== "skip");
 const qvPath = here(".work/batch_queries.json");
 let qvecs;

@@ -17,8 +17,8 @@
  */
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import { createHash } from "node:crypto";
-import { pipeline, env } from "../../frontend/node_modules/@huggingface/transformers/src/transformers.js";
-import { mergeByRank, parsePlan } from "../../frontend/src/lib/chat/queryPlan.ts";
+import { pipeline, env } from "../../../frontend/node_modules/@huggingface/transformers/src/transformers.js";
+import { mergeByRank, parsePlan } from "../../../frontend/src/lib/chat/queryPlan.ts";
 import { keptChunks, pairQuestions, passageText, questionsWithGold, textKey } from "./qasper_eval_common.mjs";
 import { fileURLToPath } from "node:url";
 
@@ -40,7 +40,7 @@ const kTable = opt("k-table") ? Object.fromEntries(opt("k-table").split(",").map
 mkdirSync(cacheDir, { recursive: true });
 
 env.allowRemoteModels = false;
-env.localModelPath = fileURLToPath(new URL("../../frontend/public/models/", import.meta.url));
+env.localModelPath = fileURLToPath(new URL("../../../frontend/public/models/", import.meta.url));
 const extractor = await pipeline("feature-extraction", "Xenova/multilingual-e5-small", { dtype: "q8", device: "cpu" });
 async function embed(texts, batch = 16) {
   const out = [];

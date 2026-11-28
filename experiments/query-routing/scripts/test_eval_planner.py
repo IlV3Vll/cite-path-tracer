@@ -5,7 +5,7 @@ from pathlib import Path
 import eval_planner as ep
 from app.store import Turn
 
-ROWS = [json.loads(line) for line in (Path(__file__).parent / "queries_ai_draft.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
+ROWS = [json.loads(line) for line in (Path(__file__).resolve().parent.parent / "data" / "queries_ai_draft.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
 BY_ID = {r["id"]: r for r in ROWS}
 
 

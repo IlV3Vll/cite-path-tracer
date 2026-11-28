@@ -23,10 +23,10 @@ import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).resolve().parent.parent  # 실험 폴더(scripts/의 상위). 데이터는 data/, 로컬 작업은 .work/
 E3 = HERE.parent / "e3-relation"  # 공용 도구·데이터(.work, corpus.json, answer_*.py)는 e3-relation에 있다
-sys.path.insert(0, str(HERE))
-sys.path.insert(0, str(E3))
+sys.path.insert(0, str(HERE / "scripts"))
+sys.path.insert(0, str(E3 / "scripts"))
 sys.path.insert(0, str(HERE.parents[1] / "server"))
 from answer_run import CITE_GROUP, INPUTS, RUNS, WORK, parse_citations  # noqa: E402
 from answer_judge import (INSTRUCTIONS, INSTRUCTIONS_SHA, PAPER_NAMES, cohen_kappa, evidence_text,  # noqa: E402
@@ -34,7 +34,7 @@ from answer_judge import (INSTRUCTIONS, INSTRUCTIONS_SHA, PAPER_NAMES, cohen_kap
 from answer_score import fmt, mean, sign_test  # noqa: E402
 from rq2_cc_instructions import CC_INSTRUCTIONS, CC_INSTRUCTIONS_SHA  # noqa: E402
 
-QUESTIONS = HERE / "rq2_questions.json"
+QUESTIONS = HERE / "data" / "rq2_questions.json"
 JUDGE = WORK / "judge"
 OUT_DIR = JUDGE / "out"
 SEED = 20261122

@@ -3,9 +3,9 @@
 // http(s) URL이면 Transformers.js가 토크나이저를 불러오지 않아 루트 상대 경로로 준다), ② 저장은 제품의 buildCachedPaper·globalPaperCache.setPaper.
 (globalThis as any).chrome = { runtime: { getURL: (p: string) => new URL(p, location.origin + "/").pathname } };
 
-import { buildCachedPaper } from "../../../frontend/src/lib/store/paperModel.ts";
-import { globalPaperCache } from "../../../frontend/src/lib/store/globalPaperCache.ts";
-import { searchTrail, searchTrailByPlan } from "../../../frontend/src/lib/retrieval/localSearch.ts";
+import { buildCachedPaper } from "../../../../frontend/src/lib/store/paperModel.ts";
+import { globalPaperCache } from "../../../../frontend/src/lib/store/globalPaperCache.ts";
+import { searchTrail, searchTrailByPlan } from "../../../../frontend/src/lib/retrieval/localSearch.ts";
 
 type Item = { id: string; question: string; current: string; trails: Record<string, string[]>; plan?: any };
 

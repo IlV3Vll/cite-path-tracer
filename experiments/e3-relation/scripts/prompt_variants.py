@@ -19,7 +19,7 @@ import sys
 from pathlib import Path
 from typing import Callable
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).resolve().parent.parent  # 실험 폴더(scripts/의 상위). 데이터는 data/, 로컬 작업은 .work/
 sys.path.insert(0, str(HERE.parents[1] / "server"))
 
 from app.prompt import SYSTEM_PROMPT as P0_SYSTEM  # noqa: E402

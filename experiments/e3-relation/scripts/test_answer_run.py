@@ -11,8 +11,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE))
+HERE = Path(__file__).resolve().parent.parent  # 실험 폴더(scripts/의 상위). 데이터는 data/, 로컬 작업은 .work/
+sys.path.insert(0, str(HERE / "scripts"))
 sys.path.insert(0, str(HERE.parents[1] / "server"))
 
 from fastapi import FastAPI, Request  # noqa: E402

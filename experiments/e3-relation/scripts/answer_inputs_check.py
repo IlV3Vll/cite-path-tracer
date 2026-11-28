@@ -10,13 +10,13 @@ import statistics
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "server"))
 
 from app.prompt import build_generation_input  # noqa: E402
 from app.schemas import ChatRequest  # noqa: E402
 
-data = json.loads((Path(__file__).parent / ".work" / "answer_inputs.json").read_text(encoding="utf-8"))
+data = json.loads((Path(__file__).resolve().parent.parent / ".work" / "answer_inputs.json").read_text(encoding="utf-8"))
 sizes: dict[str, list[int]] = {}
 truncated = 0
 for it in data["items"]:

@@ -48,7 +48,7 @@ from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-SERVER_DIR = Path(__file__).resolve().parents[2] / "server"
+SERVER_DIR = Path(__file__).resolve().parents[3] / "server"
 sys.path.insert(0, str(SERVER_DIR))
 
 from app.generator import DEFAULT_LLM_BASE_URL, DEFAULT_LLM_MODEL, make_generator  # noqa: E402

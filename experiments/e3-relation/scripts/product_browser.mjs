@@ -1,7 +1,7 @@
 /**
  * 제품의 searchTrail을 헤드리스 Chrome(WASM, 제품 Worker·batch 정책)에서 그대로 호출해 A·B 검색 결과를 얻고,
  * Node 하네스(batch_<크기>.json 벡터)와 상위 5개·hit을 대조한다.
- *   cd frontend && npx vite build -c ../experiments/e3-relation/bench_browser/vite.bench.config.js
+ *   cd frontend && npx vite build -c ../experiments/e3-relation/scripts/bench_browser/vite.bench.config.js
  *   PUPPETEER_DIR=/tmp/pptr node product_browser.mjs [--node-batch 1]
  * 결과: .work/product_results.json
  * 조건: A = 현재 논문만, B = Trail 전체(D0: 현재 논문 + 코어 안에서 인용한 논문, D3: + 방해 3편), k=5, 계획기 off.
@@ -12,12 +12,12 @@ import { createRequire } from "node:module";
 import { join, extname } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const here = (p) => fileURLToPath(new URL(p, import.meta.url));
+const here = (p) => fileURLToPath(new URL("../" + p, import.meta.url)); // 실험 폴더 기준(scripts/의 상위)
 const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf(`--${n}`); return i >= 0 ? args[i + 1] : d; };
 const nodeBatch = Number(opt("node-batch", 1));
 
-const corpus = JSON.parse(readFileSync(here("corpus.json"), "utf8"));
+const corpus = JSON.parse(readFileSync(here("data/corpus.json"), "utf8"));
 const norm = (t) => t.toLowerCase().replace(/[^a-z]/g, "");
 const parsedDir = here(".work/parsed");
 const papers = {};
@@ -31,7 +31,7 @@ const citedCore = (cur) => {
   return out;
 };
 const distractors = corpus.papers.filter((p) => p.role === "distractor").map((p) => p.key);
-const Qs = JSON.parse(readFileSync(here("questions_draft3.json"), "utf8")).questions.filter((q) => q.track !== "skip");
+const Qs = JSON.parse(readFileSync(here("data/questions_draft3.json"), "utf8")).questions.filter((q) => q.track !== "skip");
 const items = Qs.map((q) => {
   const d0 = [q.current, ...citedCore(q.current)];
   const trails = q.trail === "D3" ? { D3: [...d0, ...distractors] } : { D0: d0, D3: [...d0, ...distractors] };

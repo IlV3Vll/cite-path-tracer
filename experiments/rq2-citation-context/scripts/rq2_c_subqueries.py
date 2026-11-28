@@ -15,7 +15,7 @@ import json
 import re
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).resolve().parent.parent  # 실험 폴더(scripts/의 상위). 데이터는 data/, 로컬 작업은 .work/
 E3 = HERE.parent / "e3-relation"  # 공용 도구·데이터(.work, corpus.json, answer_*.py)는 e3-relation에 있다
 W = E3 / ".work"
 
@@ -27,7 +27,7 @@ def last_clause(q: str) -> str:
 
 
 def build() -> dict[str, dict]:
-    qs = json.loads((HERE / "rq2_questions.json").read_text(encoding="utf-8"))["questions"]
+    qs = json.loads((HERE / "data" / "rq2_questions.json").read_text(encoding="utf-8"))["questions"]
     ctx = json.loads((W / "rq2_c_context.json").read_text(encoding="utf-8"))
     out = {}
     for q in qs:
@@ -44,6 +44,6 @@ if __name__ == "__main__":
     res = build()
     text = json.dumps(res, ensure_ascii=False, indent=1)
     (W / "rq2_c_subqueries.json").write_text(text, encoding="utf-8")
-    (HERE / "rq2_c_subqueries.json").write_text(text, encoding="utf-8")
+    (HERE / "data" / "rq2_c_subqueries.json").write_text(text, encoding="utf-8")
     for k, v in res.items():
         print(k, "|", v["s1"], "|", v["title"])

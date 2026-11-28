@@ -9,7 +9,7 @@
  */
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import { createHash } from "node:crypto";
-import { pipeline, env } from "../../frontend/node_modules/@huggingface/transformers/src/transformers.js";
+import { pipeline, env } from "../../../frontend/node_modules/@huggingface/transformers/src/transformers.js";
 import { adaptive, fixedK, relativeThreshold } from "./adaptive_k.mjs";
 
 const args = process.argv.slice(2);
@@ -29,7 +29,7 @@ const maxQ = Number(opt("max-q", "0")) || Infinity;
 mkdirSync(cacheDir, { recursive: true });
 
 env.allowRemoteModels = false;
-env.localModelPath = new URL("../../frontend/public/models/", import.meta.url).pathname;
+env.localModelPath = new URL("../../../frontend/public/models/", import.meta.url).pathname;
 const extractor = await pipeline("feature-extraction", "Xenova/multilingual-e5-small", { dtype: "q8", device: "cpu" });
 async function embed(texts, batch = 16) {
   const out = [];

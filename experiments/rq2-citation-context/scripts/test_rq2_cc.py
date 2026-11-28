@@ -4,7 +4,7 @@ from pathlib import Path
 
 from rq2_cc_instructions import CC_INSTRUCTIONS, CC_INSTRUCTIONS_SHA
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).resolve().parent.parent  # 실험 폴더(scripts/의 상위). 데이터는 data/, 로컬 작업은 .work/
 E3 = HERE.parent / "e3-relation"  # 공용 도구·데이터(.work, corpus.json, answer_*.py)는 e3-relation에 있다
 
 
@@ -20,7 +20,7 @@ class RQ2CCInstructions(unittest.TestCase):
         self.assertEqual(INSTRUCTIONS_SHA, "6d9189e76d92")
 
     def test_doc_copy_matches(self):
-        md = (HERE / "RQ2_CC_JUDGE.md").read_text(encoding="utf-8")
+        md = (HERE / "docs" / "RQ2_CC_JUDGE.md").read_text(encoding="utf-8")
         block = re.search(r"```\n(.*?)\n```", md, re.S).group(1)
         self.assertEqual(block.strip(), CC_INSTRUCTIONS.strip())
         self.assertIn(CC_INSTRUCTIONS_SHA, md)

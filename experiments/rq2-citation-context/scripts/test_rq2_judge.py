@@ -10,11 +10,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
+HERE = Path(__file__).resolve().parent.parent  # 실험 폴더(scripts/의 상위). 데이터는 data/, 로컬 작업은 .work/
 E3 = HERE.parent / "e3-relation"  # 공용 도구·데이터(.work, corpus.json, answer_*.py)는 e3-relation에 있다
 SRC = E3 / ".work" / "rq2" / "p0"
-sys.path.insert(0, str(HERE))
-sys.path.insert(0, str(E3))
+sys.path.insert(0, str(HERE / "scripts"))
+sys.path.insert(0, str(E3 / "scripts"))
 
 
 @unittest.skipUnless((SRC / "answer_inputs.json").exists() and (SRC / "answer_runs.jsonl").exists(), "RQ2 입력·생성 결과가 없다")
@@ -32,7 +32,7 @@ class RQ2JudgeFlow(unittest.TestCase):
         shutil.rmtree(cls.tmp, ignore_errors=True)
 
     def run_cmd(self, *args):
-        r = subprocess.run([sys.executable, "rq2_judge.py", *args], cwd=HERE, env=self.env, capture_output=True, text=True)
+        r = subprocess.run([sys.executable, "rq2_judge.py", *args], cwd=HERE / "scripts", env=self.env, capture_output=True, text=True)
         return r.returncode, r.stdout + r.stderr
 
     def test_flow(self):
@@ -63,7 +63,7 @@ class RQ2JudgeFlow(unittest.TestCase):
         self.assertEqual({s["cond"] for s in key["sample"]}, {"A0", "A", "B", "C", "CO"})
 
         # 가짜 Gemini: 모든 요점 1, X는 첫 답변만 1, CC는 모두 ok. 한 답변(G002.2)은 일부러 뺀다.
-        qs = {q["id"]: q for q in json.loads((HERE / "rq2_questions.json").read_text(encoding="utf-8"))["questions"]}
+        qs = {q["id"]: q for q in json.loads((HERE / "data" / "rq2_questions.json").read_text(encoding="utf-8"))["questions"]}
         runs = {}
         for l in (self.tmp / "answer_runs.jsonl").read_text(encoding="utf-8").splitlines():
             r = json.loads(l)

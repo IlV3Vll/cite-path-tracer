@@ -13,14 +13,14 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { pathToFileURL, fileURLToPath } from "node:url";
 
-const here = (p) => fileURLToPath(new URL(p, import.meta.url));
+const here = (p) => fileURLToPath(new URL("../" + p, import.meta.url)); // 실험 폴더 기준(scripts/의 상위)
 const dir = process.argv[2];
 const out = process.argv[3] ?? here(".work/parsed");
 if (!dir) { console.error("usage: node parse_html.mjs <htmlDir> [outDir]"); process.exit(1); }
 mkdirSync(out, { recursive: true });
 const puppeteer = createRequire(join(process.env.PUPPETEER_DIR ?? process.cwd(), "x.js"))("puppeteer-core");
 const ext = readFileSync(process.env.EXTRACTOR ?? here(".work/extractor/extractor.js"), "utf8");
-const corpus = JSON.parse(readFileSync(here("corpus.json"), "utf8")).papers;
+const corpus = JSON.parse(readFileSync(here("data/corpus.json"), "utf8")).papers;
 const norm = (t) => t.toLowerCase().replace(/[^a-z]/g, "");
 
 const browser = await puppeteer.launch({ executablePath: process.env.CHROME ?? "/usr/bin/google-chrome", headless: "new", args: ["--no-sandbox"] });

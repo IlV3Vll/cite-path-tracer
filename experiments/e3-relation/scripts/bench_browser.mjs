@@ -1,6 +1,6 @@
 /**
  * 브라우저(WASM, 제품 embedWorker.ts 그대로) 임베딩 batch 크기별 속도와 벡터 측정.
- *   cd frontend && npx vite build -c ../experiments/e3-relation/bench_browser/vite.bench.config.js
+ *   cd frontend && npx vite build -c ../experiments/e3-relation/scripts/bench_browser/vite.bench.config.js
  *   PUPPETEER_DIR=/tmp/pptr node bench_browser.mjs [--papers SC,ZSR] [--sizes 1,8,16,1]
  * 헤드리스 Chrome에서 COOP/COEP 헤더를 단 로컬 서버로 연다(확장 페이지와 같은 crossOriginIsolated 조건).
  * 대상 chunk는 batch_check.mjs와 같은 규칙(50자 이상, 논문 키 정렬 순서)에서 고른 논문의 것이다.
@@ -12,7 +12,7 @@ import { createRequire } from "node:module";
 import { join, extname } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const here = (p) => fileURLToPath(new URL(p, import.meta.url));
+const here = (p) => fileURLToPath(new URL("../" + p, import.meta.url)); // 실험 폴더 기준(scripts/의 상위)
 const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf(`--${n}`); return i >= 0 ? args[i + 1] : d; };
 const wantPapers = opt("papers", "SC,ZSR").split(",");

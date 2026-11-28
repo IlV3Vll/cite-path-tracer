@@ -13,14 +13,14 @@
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { buildChatPayload } from "../../frontend/src/lib/chat/chatPayload.ts";
+import { buildChatPayload } from "../../../frontend/src/lib/chat/chatPayload.ts";
 
-const here = (p) => fileURLToPath(new URL(p, import.meta.url));
-const e3 = (p) => fileURLToPath(new URL(`../e3-relation/${p}`, import.meta.url)); // 공용 데이터(.work, corpus.json)는 e3-relation에 있다
+const here = (p) => fileURLToPath(new URL("../" + p, import.meta.url)); // 실험 폴더 기준(scripts/의 상위)
+const e3 = (p) => fileURLToPath(new URL(`../../e3-relation/${p}`, import.meta.url)); // 공용 데이터(.work, corpus.json)는 e3-relation에 있다
 export const CONDS = ["A0", "A", "B", "C", "CO"];
 
 export function loadCorpus() {
-  const pmap = Object.fromEntries(JSON.parse(readFileSync(e3("corpus.json"), "utf8")).papers.map((p) => [p.key, p.arxivId]));
+  const pmap = Object.fromEntries(JSON.parse(readFileSync(e3("data/corpus.json"), "utf8")).papers.map((p) => [p.key, p.arxivId]));
   const chunks = new Map(); // `${key}:${chunkId}` -> chunk
   const abstractKeys = new Map(); // key -> [chunk key...]
   const refs = new Map(); // arXiv id -> references
@@ -76,7 +76,7 @@ export function buildItems(questions, cRows, corpus) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const qFile = JSON.parse(readFileSync(here("rq2_questions.json"), "utf8"));
+  const qFile = JSON.parse(readFileSync(here("data/rq2_questions.json"), "utf8"));
   const ai = process.argv.indexOf("--c-results");
   const cPath = ai >= 0 ? process.argv[ai + 1] : ".work/rq2_c_results_ctx.json";
   const c = JSON.parse(readFileSync(e3(cPath), "utf8"));
