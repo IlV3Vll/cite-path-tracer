@@ -6,8 +6,8 @@
 내보내지 않는 것: 논문 본문, 근거 passage, 모델 답변 원문, 채점자 인용문(unsupported_quotes).
 식별자(질문 ID·Trail·조건·입력 해시·반복 번호)와 점수만 담는다.
 
-사용: python export_results.py            # 기본 .work
-      E3_WORK=.work python export_results.py
+사용: python scripts/export_results.py            # 기본 .work
+      E3_WORK=.work python scripts/export_results.py
 """
 from __future__ import annotations
 

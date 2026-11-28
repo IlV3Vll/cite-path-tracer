@@ -8,14 +8,14 @@
 
 사용
   # 1) 질의 140개: 행동(retrieve/no_retrieval)·scope·질의 수 정확도, 지연
-  python eval_planner.py queries --queries queries_ai_draft.jsonl --out planner_queries_results.json
+  python scripts/eval_planner.py queries --queries data/queries_ai_draft.jsonl --out planner_queries_results.json
   # 2) Qasper 단일 질문 + 합성 복합 질문의 계획 생성 (이어서 run_planned.mjs가 검색 성능을 잰다)
-  node export_eval_inputs.mjs qasper_validation_50.jsonl --out eval_inputs.jsonl
-  python eval_planner.py plans --inputs eval_inputs.jsonl --out plans_eval.jsonl
+  node scripts/export_eval_inputs.mjs qasper_validation_50.jsonl --out eval_inputs.jsonl
+  python scripts/eval_planner.py plans --inputs eval_inputs.jsonl --out plans_eval.jsonl
   # 3) 서버 HTTP 지연·실패율
-  python eval_planner.py http --base-url http://127.0.0.1:8000 --queries queries_ai_draft.jsonl --out planner_http_results.json
+  python scripts/eval_planner.py http --base-url http://127.0.0.1:8000 --queries data/queries_ai_draft.jsonl --out planner_http_results.json
 
-연결 확인: python eval_planner.py ping [--times 2] [--llm-model M --llm-base-url U]  (키는 환경변수 LLM_API_KEY. 사용량·캐시·한도 헤더 출력)
+연결 확인: python scripts/eval_planner.py ping [--times 2] [--llm-model M --llm-base-url U]  (키는 환경변수 LLM_API_KEY. 사용량·캐시·한도 헤더 출력)
 공통 옵션: --llm-model M --llm-base-url U(환경변수 LLM_MODEL·LLM_BASE_URL 대신, http 제외) --concurrency N(기본 1) --limit N(앞에서 N개만, 비용 확인용) --planner stub|llm|decisions
 속도 조절(기본 켜짐): --rpm 25 --tpm 7000 --est-output-tokens 220 --chars-per-token 1.6. 1분 창에서 요청 수와 추정 토큰 수가 한도를 넘지 않게 호출 전에 기다린다
   (Groq 무료 gpt-oss-120b 기준 30 RPM / 8K TPM / 1K RPD / 200K TPD의 여유 있는 값). 끄려면 --no-throttle.
@@ -500,7 +500,7 @@ async def cmd_plans(args) -> None:
             "paths": path_summary(rs),
         }
     print(json.dumps(summary, ensure_ascii=False, indent=1))
-    print(f"\n다음: node run_planned.mjs <qasper.jsonl> {args.out} --gold first  (그리고 --gold union)")
+    print(f"\n다음: node scripts/run_planned.mjs <qasper.jsonl> {args.out} --gold first  (그리고 --gold union)")
 
 
 # ---------------------------------------------------------------------------

@@ -50,5 +50,5 @@
 
 - **채택하지 않는 것:** Q(해로움), D(검증 불가, 메모 유지). k는 통과 기준이 없으므로 ctx 곡선(12문항 R@5 .35, R@10 .55; Qasper 기준 질의 R@5 .58, R@10 .72)만 참고로 남긴다. 근거를 늘릴 때의 방해 효과와 8,000자 상한은 이번에 보지 않았다.
 - **향후 연구로 기록:** 2단계 재정렬(C'''), 한국어 질의 vs 영어 chunk 분리, 새 문항 세트에서의 생성 수준 검증. 12문항 사후 상한(재정렬 ctx .85, sub2 1.00)은 미검증 상한 추정이다. sub2의 상한은 초록 Gold 편중 때문에 과대일 수 있다.
-- **재현:** Qasper는 `cd experiments/query-routing && node run_title_query.mjs qasper_validation_50.jsonl`(14초). 결과 JSON(`results_title_query.json`)은 저장소에 올리지 않는다(Qasper 원본 재배포 방지, .gitignore). 12문항은 `.work`의 순위 파일(로컬)에서 계산한다.
+- **재현:** Qasper는 `cd experiments/query-routing && node scripts/run_title_query.mjs qasper_validation_50.jsonl`(14초). 결과 JSON(`results_title_query.json`)은 저장소에 올리지 않는다(Qasper 원본 재배포 방지, .gitignore). 12문항은 `.work`의 순위 파일(로컬)에서 계산한다.
 - 단위 테스트는 없다. 실제 데이터로 실행해 출력만 확인했다.

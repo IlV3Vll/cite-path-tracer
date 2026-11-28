@@ -1,7 +1,7 @@
 /**
  * 질문 유형 판별 1차 확인: e5 임베딩 + 유형 중심점(centroid) 최근접 분류.
  *
- *   node run_router_prototypes.mjs queries_ai_draft.jsonl
+ *   node run_router_prototypes.mjs data/queries_ai_draft.jsonl
  *
  * dev 분할로 중심점을 만들고 test 분할에서만 평가한다. 질문은 AI 초안이며 사람이 검수하지 않았다(reviewed=false).
  * 같은 작성자가 쓴 문체가 균질해 결과가 낙관적일 수 있다. 3분류: none(검색 불필요) / global(논문 전체) / local(국소).

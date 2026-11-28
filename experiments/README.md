@@ -2,6 +2,21 @@
 
 평가 스크립트, 사전 고정 프로토콜, 결과 기록이 있는 폴더다. 모두 소규모 탐색 평가이며 제품 성능 주장에 쓰지 않는다(문항·Gold·채점 기준 작성자가 같고 모델·채점자가 한 종류다). 이 문서는 **어디에 무엇이 있는지, 무엇이 어디에 저장되는지, 무엇이 저장소에 없는지**를 한곳에 모은 색인이다. 수치와 해석은 각 결과 문서에 있고 여기에는 옮기지 않는다.
 
+## 0. 폴더 규약
+
+모든 실험 폴더는 같은 구조다. 명령은 실험 폴더(`experiments/<실험>/`)에서 실행하며(`python3 scripts/…`, `node scripts/…`), 단위 테스트만 `scripts/`에서 `python3 -m unittest`로 돌린다.
+
+| 위치 | 내용 | 저장소 |
+|---|---|---|
+| `README.md` | 그 실험의 입구 | 있음 |
+| `docs/` | 프로토콜(`*_PROTOCOL.md`), 결과(`*_RESULT.md`), 설계·진단 문서 | 있음 |
+| `scripts/` | 실행 스크립트(`.py`, `.mjs`), 브라우저 하네스, vite 설정, 단위 테스트 | 있음 |
+| `data/` | 문항·Gold·요점·코퍼스·계획 등 사람이 만든 입력(본문 없음) | 있음 |
+| `results/` | 문항 ID와 점수만 담은 집계 결과(CSV, 요약) | 있음 |
+| `.work/` | 논문 본문, 원본 LLM 응답, 임베딩 캐시 등 재생성 가능한 중간 산출물 | 없음(gitignore) |
+
+`rq2-citation-context/`, `ki35-attribution/`, `ki14-math-repr/`의 스크립트는 `../e3-relation/scripts/`(답변 생성·채점 도구)와 `../e3-relation/.work/`, `../e3-relation/data/corpus.json`을 사용한다. `query-routing/`은 내려받은 Qasper 데이터와 결과를 실험 폴더 바로 아래에 쓴다(§2.2). 이 README와 각 실험 README·문서에서 파일명만 적은 곳은 위 하위 폴더 안의 이름이다.
+
 ## 1. 논문 절, 연구 질문, 폴더 대응
 
 이름이 세 가지(논문 절, RQ, E 번호)로 갈려 있다. RQ3(E3)는 `e3-relation/`, RQ2(E2)는 `rq2-citation-context/`, 오귀속 채점 검증은 `ki35-attribution/`, 수식 이중 추출은 `ki14-math-repr/`에 있고, `e3-relation/`은 답변 생성·채점 도구(`answer_*`), 코퍼스, 로컬 `.work/` 데이터를 다른 실험 폴더와 공유하는 작업대다. 대응은 아래와 같다(논문 초안 2026-11-28 기준).
@@ -32,23 +47,23 @@
 
 | 구분 | 파일 |
 |---|---|
-| 문항·Gold·요점 | `e3-relation/questions_draft3.json`(48문항), `required_points_draft.json`, `rq2-citation-context/rq2_questions.json`(12문항), `e3-relation/corpus.json`(코퍼스 8편 식별자), `e1-chunking/e1_manifest_draft3.json`, `query-routing/queries_ai_draft.jsonl`(AI 초안, 미검수) |
-| 집계 결과(본문 없음) | `e1-chunking/e1_results_per_question*.csv`, `ki14-math-repr/math_repr_per_question.csv`, `math_repr_summary.txt`, `rq2-citation-context/rq2_planner_plans.jsonl`(+`.meta.json`), `rq2_c_subqueries.json` |
-| 문서 | 각 폴더의 `*_PROTOCOL.md`, `*_RESULT.md`, `DESIGN_*`, `ANSWER_STAGE_DRAFT.md`, `KI*.md`, `RQ2_*.md`, `README.md` |
+| 문항·Gold·요점 | `e3-relation/data/questions_draft3.json`(48문항), `required_points_draft.json`, `rq2-citation-context/data/rq2_questions.json`(12문항), `e3-relation/data/corpus.json`(코퍼스 8편 식별자), `e1-chunking/data/e1_manifest_draft3.json`, `query-routing/data/queries_ai_draft.jsonl`(AI 초안, 미검수) |
+| 집계 결과(본문 없음) | `e1-chunking/results/e1_results_per_question*.csv`, `ki14-math-repr/results/math_repr_per_question.csv`, `math_repr_summary.txt`, `rq2-citation-context/data/rq2_planner_plans.jsonl`(+`.meta.json`), `rq2_c_subqueries.json` |
+| 문서 | 각 폴더 `docs/`의 `*_PROTOCOL.md`, `*_RESULT.md`, `DESIGN_*`, `ANSWER_STAGE_DRAFT.md`, `KI*.md`, `RQ2_*.md`, 각 폴더의 `README.md` |
 
 ### 2.2 저장소에 없는 것과 출처
 
 | 데이터 | 만드는 곳 | 저장 위치(로컬) | 올리지 않는 이유 |
 |---|---|---|---|
 | 저장한 arXiv HTML 8편 | 사용자가 직접 저장 | 사용자 지정 폴더 | 논문별 라이선스 |
-| 파싱 결과 | `e3-relation/parse_html.mjs` | `e3-relation/.work/parsed/<key>.json` | 논문 본문 포함 |
+| 파싱 결과 | `e3-relation/scripts/parse_html.mjs` | `e3-relation/.work/parsed/<key>.json` | 논문 본문 포함 |
 | 임베딩 캐시·벡터 | `baseline.mjs`, `o1.mjs`, `c1.mjs`, `batch_check.mjs`, `make_b8_cache.mjs`, `e1_embed.mjs`, `math_repr_embed.mjs` | `e3-relation/.work/emb_cache*.json`, `.work/batch_<n>.json`, `.work/batch_queries.json`, `e1-chunking/.work/e1_vectors.json`, `e3-relation/.work/math_repr_vecs.json`(`math_repr_embed.mjs`가 e3 쪽에 쓴다) | 크기, 본문에서 재생성 가능 |
-| 검색 측정 결과 | `baseline.mjs`, `o1.mjs`, `c1.mjs`, `product_browser.mjs`(e3-relation), `rq2-citation-context/rq2_c_retrieval.mjs` | `e3-relation/.work/{baseline,o1,c1,product,rq2_c}_results*.json` | 본문 조각(chunk 키) 포함 가능, 재생성 가능 |
-| 생성 입력 | `e3-relation/answer_inputs.mjs`, `rq2-citation-context/rq2_inputs.mjs`+`rq2_prepare.py`, `ki35-attribution/ki35_inputs.py` | `e3-relation/.work/answer_inputs.json`, `.work/rq2/p0/answer_inputs.json`, `.work/ki35/{p0,v1}/` | 논문 본문 포함 |
-| LLM 원본 응답 | `e3-relation/answer_run.py`(사용자 실행) | `e3-relation/.work/answer_runs.jsonl`, `.work/rq2/p0/`, `.work/ki35/*/`(`E3_WORK`로 지정) | 논문 본문 인용 가능, 제공자 약관. **저장소에는 없고(gitignore) 로컬 `.work/`에만 있다.** 점수만 `e3-relation/results/`로 내보냈다 |
-| 채점 묶음·판정 | `e3-relation/answer_judge.py`, `rq2-citation-context/rq2_judge.py`, `rq2_cc_adjudication.py`, `ki35-attribution/ki35_compare.py` | `e3-relation/.work/judge/`, `.work/rq2/p0/judge/`, `.work/ki35/` | 답변 본문 포함 |
-| E1 단위·점수 | `e1_units.py`, `e1_score.py` | `e1-chunking/.work/e1_units.json`, `e1_results.json` | 논문 본문 포함 |
-| Qasper 데이터와 결과 | `query-routing/export_qasper.py`, `run_*.mjs` | **`query-routing/` 폴더 바로 아래**(`qasper_*.jsonl`, `results_*.json`, `cache_qasper/`) | Qasper 원본 재배포 방지(`query-routing/.gitignore`) |
+| 검색 측정 결과 | `baseline.mjs`, `o1.mjs`, `c1.mjs`, `product_browser.mjs`(e3-relation), `rq2-citation-context/scripts/rq2_c_retrieval.mjs` | `e3-relation/.work/{baseline,o1,c1,product,rq2_c}_results*.json` | 본문 조각(chunk 키) 포함 가능, 재생성 가능 |
+| 생성 입력 | `e3-relation/scripts/answer_inputs.mjs`, `rq2-citation-context/scripts/rq2_inputs.mjs`+`rq2_prepare.py`, `ki35-attribution/scripts/ki35_inputs.py` | `e3-relation/.work/answer_inputs.json`, `.work/rq2/p0/answer_inputs.json`, `.work/ki35/{p0,v1}/` | 논문 본문 포함 |
+| LLM 원본 응답 | `e3-relation/scripts/answer_run.py`(사용자 실행) | `e3-relation/.work/answer_runs.jsonl`, `.work/rq2/p0/`, `.work/ki35/*/`(`E3_WORK`로 지정) | 논문 본문 인용 가능, 제공자 약관. **저장소에는 없고(gitignore) 로컬 `.work/`에만 있다.** 점수만 `e3-relation/results/`로 내보냈다 |
+| 채점 묶음·판정 | `e3-relation/scripts/answer_judge.py`, `rq2-citation-context/scripts/rq2_judge.py`, `rq2_cc_adjudication.py`, `ki35-attribution/scripts/ki35_compare.py` | `e3-relation/.work/judge/`, `.work/rq2/p0/judge/`, `.work/ki35/` | 답변 본문 포함 |
+| E1 단위·점수 | `e1-chunking/scripts/e1_units.py`, `e1_score.py` | `e1-chunking/.work/e1_units.json`, `e1_results.json` | 논문 본문 포함 |
+| Qasper 데이터와 결과 | `query-routing/scripts/export_qasper.py`, `run_*.mjs` | **`query-routing/` 폴더 바로 아래**(`qasper_*.jsonl`, `results_*.json`, `cache_qasper/`) | Qasper 원본 재배포 방지(`query-routing/.gitignore`) |
 
 **불일치 하나.** `e1-chunking/`과 `e3-relation/`(그 `.work/`를 공유하는 세 폴더 포함)은 `.work/`를 쓰지만 `query-routing/`은 실행한 폴더에 `results_*.json`을 바로 쓴다. 이 스크립트들은 결과 경로를 코드에서 정하기 때문에 이번 정리에서는 바꾸지 않았다(§5).
 
@@ -56,16 +71,16 @@
 
 각 단계의 명령은 폴더별 문서에 있다. 여기서는 순서와 의존만 적는다.
 
-1. **준비.** 임베딩 모델 가중치를 설치한다(루트 `README.md` "설치와 실행" 1단계, SHA-256 검증). 논문 HTML 8편은 직접 저장한다(`e3-relation/corpus.json` 참고).
-2. **파싱.** `vite build -c experiments/e3-relation/vite.extractor.config.js` → `parse_html.mjs`(puppeteer-core는 저장소 밖에 설치). 이후 모든 단계가 `.work/parsed`를 읽는다.
-3. **E1(RQ1).** `e1_units.py` → `e1_embed.mjs` → `e1_score.py`(`E1_RESULT.md` "재현").
-4. **E3 검색 단계(RQ3).** 기준은 제품 경로(브라우저 WASM, batch 1)다: `product_browser.mjs`. Node 하네스(`baseline.mjs`, `o1.mjs`, `c1.mjs`)는 탐색 기록이며 batch 크기에 따라 수치가 다르다(`e3-relation/README.md`, `DESIGN_DRAFT3.md` §10.4).
+1. **준비.** 임베딩 모델 가중치를 설치한다(루트 `README.md` "설치와 실행" 1단계, SHA-256 검증). 논문 HTML 8편은 직접 저장한다(`e3-relation/data/corpus.json` 참고).
+2. **파싱.** `vite build -c experiments/e3-relation/scripts/vite.extractor.config.js` → `scripts/parse_html.mjs`(puppeteer-core는 저장소 밖에 설치). 이후 모든 단계가 `.work/parsed`를 읽는다.
+3. **E1(RQ1).** `scripts/e1_units.py` → `scripts/e1_embed.mjs` → `scripts/e1_score.py`(`E1_RESULT.md` "재현").
+4. **E3 검색 단계(RQ3).** 기준은 제품 경로(브라우저 WASM, batch 1)다: `product_browser.mjs`. Node 하네스(`baseline.mjs`, `o1.mjs`, `c1.mjs`)는 탐색 기록이며 batch 크기에 따라 수치가 다르다(`e3-relation/README.md`, `e3-relation/docs/DESIGN_DRAFT3.md` §10.4).
 5. **E3 답변 단계.** `answer_inputs.mjs` → `answer_run.py`(실제 제공자 필요, 사용자 실행) → `answer_judge.py`(`packets` → 채점 → `report`).
-6. **RQ2**(`rq2-citation-context/`). `rq2_c_context.py`, `rq2_c_retrieval.mjs` → `rq2_inputs.mjs` → `rq2_prepare.py` → `../e3-relation/answer_run.py` → `rq2_judge.py` → `rq2_cc_adjudication.py`(`RQ2_PROTOCOL.md` §6).
-7. **KI-35·KI-14.** `ki35-attribution/KI35_PROTOCOL.md`(명령 포함), `ki14-math-repr/MATH_REPR_PROTOCOL.md`.
+6. **RQ2**(`rq2-citation-context/`). `scripts/rq2_c_context.py`, `scripts/rq2_c_retrieval.mjs` → `scripts/rq2_inputs.mjs` → `scripts/rq2_prepare.py` → `../e3-relation/scripts/answer_run.py` → `scripts/rq2_judge.py` → `scripts/rq2_cc_adjudication.py`(`RQ2_PROTOCOL.md` §6).
+7. **KI-35·KI-14.** `ki35-attribution/docs/KI35_PROTOCOL.md`(명령 포함), `ki14-math-repr/docs/MATH_REPR_PROTOCOL.md`.
 8. **보조 실험.** `query-routing/README.md`.
 
-**자동 테스트가 있는 도구.** `e3-relation/test_*.py`(채점·입력·실행기), `rq2-citation-context/test_*.py`, `ki35-attribution/test_ki35.py`(각 폴더에서 `python3 -m unittest`), `query-routing/*.test.mjs`, `test_*.py`. 실험 결과 자체를 재생성하는 테스트는 없다(원자료는 로컬 `.work/`에만 있다). E3 답변 단계는 `results/` CSV에서 P·U·X·S를 다시 계산해 보고서 표와 대조했다.
+**자동 테스트가 있는 도구.** `e3-relation/scripts/test_*.py`(채점·입력·실행기), `rq2-citation-context/scripts/test_*.py`, `ki35-attribution/scripts/test_ki35.py`(각 `scripts/`에서 `python3 -m unittest <모듈>`), `query-routing/scripts/*.test.mjs`(`node --test`)·`test_*.py`. 실험 결과 자체를 재생성하는 테스트는 없다(원자료는 로컬 `.work/`에만 있다). E3 답변 단계는 `results/` CSV에서 P·U·X·S를 다시 계산해 보고서 표와 대조했다.
 
 ## 4. 고정값과 식별자
 
@@ -87,17 +102,10 @@
 
 - **E3 답변 단계만 점수 CSV를 내보냈다**(`e3-relation/results/`, `MANIFEST.md` 참고). RQ2(177건)·E1·KI-35 점수는 아직 `*_RESULT.md`의 기록값으로만 확인할 수 있다. 모델 답변·채점 원본은 로컬 `.work/`에만 있고 저장소에는 없다(제공자 약관·본문 포함 여부를 판단하기 전까지 올리지 않는다). RQ2는 `rq2/p0/judge/judged.json`에 같은 구조(주 채점·CC·사용자)가 있어 같은 방식으로 내보낼 수 있으나 이번 범위에는 넣지 않았다.
 - `query-routing/`의 출력 경로 불일치(§2.2). 스크립트가 경로를 코드에서 정하므로 바꾸려면 `--out` 옵션 도입과 문서 갱신이 필요하고, 실행으로 확인한 뒤 별도 PR에서 다루는 편이 안전하다.
-- `rq2-citation-context/`, `ki35-attribution/`, `ki14-math-repr/`는 데이터와 공용 도구를 `e3-relation/`에 의존한다. 폴더 분리 뒤 단위 테스트는 새 폴더에서 통과하지만 실험 본 실행(LLM 호출·임베딩)은 다시 하지 않았다.
+- `rq2-citation-context/`, `ki35-attribution/`, `ki14-math-repr/`는 데이터와 공용 도구를 `e3-relation/`에 의존한다. 단위 테스트와 입력 생성 스크립트(기록된 sha와 일치)는 이 구조에서 확인했지만, 임베딩·LLM 호출이 필요한 실행은 다시 하지 않았다.
 - RQ3 결과는 `RQ3_RESULT.md`로 요약했지만 원문은 여전히 `DESIGN_DRAFT3.md`와 `ANSWER_STAGE_DRAFT.md` 안에 있다.
 
-## 6. 제안하는 목표 구조 (승인 후 단계적으로)
+## 6. 결과 폴더(`results/`)
 
-```
-experiments/<실험>/
-  .work/              # 재생성 가능한 원자료·캐시·원본 응답 (gitignore, 지금과 같음)
-  results/            # 저장소에 올리는 집계 결과: 문항 ID·조건·반복 단위 점수 CSV, 본문 없음
-  *_PROTOCOL.md, *_RESULT.md, README.md
-```
-
-- 현재 `e3-relation/results/`만 이 구조를 따른다(`export_results.py`로 생성). `results/`에는 파일마다 생성 스크립트, 입력 sha, 만든 날짜를 적은 `MANIFEST.md`를 둔다.
-- 현재 저장소에 있는 집계 파일(§2.1)은 이동하지 않았다. 이동하면 `E1_RESULT.md`, `e1_score.py` 등 참조가 깨지므로 별도 PR로 참조 갱신과 함께 하는 편이 안전하다.
+- `e3-relation/results/`는 `scripts/export_results.py`로 생성하며 파일마다 생성 스크립트, 입력 sha, 만든 날짜를 적은 `MANIFEST.md`를 둔다.
+- 다른 실험의 `results/`(E1 점수 CSV, 수식 표현 비교)는 `MANIFEST.md`가 아직 없다. RQ2·KI-35 점수는 내보내지 않았다(§5).

@@ -6,7 +6,19 @@ RQ3(E3)의 평가 도구와 기록이 있는 폴더이자, 다른 실험 폴더(
 
 > 이 README의 아래 내용 중 "기준선 결과 (2026-11-20)"는 측정 당시 기록이다. Node 하네스 수치이며 현재 측정 기준은 제품 경로다(`DESIGN_DRAFT3.md` §10.4, `RQ3_RESULT.md`).
 
+## 폴더 구성
+
+| 폴더 | 내용 |
+|---|---|
+| `scripts/` | `.py`·`.mjs`, 브라우저 하네스(`scripts/bench_browser/`), vite 설정, 단위 테스트 |
+| `data/` | 코퍼스, 문항·Gold, 필수 요점(`corpus.json`, `questions_draft2·3.json`, `required_points_draft.json`) |
+| `docs/` | 설계·결과 문서(`DESIGN_DRAFT*.md`, `ANSWER_STAGE_DRAFT.md`, `RQ3_RESULT.md`) |
+| `results/` | 점수 CSV와 `MANIFEST.md` |
+| `.work/` | 로컬 전용(gitignore). 이 폴더의 실행 결과이며 `rq2-citation-context/`, `ki35-attribution/`, `ki14-math-repr/`도 이 `.work/`를 함께 쓴다 |
+
 ## 구성
+
+아래 표의 파일명은 위 폴더 안의 이름이다(스크립트는 `scripts/`, 문항·코퍼스는 `data/`, 문서는 `docs/`).
 
 | 파일 | 용도 | 상태 |
 |---|---|---|
@@ -17,13 +29,13 @@ RQ3(E3)의 평가 도구와 기록이 있는 폴더이자, 다른 실험 폴더(
 | `o1.mjs` | 보조 탐색 O1(제목+초록 임베딩으로 논문 단위 라우팅) δ 스윕. `baseline.mjs`의 B와 δ=∞ 일치를 자체 검증 | 결과는 `DESIGN_DRAFT3.md` §6. 탐색 실험이며 δ를 고르지 않음 |
 | `batch_check.mjs` | 임베딩 batch 크기(1·8·16)가 벡터·상위 5개·hit에 주는 영향 측정. 공유 캐시와 분리 | `DESIGN_DRAFT3.md` §10.1 |
 | `make_b8_cache.mjs` | `batch_check.mjs`의 batch 8(제품과 같은 논문 단위) 벡터를 하네스 캐시(`.work/emb_cache_b8.json`)로 변환 | §10.1 |
-| `bench_browser.mjs` + `bench_browser/` | 브라우저(WASM)에서 제품 `TransformersEmbedder`로 batch 크기별 속도·벡터 측정(헤드리스 Chrome, puppeteer-core는 저장소 밖 로컬 설치). `vite build -c ../experiments/e3-relation/bench_browser/vite.bench.config.js` 후 `PUPPETEER_DIR=/tmp/pptr node bench_browser.mjs` | `DESIGN_DRAFT3.md` §10.2 |
-| `product_browser.mjs` | 제품 `searchTrail`을 헤드리스 Chrome(WASM, 제품 Worker·batch 1)에서 그대로 호출해 A·B를 측정하고 Node 하네스(batch_<크기>.json 벡터)와 상위 5개·hit을 대조. `bench_browser/product_main.ts`가 페이지 쪽 코드 | `DESIGN_DRAFT3.md` §10.3, 결과 `.work/product_results.json` |
+| `bench_browser.mjs` + `bench_browser/` | 브라우저(WASM)에서 제품 `TransformersEmbedder`로 batch 크기별 속도·벡터 측정(헤드리스 Chrome, puppeteer-core는 저장소 밖 로컬 설치). `vite build -c ../experiments/e3-relation/scripts/bench_browser/vite.bench.config.js` 후 `PUPPETEER_DIR=/tmp/pptr node scripts/bench_browser.mjs` | `DESIGN_DRAFT3.md` §10.2 |
+| `product_browser.mjs` | 제품 `searchTrail`을 헤드리스 Chrome(WASM, 제품 Worker·batch 1)에서 그대로 호출해 A·B를 측정하고 Node 하네스(batch_<크기>.json 벡터)와 상위 5개·hit을 대조. `scripts/bench_browser/product_main.ts`가 페이지 쪽 코드 | `DESIGN_DRAFT3.md` §10.3, 결과 `.work/product_results.json` |
 | `answer_inputs.mjs` | 제품 경로 상위 5개(A·B)를 제품 `buildChatPayload`로 `/v1/chat` 요청 본문으로 만든다(LLM 호출 없음). 근거 안 Gold 포함 여부도 계산 | `ANSWER_STAGE_DRAFT.md`, 출력 `.work/answer_inputs.json` |
-| `answer_inputs_check.py` | 위 입력을 서버 `ChatRequest` 스키마로 검증하고 프롬프트 글자 수를 센다 | `python3 answer_inputs_check.py` |
-| `answer_run.py` | 고유 입력(내용 해시 기준 107개)을 서버 어댑터로 3회씩 생성한다. 재개·재시도, `finish_reason`·토큰 기록. 사용자 실행(실제 제공자 필요) | `python3 answer_run.py --reps 3 [--dry-run]`, 출력 `.work/answer_runs.jsonl` |
-| `answer_smoke.py` | 소량(층별 1건, `--long`은 가장 긴 프롬프트)으로 `finish_reason`·인용 형식을 확인한다. 사용자 실행 | `python3 answer_smoke.py --n 5 --long`, 출력 `.work/smoke_out.json` |
-| `test_answer_run.py` | 위 두 스크립트의 가짜 제공자 단위 테스트 9건 | `python3 -m unittest test_answer_run -v` |
+| `answer_inputs_check.py` | 위 입력을 서버 `ChatRequest` 스키마로 검증하고 프롬프트 글자 수를 센다 | `python3 scripts/answer_inputs_check.py` |
+| `answer_run.py` | 고유 입력(내용 해시 기준 107개)을 서버 어댑터로 3회씩 생성한다. 재개·재시도, `finish_reason`·토큰 기록. 사용자 실행(실제 제공자 필요) | `python3 scripts/answer_run.py --reps 3 [--dry-run]`, 출력 `.work/answer_runs.jsonl` |
+| `answer_smoke.py` | 소량(층별 1건, `--long`은 가장 긴 프롬프트)으로 `finish_reason`·인용 형식을 확인한다. 사용자 실행 | `python3 scripts/answer_smoke.py --n 5 --long`, 출력 `.work/smoke_out.json` |
+| `test_answer_run.py` | 위 두 스크립트의 가짜 제공자 단위 테스트 9건 | `cd scripts && python3 -m unittest test_answer_run -v` |
 | `required_points_draft.json` | 문항별 필수 요점 초안(48문항·92개, DRAFT_UNREVIEWED). 사용자 검토 후 고정 | `ANSWER_STAGE_DRAFT.md` §3 |
 | `score_stats.mjs` | 정답 라벨 없이 점수 분포(1위−5위 폭)만 계산. C2의 λ 고정 근거 | `DESIGN_DRAFT3.md` §9 |
 | `c1.mjs` | 조건 C1(키 해석 + 인용 문맥·인용 논문 슬롯)과 C2(이웃 prior λ)를 A·B·B+cur와 함께 측정. 질문은 1개씩 캐시 없이 임베딩하고 A/B/B+cur를 baseline과 자체 대조한다. 파라미터는 `DESIGN_DRAFT3.md` §9에서 사전 고정 | 결과는 §10. 탐색 실험이며 제품 성능 주장이 아님 |
@@ -38,28 +50,28 @@ RQ3(E3)의 평가 도구와 기록이 있는 폴더이자, 다른 실험 폴더(
 
 ```bash
 # 1) 파서 번들 (frontend 의존성 사용)
-cd frontend && npx vite build -c ../experiments/e3-relation/vite.extractor.config.js
+cd frontend && npx vite build -c ../experiments/e3-relation/scripts/vite.extractor.config.js
 # 2) 사용자가 저장한 HTML 폴더를 파싱 (코어 5편, 방해 3편 폴더를 각각)
 #    puppeteer-core는 저장소 의존성이 아니므로 저장소 밖에 따로 설치한다(예: mkdir /tmp/pptr && cd /tmp/pptr && npm i puppeteer-core).
 #    제품 파서가 브라우저 DOM에 의존하므로 실제 Chrome에서 같은 코드를 실행하기 위해 쓴다.
 cd ../experiments/e3-relation
-PUPPETEER_DIR=/tmp/pptr node parse_html.mjs <html 폴더>
+PUPPETEER_DIR=/tmp/pptr node scripts/parse_html.mjs <html 폴더>
 # 3) 기준선 (모델: frontend/public/models/, CPU에서 약 3분)
-node baseline.mjs   # 기본값 questions_draft3.json
+node scripts/baseline.mjs   # 기본값 questions_draft3.json
 # 4) 보조 탐색 O1 (baseline.mjs 뒤에 실행하면 자체 검증이 baseline 결과와 대조한다. 임베딩 캐시를 공유해 수 초)
-node o1.mjs
+node scripts/o1.mjs
 # 5) C1·C2 (질문 벡터를 캐시에 넣지 않으므로 baseline 캐시와 안전하게 공유)
-node c1.mjs
+node scripts/c1.mjs
 # 6) 제품 batch(8) 조건으로 재측정: batch_check로 batch_8.json을 만든 뒤
-node batch_check.mjs --sizes 1,8,16 && node make_b8_cache.mjs
-E3_EMB_CACHE=.work/emb_cache_b8.json node baseline.mjs --out .work/baseline_results_b8.json
-E3_EMB_CACHE=.work/emb_cache_b8.json E3_BASELINE=.work/baseline_results_b8.json node c1.mjs --out .work/c1_results_b8.json
+node scripts/batch_check.mjs --sizes 1,8,16 && node scripts/make_b8_cache.mjs
+E3_EMB_CACHE=.work/emb_cache_b8.json node scripts/baseline.mjs --out .work/baseline_results_b8.json
+E3_EMB_CACHE=.work/emb_cache_b8.json E3_BASELINE=.work/baseline_results_b8.json node scripts/c1.mjs --out .work/c1_results_b8.json
 ```
 ## 제품 경로 측정 (브라우저)
 
 ```bash
-cd frontend && npx vite build -c ../experiments/e3-relation/bench_browser/vite.bench.config.js
-cd ../experiments/e3-relation && PUPPETEER_DIR=/tmp/pptr node product_browser.mjs --node-batch 1   # 약 4분(코어 2개)
+cd frontend && npx vite build -c ../experiments/e3-relation/scripts/bench_browser/vite.bench.config.js
+cd ../experiments/e3-relation && PUPPETEER_DIR=/tmp/pptr node scripts/product_browser.mjs --node-batch 1   # 약 4분(코어 2개)
 ```
 
 `E3_EMB_CACHE`를 주면 passage는 그 캐시에 있는 벡터만 쓰고 없으면 오류로 멈춘다(배치 구성이 순위를 바꾸므로 제품과 같은 batch로 만든 벡터만 쓰기 위함).
