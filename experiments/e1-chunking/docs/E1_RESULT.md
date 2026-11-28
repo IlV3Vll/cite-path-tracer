@@ -81,4 +81,4 @@ S 1/12, F400 0/12, F600 0/12, SH 0/12(배치 1도 같음). 오라클은 12/12이
 
 ## 재현
 
-`cd experiments/e1-chunking` → `python3 scripts/e1_units.py` → `node scripts/e1_embed.mjs [--batch N --out 파일]` → `python3 scripts/e1_score.py [--vectors 파일] [--questions 파일] [--tag 접미사]`. 논문 본문(`.work`와 `../e3-relation/.work/parsed`)은 로컬에만 있다.
+`cd experiments/e1-chunking` → `python3 scripts/e1_units.py` → `node scripts/e1_embed.mjs [--batch N --out 파일]` → `python3 scripts/e1_score.py [--vectors 파일] [--questions 파일] [--tag 접미사]`. 논문 본문(`.work`와 `../common/.work/parsed`)은 로컬에만 있다.

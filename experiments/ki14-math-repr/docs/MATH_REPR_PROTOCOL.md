@@ -20,7 +20,7 @@ multilingual-e5-small q8, Node(transformers.js), 접두 `query: `/`passage: `, �
 
 후보 chunk는 공백 정리 후 50자 이상(제품 D-20과 같음). 순위는 1 + (점수가 엄격히 더 높은 후보 수).
 
-**D1: E3 48문항 (`e3-relation/data/questions_draft3.json`, `track != skip`)**, Gold chunk 기준. `e3-relation/scripts/baseline.mjs`와 같은 규칙: Gold 그룹은 `gold_groups` 우선, 없으면 `gold_rule=all`이면 Gold마다 그룹, 아니면 Gold 전체가 한 그룹. Gold가 없는 문항(S5)은 제외. Trail은 문항의 `trail`이 `D3`뿐이면 D3, 아니면 D0(문항이 허용하는 가장 작은 Trail). 대체 Gold(`gold_alt`)는 쓰지 않는다.
+**D1: E3 48문항 (`common/data/questions_draft3.json`, `track != skip`)**, Gold chunk 기준. `e3-relation/scripts/baseline.mjs`와 같은 규칙: Gold 그룹은 `gold_groups` 우선, 없으면 `gold_rule=all`이면 Gold마다 그룹, 아니면 Gold 전체가 한 그룹. Gold가 없는 문항(S5)은 제외. Trail은 문항의 `trail`이 `D3`뿐이면 D3, 아니면 D0(문항이 허용하는 가장 작은 Trail). 대체 Gold(`gold_alt`)는 쓰지 않는다.
 - 후보 풀: **B**(Trail 전체 flat, 제품과 같은 방식) = 주, **A**(현재 논문만) = 보조.
 - 문항 값 = 그룹마다 "그룹 안 최고 순위"의 log2를 평균한 값(작을수록 좋음). 보조 지표: 상위 5 안에 모든 그룹이 든 문항 수(`e3-relation/scripts/baseline.mjs`의 hit).
 

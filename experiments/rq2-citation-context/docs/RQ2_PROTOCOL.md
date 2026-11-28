@@ -67,13 +67,13 @@ RQ2: 현재 논문의 인용 문장에 인용 대상 논문의 정보를 더하�
 ## 6. 실행 순서 (사용자 실행: 이 환경에서는 실제 제공자를 호출할 수 없다)
 
 ```
-cd experiments/rq2-citation-context   # answer_run.py(../e3-relation/scripts)와 .work/(../e3-relation/.work)는 e3-relation에 있다
+cd experiments/rq2-citation-context   # answer_run.py는 ../common/scripts, 파싱 결과(.work/parsed)는 ../common/.work에 있다
 # (이 환경에서 이미 실행됨) node scripts/rq2_c_retrieval.mjs --mode ctx / orig / qctx, python3 scripts/rq2_c_context.py, node scripts/rq2_inputs.mjs, python3 scripts/rq2_prepare.py p0
 # 입력 파일 sha 앞 12자: rq2/p0/answer_inputs.json = 15667ae4d1be, rq2_inputs.json = 988aef99218a (같지 않으면 실행하지 말고 알려 주기)
-E3_WORK=.work/rq2/p0 python3 ../e3-relation/scripts/answer_run.py --variant p0 --reps 3        # 177회 생성
+ANSWER_WORK=rq2-citation-context/.work/rq2/p0 python3 ../common/scripts/answer_run.py --variant p0 --reps 3        # 177회 생성
 ```
 
-이후 채점(P·U·X·과잉 거절은 기존 지시문 sha `6d9189e76d92`, CC는 동결 지시문 sha `5d0322715522`)은 `E3_WORK=.work/rq2/p0 python3 scripts/rq2_judge.py packets`로 묶음을 만들어 진행한다(§4). **생성은 2026-11-21 사용자가 실행했다: 177/177 성공, 전부 `finish_reason=stop`, 오류 0, 입력 sha `15667ae4d1be`·프롬프트 sha `dd5c2f046a5d` 일치, 답변 파일 sha 앞 12자 `51c3ce63d59e`, 입력 약 22.1만·출력 약 8.1만 토큰, 응답 시간 중앙값 4.8초·최대 10.9초, 인용 없는 답변 0건.**
+이후 채점(P·U·X·과잉 거절은 기존 지시문 sha `6d9189e76d92`, CC는 동결 지시문 sha `5d0322715522`)은 `ANSWER_WORK=rq2-citation-context/.work/rq2/p0 python3 scripts/rq2_judge.py packets`로 묶음을 만들어 진행한다(§4). **생성은 2026-11-21 사용자가 실행했다: 177/177 성공, 전부 `finish_reason=stop`, 오류 0, 입력 sha `15667ae4d1be`·프롬프트 sha `dd5c2f046a5d` 일치, 답변 파일 sha 앞 12자 `51c3ce63d59e`, 입력 약 22.1만·출력 약 8.1만 토큰, 응답 시간 중앙값 4.8초·최대 10.9초, 인용 없는 답변 0건.**
 
 ## 7. 알려진 한계 (결과를 해석할 때 함께 적는다)
 

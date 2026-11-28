@@ -17,7 +17,7 @@
 | `frontend/` | Chrome 확장(Manifest V3, Svelte 5 + Vite/CRXJS, TypeScript). arXiv HTML 파싱, 로컬 캐시(IndexedDB), 브라우저 안 임베딩·검색, 사이드패널 대화 UI |
 | `server/` | 생성 서버(FastAPI). 질문과 검색된 근거 chunk를 받아 LLM 답변을 SSE로 스트리밍. 검색 계획 단계(`/v1/plan`) 포함 |
 | `docs/` | 프로젝트 개요·제품 정의·구조·연구/평가 계획·기술 결정(`00`~`04`) |
-| `experiments/` | 평가 스크립트와 결과 기록(`e1-chunking/`, `e3-relation/`, `rq2-citation-context/`, `ki35-attribution/`, `ki14-math-repr/`, `query-routing/`; 색인은 `experiments/README.md`). 논문 본문은 포함하지 않는다 |
+| `experiments/` | 평가 스크립트와 결과 기록(`e1-chunking/`, `e3-relation/`, `rq2-citation-context/`, `ki35-attribution/`, `ki14-math-repr/`, `query-routing/`, 공용 도구·데이터 `common/`; 색인은 `experiments/README.md`). 논문 본문은 포함하지 않는다 |
 
 동작 개요: 확장이 arXiv HTML(`arxiv.org/html/…`) 논문을 파싱해 문단·인용·참고문헌을 로컬에 저장하고, chunk를 브라우저에서 임베딩한다. 사용자가 질문하면 Trail에 있는 논문들에서 Dense 검색으로 상위 chunk를 고르고, 그 chunk와 서지정보만 서버로 보내 답변을 받는다.
 

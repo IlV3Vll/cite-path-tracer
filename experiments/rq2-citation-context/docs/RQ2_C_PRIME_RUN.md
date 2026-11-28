@@ -8,7 +8,7 @@
 
 ## 실행 (PowerShell 예)
 ```powershell
-cd experiments\e3-relation   # .work\ 데이터가 있는 폴더에서 실행한다(스크립트는 다른 폴더의 scripts\에 있다)
+cd experiments\rq2-citation-context   # 결과는 이 폴더의 .work\에 쓴다(스크립트는 ..\query-routing\scripts\에 있다)
 $env:LLM_API_KEY="..."            # 출력·저장하지 않는다
 $env:LLM_MODEL="gpt-6-luna"
 $env:LLM_BASE_URL="https://api.openai.com/v1"

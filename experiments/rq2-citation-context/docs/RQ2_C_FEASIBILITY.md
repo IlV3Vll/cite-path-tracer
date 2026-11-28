@@ -1,6 +1,6 @@
 # RQ2 C 계열 실현 가능성 분석 결과 (2026-11-22, 탐색·사후, LLM 호출 없음)
 
-생성: `E3_WORK=.work/rq2/p0 python3 scripts/rq2_c_feasibility.py` (입력은 저장된 순위 파일과 채점 결과뿐이다. 단위 테스트 없음, 실제 데이터로 실행해 출력만 확인).
+생성: `ANSWER_WORK=rq2-citation-context/.work/rq2/p0 python3 scripts/rq2_c_feasibility.py` (입력은 저장된 순위 파일과 채점 결과뿐이다. 단위 테스트 없음, 실제 데이터로 실행해 출력만 확인).
 
 ## 읽는 법과 한계 (먼저)
 

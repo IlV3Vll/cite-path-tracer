@@ -233,7 +233,7 @@ batch 16 대비 달라진 칸: S1 D0의 B 3→4·C2 3→4, S2b의 B+cur 2→3, S
 
 ### 10.2 브라우저(WASM)에서의 batch 크기별 속도와 벡터 (2026-11-20, `bench_browser.mjs`)
 
-**조건.** 제품과 같은 `TransformersEmbedder`(q8, wasm)를 module Web Worker에서 실행했다(`bench_browser/bench_worker.ts`는 제품 `embedWorker.ts`와 같은 처리에 진단 메시지만 더한 것). 헤드리스 Chrome, COOP/COEP 헤더를 단 로컬 서버(`crossOriginIsolated=true`), **CPU 코어 2개**(`hardwareConcurrency=2`). 대상은 SC+ZSR의 chunk 188개(50자 이상, 논문 단위·문단 순서, 제품과 같은 방식), 모델 로드 2.3초. 하네스 보정: 모델 경로를 http(s) URL이 아닌 루트 상대 경로로 주었다. Transformers.js 4.3.2는 `localModelPath`가 http(s) URL이면 파일 존재 확인을 건너뛰어 토크나이저를 불러오지 않는다(확장의 `chrome-extension://` URL에서는 확인되며, 계산에는 영향이 없다).
+**조건.** 제품과 같은 `TransformersEmbedder`(q8, wasm)를 module Web Worker에서 실행했다(`common/scripts/bench_browser/bench_worker.ts`는 제품 `embedWorker.ts`와 같은 처리에 진단 메시지만 더한 것). 헤드리스 Chrome, COOP/COEP 헤더를 단 로컬 서버(`crossOriginIsolated=true`), **CPU 코어 2개**(`hardwareConcurrency=2`). 대상은 SC+ZSR의 chunk 188개(50자 이상, 논문 단위·문단 순서, 제품과 같은 방식), 모델 로드 2.3초. 하네스 보정: 모델 경로를 http(s) URL이 아닌 루트 상대 경로로 주었다. Transformers.js 4.3.2는 `localModelPath`가 http(s) URL이면 파일 존재 확인을 건너뛰어 토크나이저를 불러오지 않는다(확장의 `chrome-extension://` URL에서는 확인되며, 계산에는 영향이 없다).
 
 | batch | 전체(초) | chunk당(ms) |
 |---|---|---|
