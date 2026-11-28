@@ -11,8 +11,8 @@
 | `README.md` | 그 실험의 입구 | 있음 |
 | `docs/` | 프로토콜(`*_PROTOCOL.md`), 결과(`*_RESULT.md`), 설계·진단 문서 | 있음 |
 | `scripts/` | 실행 스크립트(`.py`, `.mjs`), 브라우저 하네스, vite 설정, 단위 테스트 | 있음 |
-| `data/` | 문항·Gold·요점·코퍼스·계획 등 사람이 만든 입력(본문 없음) | 있음 |
-| `results/` | 문항 ID와 점수만 담은 집계 결과(CSV, 요약) | 있음 |
+| `data/` | 문항·Gold·요점·코퍼스·계획기 입력 등 사람이 만든 입력과 사전 고정한 규칙의 출력(본문 없음) | 있음 |
+| `results/` | 측정·생성 결과 중 저장소에 올리는 것(점수 CSV, 요약, LLM 계획 출력). 본문 없음 | 있음 |
 | `.work/` | 논문 본문, 원본 LLM 응답, 임베딩 캐시 등 재생성 가능한 중간 산출물 | 없음(gitignore) |
 
 `rq2-citation-context/`, `ki35-attribution/`, `ki14-math-repr/`의 스크립트는 `../e3-relation/scripts/`(답변 생성·채점 도구)와 `../e3-relation/.work/`, `../e3-relation/data/corpus.json`을 사용한다. `query-routing/`은 내려받은 Qasper 데이터와 결과를 실험 폴더 바로 아래에 쓴다(§2.2). 이 README와 각 실험 README·문서에서 파일명만 적은 곳은 위 하위 폴더 안의 이름이다.
@@ -48,7 +48,7 @@
 | 구분 | 파일 |
 |---|---|
 | 문항·Gold·요점 | `e3-relation/data/questions_draft3.json`(48문항), `required_points_draft.json`, `rq2-citation-context/data/rq2_questions.json`(12문항), `e3-relation/data/corpus.json`(코퍼스 8편 식별자), `e1-chunking/data/e1_manifest_draft3.json`, `query-routing/data/queries_ai_draft.jsonl`(AI 초안, 미검수) |
-| 집계 결과(본문 없음) | `e1-chunking/results/e1_results_per_question*.csv`, `ki14-math-repr/results/math_repr_per_question.csv`, `math_repr_summary.txt`, `rq2-citation-context/data/rq2_planner_plans.jsonl`(+`.meta.json`), `rq2_c_subqueries.json` |
+| 집계 결과(본문 없음) | `e1-chunking/results/e1_results_per_question*.csv`, `ki14-math-repr/results/math_repr_per_question.csv`, `math_repr_summary.txt`, `rq2-citation-context/results/rq2_planner_plans.jsonl`(+`.meta.json`, LLM 계획 출력), `rq2-citation-context/data/rq2_c_subqueries.json`(사전 고정한 규칙의 출력) |
 | 문서 | 각 폴더 `docs/`의 `*_PROTOCOL.md`, `*_RESULT.md`, `DESIGN_*`, `ANSWER_STAGE_DRAFT.md`, `KI*.md`, `RQ2_*.md`, 각 폴더의 `README.md` |
 
 ### 2.2 저장소에 없는 것과 출처
