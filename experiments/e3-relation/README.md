@@ -37,6 +37,8 @@ RQ3(E3)의 평가 도구와 기록이 있는 폴더다. 기준선·C1·C2 측정
 | `../common/scripts/answer_smoke.py` | 소량(층별 1건, `--long`은 가장 긴 프롬프트)으로 `finish_reason`·인용 형식을 확인한다. 사용자 실행 | `python3 ../common/scripts/answer_smoke.py --n 5 --long`, 출력 `.work/smoke_out.json` |
 | `../common/scripts/test_answer_run.py` | 위 두 스크립트의 가짜 제공자 단위 테스트 9건 | `cd ../common/scripts && python3 -m unittest test_answer_run -v` |
 | `../common/data/required_points_draft.json` | 문항별 필수 요점 초안(48문항·92개, DRAFT_UNREVIEWED). 사용자 검토 후 고정 | `ANSWER_STAGE_DRAFT.md` §3 |
+| `c1_diag.py` | C1 진단: Gold가 논문 안에서 몇 위인지, 오라클 논문 라우팅의 상한(LLM 호출 없음) | `DESIGN_DRAFT3.md` §10 |
+| `export_results.py` | 답변 단계 점수만 본문 없이 `results/` CSV로 내보낸다 | `results/MANIFEST.md` |
 | `score_stats.mjs` | 정답 라벨 없이 점수 분포(1위−5위 폭)만 계산. C2의 λ 고정 근거 | `DESIGN_DRAFT3.md` §9 |
 | `c1.mjs` | 조건 C1(키 해석 + 인용 문맥·인용 논문 슬롯)과 C2(이웃 prior λ)를 A·B·B+cur와 함께 측정. 질문은 1개씩 캐시 없이 임베딩하고 A/B/B+cur를 baseline과 자체 대조한다. 파라미터는 `DESIGN_DRAFT3.md` §9에서 사전 고정 | 결과는 §10. 탐색 실험이며 제품 성능 주장이 아님 |
 | `../common/data/questions_draft3.json` | 질문 48개(S1–S5), Gold chunk 후보(S4는 `gold_groups`), 대체 Gold 칸, 영어 문항 칸, 인용 연결 태그, 검토 기록. 사용자 검토 반영본 | 48문항 모두 사용자 승인(수정 6문항은 2026-11-20 재검토 승인). chunk 본문 대조 여부는 미확인 |
@@ -75,6 +77,13 @@ cd ../experiments/e3-relation && PUPPETEER_DIR=/tmp/pptr node scripts/product_br
 ```
 
 `E3_EMB_CACHE`를 주면 passage는 그 캐시에 있는 벡터만 쓰고 없으면 오류로 멈춘다(배치 구성이 순위를 바꾸므로 제품과 같은 batch로 만든 벡터만 쓰기 위함).
+
+## 입력·출력
+
+- 입력(로컬 전용): `../common/.work/parsed/`(파싱 결과), `../common/data/`(코퍼스·문항·필수 요점). 저장소만으로는 실행되지 않는다.
+- 출력(`.work/`, gitignore): 기준선·C1·O1 결과(`*_results*.json`), 임베딩 캐시, 답변 입력(`answer_inputs.json`)·원본 응답(`answer_runs.jsonl`)·채점 묶음(`judge/`).
+- 저장소에 있는 결과: `results/`(점수 CSV 2개, `export_results.py`로 생성, `MANIFEST.md`에 생성 스크립트·입력 sha). 요약은 `docs/RQ3_RESULT.md`, 원문은 `docs/DESIGN_DRAFT3.md` §10과 `docs/ANSWER_STAGE_DRAFT.md` §12.
+- 답변 생성·채점은 `../common/scripts/answer_run.py`, `answer_judge.py`, `answer_score.py`(`ANSWER_WORK` 기본값이 이 폴더의 `.work/`).
 
 ## 기준선 결과 (2026-11-20)
 

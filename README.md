@@ -19,6 +19,17 @@
 | `docs/` | 프로젝트 개요·제품 정의·구조·연구/평가 계획·기술 결정(`00`~`04`) |
 | `experiments/` | 평가 스크립트와 결과 기록(`e1-chunking/`, `e3-relation/`, `rq2-citation-context/`, `ki35-attribution/`, `ki14-math-repr/`, `query-routing/`, 공용 도구·데이터 `common/`; 색인은 `experiments/README.md`). 논문 본문은 포함하지 않는다 |
 
+**README 기준.** README는 아래 폴더에만 둔다. 한 가지 종류의 파일만 담는 폴더(`docs/`, `scripts/`, `data/`, `results/`, `tests/`, `src/` 등)에는 두지 않고, 상위 README의 폴더 표가 설명한다(`results/`는 `MANIFEST.md`가 생성 스크립트와 입력 sha를 적는다).
+
+| README가 있는 곳 | 기준 |
+|---|---|
+| 저장소 루트 | 프로젝트 입구 |
+| `frontend/`, `server/` | 따로 설치·빌드·실행하는 최상위 단위 |
+| `server/hosting/` | 본 코드와 별개의 배포 절차가 있는 하위 폴더 |
+| `experiments/`와 그 아래 모든 폴더(`common/` 포함) | `experiments/README.md`가 색인, 각 폴더가 입구(폴더 규약 §0) |
+
+README는 폴더가 무엇인지, 어디서 어떻게 실행하는지, 입력과 출력이 어디에 있는지를 적는다. 수치와 해석은 결과 문서에 두고 README에 옮기지 않는다.
+
 동작 개요: 확장이 arXiv HTML(`arxiv.org/html/…`) 논문을 파싱해 문단·인용·참고문헌을 로컬에 저장하고, chunk를 브라우저에서 임베딩한다. 사용자가 질문하면 Trail에 있는 논문들에서 Dense 검색으로 상위 chunk를 고르고, 그 chunk와 서지정보만 서버로 보내 답변을 받는다.
 
 ## 현재 상태

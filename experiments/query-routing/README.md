@@ -5,7 +5,15 @@
 
 > **읽는 법.** 아래 표의 "상태" 열과 계획기 절의 "실제 모델로는 한 번도 실행하지 않았다"는 문장은 초기 기록이다. 이후 Qasper 실측과 `gpt-6-luna`로 한 계획기 평가가 있었고(`docs/05_IMPLEMENTATION_STATUS.md` §6, KI-26, `../rq2-citation-context/docs/RQ2_C2_RESULT.md`), 이 표는 그에 맞춰 갱신하지 않았다. 결과 파일(`results_*.json`, `qasper_*.jsonl`, `cache_qasper/`)은 **이 폴더 바로 아래**에 생성되고 커밋하지 않는다(`.gitignore`). 다른 실험 폴더가 쓰는 `.work/`와 다르다(`../README.md` §2.2).
 
-> **폴더 구성.** 스크립트·테스트는 `scripts/`, 입력 데이터(`queries_ai_draft.jsonl`)는 `data/`에 있다. 명령은 이 폴더(`experiments/query-routing`)에서 실행하며, 내려받은 Qasper 데이터와 결과(`qasper_*.jsonl`, `results_*.json`, `cache_qasper/`)는 이 폴더 바로 아래에 생긴다(gitignore). 아래 표의 파일명은 각각 그 하위 폴더 안의 이름이다.
+## 폴더 구성
+
+| 위치 | 내용 | 저장소 |
+|---|---|---|
+| `scripts/` | 스크립트와 단위 테스트(`*.test.mjs`, `test_*.py`) | 있음 |
+| `data/` | 입력 데이터(`queries_ai_draft.jsonl`) | 있음 |
+| 이 폴더 바로 아래 | 내려받은 Qasper 데이터와 결과(`qasper_*.jsonl`, `results_*.json`, `cache_qasper/`) | 없음(gitignore) |
+
+다른 실험 폴더와 달리 `docs/`, `results/`, `.work/`가 없다(스크립트가 경로를 코드에서 정한다. `../README.md` §2.2). 명령은 이 폴더(`experiments/query-routing`)에서 실행한다. 아래 표의 파일명은 `scripts/`(질문 데이터는 `data/`) 안의 이름이다.
 
 ## 구성
 

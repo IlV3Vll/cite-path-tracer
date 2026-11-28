@@ -1,7 +1,7 @@
 {
  "version": "e1-rq1-draft-3a",
  "status": "초안 3: 사용자 검토 대기(확정 아님). 본 문항 28개, RQ2 보강 후보 2(12문항) / 3a: E1-ZSR-5 캡션 키 span 추가(측정 후 수정, 결과 불변)",
- "note": "논문 본문 발췌(gold text, key_spans)는 저장소 정책(논문 본문은 저장소에 두지 않는다)에 따라 올리지 않는다. 전체 파일은 로컬(.work_e1/)에서 관리한다.",
+ "note": "논문 본문 발췌(gold text, key_spans)는 저장소 정책(논문 본문은 저장소에 두지 않는다)에 따라 올리지 않는다. 전체 파일은 로컬(experiments/e1-chunking/.work/)에서 관리한다.",
  "corpus": [
   "CoT 2201.11903",
   "ZSR 2205.11916",

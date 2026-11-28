@@ -15,6 +15,8 @@
 | `results/` | 측정·생성 결과 중 저장소에 올리는 것(점수 CSV, 요약, LLM 계획 출력). 본문 없음 | 있음 |
 | `.work/` | 논문 본문, 원본 LLM 응답, 임베딩 캐시 등 재생성 가능한 중간 산출물 | 없음(gitignore) |
 
+각 실험·공용 폴더의 README는 같은 순서로 쓴다: 한 줄 목적과 성격(탐색 평가, 제품 성능 주장 아님) → 폴더 구성 → 구성(파일 표) → 실행(어느 폴더에서 어떤 명령) → 입력·출력(저장소 밖 입력, 로컬 산출물, 저장소에 올리는 결과). 수치와 해석은 `docs/`의 결과 문서에 둔다. `docs/`, `scripts/`, `data/`, `results/` 안에는 README를 두지 않는다(`results/`는 `MANIFEST.md`). 저장소 전체의 README 기준은 루트 `README.md` "구성".
+
 `common/`은 여러 실험이 함께 쓰는 도구·데이터(답변 생성·채점 모듈, 파서와 브라우저 하네스, 코퍼스·문항 세트, 파싱 결과)를 두며 구조는 같다(`common/README.md`). `rq2-citation-context/`, `ki35-attribution/`, `ki14-math-repr/`, `e3-relation/`의 스크립트는 `../common/`을 사용한다. `query-routing/`은 내려받은 Qasper 데이터와 결과를 실험 폴더 바로 아래에 쓴다(§2.2). 이 README와 각 실험 README·문서에서 파일명만 적은 곳은 위 하위 폴더 안의 이름이다.
 
 ## 1. 논문 절, 연구 질문, 폴더 대응
