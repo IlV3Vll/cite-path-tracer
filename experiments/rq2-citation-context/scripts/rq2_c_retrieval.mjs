@@ -1,7 +1,7 @@
 /**
  * RQ2 조건 C의 검색: 인용 대상 논문 안에서 질문 원문으로 제품 searchTrail(브라우저 WASM, 제품 Worker·batch 1)을 호출해
  * 상위 k개를 얻고, 인용 대상 Gold chunk가 들어왔는지 기록한다. LLM 호출 없음.
- *   cd frontend && npx vite build -c ../experiments/common/scripts/bench_browser/vite.bench.config.js   (.work/bench_dist가 없을 때)
+ *   cd extension && npx vite build -c ../experiments/common/scripts/bench_browser/vite.bench.config.js   (.work/bench_dist가 없을 때)
  *   PUPPETEER_DIR=/tmp/pptr node scripts/rq2_c_retrieval.mjs [--k 5]
  *   --mode plan --plans <eval_planner.py plans 출력 jsonl> [--last-only]: 계획기 계획을 제품 searchTrailByPlan으로 적용(인용 대상 논문 한 편 범위, C' 후보 2의 실제 분해)
  * 질의(--mode): orig=질문 원문(기본), ctx=인용 맥락 문장, qctx=질문+맥락, tctx=인용 대상 제목+맥락(C'' Q, RQ2_C2_PROTOCOL.md), hind=요점 중 태그 b 텍스트(사후 정보 상한, 실현 불가). 출력은 orig만 .work/rq2_c_results.json, 나머지는 _ctx/_qctx 접미사.
@@ -46,7 +46,7 @@ if (MODE === "plan") {
 const planJson = JSON.stringify({ papers: Object.keys(papers), items, k: K });
 
 const dist = common(".work/bench_dist");
-const models = here("../../frontend/public/models");
+const models = here("../../extension/public/models");
 const mime = { ".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".wasm": "application/wasm", ".json": "application/json" };
 const server = http.createServer((req, res) => {
   const url = decodeURIComponent(new URL(req.url, "http://x").pathname);

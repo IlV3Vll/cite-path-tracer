@@ -1,6 +1,6 @@
 """KI-35 측정 입력: E3 답변 입력 중 근거가 둘 이상의 논문에서 온 것만 골라 paperId를 제품과 같은 arXiv ID로 바꾼다.
 
-왜: E3 답변 입력의 paperId는 약어(`ZSR`, `SC` 등)이지만 제품의 paperId는 canonical arXiv ID(`2205.11916`)다(frontend/src/lib/ids/arxivId.ts).
+왜: E3 답변 입력의 paperId는 약어(`ZSR`, `SC` 등)이지만 제품의 paperId는 canonical arXiv ID(`2205.11916`)다(extension/src/lib/ids/arxivId.ts).
 약어는 질문 속 논문 이름과 짝짓기 쉬워 오귀속을 과소평가했을 수 있다(타당성 위협). 이 스크립트는 같은 근거·같은 질문에서 라벨만 바꾼다.
 선택 규칙(결과를 보기 전에 고정): 근거의 paperId 종류가 2개 이상인 입력. 단일 논문 입력(A 조건 전부 등)은 논문 혼동이 구조적으로 불가능해 제외한다.
 

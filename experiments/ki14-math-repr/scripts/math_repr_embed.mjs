@@ -5,12 +5,12 @@
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { pipeline, env } from "../../../frontend/node_modules/@huggingface/transformers/src/transformers.js";
+import { pipeline, env } from "../../../extension/node_modules/@huggingface/transformers/src/transformers.js";
 
 const here = (p) => fileURLToPath(new URL("../" + p, import.meta.url)); // 실험 폴더 기준(scripts/의 상위)
 const common = (p) => fileURLToPath(new URL(`../../common/${p}`, import.meta.url)); // 공용 데이터(코퍼스, 질문, 파싱 결과)
 env.allowRemoteModels = false;
-env.localModelPath = here("../../frontend/public/models/");
+env.localModelPath = here("../../extension/public/models/");
 const extractor = await pipeline("feature-extraction", "Xenova/multilingual-e5-small", { dtype: "q8", device: "cpu" });
 const argv = process.argv.slice(2);
 const opt = (n, d) => { const i = argv.indexOf(`--${n}`); return i >= 0 ? argv[i + 1] : d; };

@@ -51,14 +51,14 @@ RQ3(E3)의 평가 도구와 기록이 있는 폴더다. 기준선·C1·C2 측정
 ## 실행
 
 ```bash
-# 1) 파서 번들 (frontend 의존성 사용)
-cd frontend && npx vite build -c ../experiments/common/scripts/vite.extractor.config.js
+# 1) 파서 번들 (extension 의존성 사용)
+cd extension && npx vite build -c ../experiments/common/scripts/vite.extractor.config.js
 # 2) 사용자가 저장한 HTML 폴더를 파싱 (코어 5편, 방해 3편 폴더를 각각)
 #    puppeteer-core는 저장소 의존성이 아니므로 저장소 밖에 따로 설치한다(예: mkdir /tmp/pptr && cd /tmp/pptr && npm i puppeteer-core).
 #    제품 파서가 브라우저 DOM에 의존하므로 실제 Chrome에서 같은 코드를 실행하기 위해 쓴다.
 cd ../experiments/e3-relation
 PUPPETEER_DIR=/tmp/pptr node ../common/scripts/parse_html.mjs <html 폴더>
-# 3) 기준선 (모델: frontend/public/models/, CPU에서 약 3분)
+# 3) 기준선 (모델: extension/public/models/, CPU에서 약 3분)
 node scripts/baseline.mjs   # 기본값 ../common/data/questions_draft3.json
 # 4) 보조 탐색 O1 (baseline.mjs 뒤에 실행하면 자체 검증이 baseline 결과와 대조한다. 임베딩 캐시를 공유해 수 초)
 node scripts/o1.mjs
@@ -72,7 +72,7 @@ E3_EMB_CACHE=.work/emb_cache_b8.json E3_BASELINE=.work/baseline_results_b8.json 
 ## 제품 경로 측정 (브라우저)
 
 ```bash
-cd frontend && npx vite build -c ../experiments/common/scripts/bench_browser/vite.bench.config.js
+cd extension && npx vite build -c ../experiments/common/scripts/bench_browser/vite.bench.config.js
 cd ../experiments/e3-relation && PUPPETEER_DIR=/tmp/pptr node scripts/product_browser.mjs --node-batch 1   # 약 4분(코어 2개)
 ```
 

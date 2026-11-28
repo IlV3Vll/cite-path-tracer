@@ -34,7 +34,7 @@ pip install datasets
 python scripts/export_qasper.py --split validation --papers 50 --out qasper_validation_50.jsonl
 #   마지막 줄의 "evidence matched/total" 일치율을 먼저 확인한다.
 
-# 2) 모델이 frontend/public/models/ 에 있는 환경
+# 2) 모델이 extension/public/models/ 에 있는 환경
 node scripts/run_adaptive_k.mjs qasper_validation_50.jsonl --gold first
 node scripts/run_adaptive_k.mjs qasper_validation_50.jsonl --gold union
 node scripts/run_router_prototypes.mjs data/queries_ai_draft.jsonl

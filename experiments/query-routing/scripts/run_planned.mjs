@@ -5,9 +5,9 @@
  *        [--k-table "1:5,2:5,3:3,4:2"] [--fixed-k 3,5,7,10] [--joint-k 6,10]
  *
  * plans_eval.jsonl은 `eval_planner.py plans`의 출력이다. 이 스크립트는 LLM을 호출하지 않는다(검색만 한다).
- * 임베딩은 제품과 같은 multilingual-e5-small q8이며 frontend/public/models/ 에 모델이 필요하다.
+ * 임베딩은 제품과 같은 multilingual-e5-small q8이며 extension/public/models/ 에 모델이 필요하다.
  *
- * 클라이언트와 같은 코드를 쓴다: 계획 검증(parsePlan)과 순위 교대 병합(mergeByRank)은 frontend/src/lib/chat/queryPlan.ts를 직접 불러온다.
+ * 클라이언트와 같은 코드를 쓴다: 계획 검증(parsePlan)과 순위 교대 병합(mergeByRank)은 extension/src/lib/chat/queryPlan.ts를 직접 불러온다.
  * 계획을 얻지 못한 질문(error, 해석 불가)은 클라이언트처럼 질문 그대로 top-5로 대체한다.
  * no_retrieval로 판단한 질문은 근거 0건(recall 0)으로 센다. Qasper 질문은 모두 논문 근거가 필요한 정보 탐색형이라 이 판단은 오류에 해당한다.
  * scope가 global인 질의에는 논문 초록을 근거 1건으로 앞에 붙인다(제품과 같은 동작. Qasper 정답 chunk가 아니므로 슬롯만 쓴다).
@@ -17,8 +17,8 @@
  */
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import { createHash } from "node:crypto";
-import { pipeline, env } from "../../../frontend/node_modules/@huggingface/transformers/src/transformers.js";
-import { mergeByRank, parsePlan } from "../../../frontend/src/lib/chat/queryPlan.ts";
+import { pipeline, env } from "../../../extension/node_modules/@huggingface/transformers/src/transformers.js";
+import { mergeByRank, parsePlan } from "../../../extension/src/lib/chat/queryPlan.ts";
 import { keptChunks, pairQuestions, passageText, questionsWithGold, textKey } from "./qasper_eval_common.mjs";
 import { fileURLToPath } from "node:url";
 
@@ -40,7 +40,7 @@ const kTable = opt("k-table") ? Object.fromEntries(opt("k-table").split(",").map
 mkdirSync(cacheDir, { recursive: true });
 
 env.allowRemoteModels = false;
-env.localModelPath = fileURLToPath(new URL("../../../frontend/public/models/", import.meta.url));
+env.localModelPath = fileURLToPath(new URL("../../../extension/public/models/", import.meta.url));
 const extractor = await pipeline("feature-extraction", "Xenova/multilingual-e5-small", { dtype: "q8", device: "cpu" });
 async function embed(texts, batch = 16) {
   const out = [];

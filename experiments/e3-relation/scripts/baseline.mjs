@@ -15,7 +15,7 @@
 import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { pipeline, env } from "../../../frontend/node_modules/@huggingface/transformers/src/transformers.js";
+import { pipeline, env } from "../../../extension/node_modules/@huggingface/transformers/src/transformers.js";
 
 const here = (p) => fileURLToPath(new URL("../" + p, import.meta.url)); // 실험 폴더 기준(scripts/의 상위)
 const common = (p) => fileURLToPath(new URL(`../../common/${p}`, import.meta.url)); // 공용 데이터(코퍼스, 질문, 파싱 결과)
@@ -37,7 +37,7 @@ if (missing.length) { console.error("파싱 결과가 없는 논문:", missing.j
 
 // ----- 임베딩(텍스트 해시 캐시)
 env.allowRemoteModels = false;
-env.localModelPath = fileURLToPath(new URL("../../../frontend/public/models/", import.meta.url));
+env.localModelPath = fileURLToPath(new URL("../../../extension/public/models/", import.meta.url));
 const extractor = await pipeline("feature-extraction", "Xenova/multilingual-e5-small", { dtype: "q8", device: "cpu" });
 const cachePath = here(process.env.E3_EMB_CACHE ?? ".work/emb_cache.json");
 const PRODUCT_BATCH = !!process.env.E3_EMB_CACHE; // 제품 batch(8, 논문 단위)로 미리 만든 캐시만 쓴다. 없는 passage는 새로 계산하지 않고 오류로 멈춘다.

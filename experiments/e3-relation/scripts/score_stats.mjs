@@ -7,7 +7,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { pipeline, env } from "../../../frontend/node_modules/@huggingface/transformers/src/transformers.js";
+import { pipeline, env } from "../../../extension/node_modules/@huggingface/transformers/src/transformers.js";
 const here = (p) => fileURLToPath(new URL("../" + p, import.meta.url)); // 실험 폴더 기준(scripts/의 상위)
 const common = (p) => fileURLToPath(new URL(`../../common/${p}`, import.meta.url)); // 공용 데이터(코퍼스, 질문, 파싱 결과)
 const args = process.argv.slice(2);
@@ -15,7 +15,7 @@ const qFile = args.includes("--questions") ? args[args.indexOf("--questions") + 
 const cache = JSON.parse(readFileSync(here(".work/emb_cache.json"), "utf8"));
 const h = (s) => createHash("sha1").update(s).digest("hex");
 env.allowRemoteModels = false;
-env.localModelPath = fileURLToPath(new URL("../../../frontend/public/models/", import.meta.url));
+env.localModelPath = fileURLToPath(new URL("../../../extension/public/models/", import.meta.url));
 const extractor = await pipeline("feature-extraction", "Xenova/multilingual-e5-small", { dtype: "q8", device: "cpu" });
 const embedQ = async (t) => (await extractor(["query: " + t], { pooling: "mean", normalize: true })).tolist()[0];
 const dot = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s; };

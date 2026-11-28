@@ -1,4 +1,4 @@
-<!-- frontend/src/lib/chat/components/InputArea.svelte -->
+<!-- extension/src/lib/chat/components/InputArea.svelte -->
 <script>
   /**
    * @type {{

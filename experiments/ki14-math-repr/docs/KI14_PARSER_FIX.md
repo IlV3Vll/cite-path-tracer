@@ -40,7 +40,7 @@ chunk 수·chunkId·referenceIds·인용 수·`refKey`·`chunkId`·섹션은 전
 ## 재현
 
 ```
-cd frontend && npx vite build -c ../experiments/common/scripts/vite.extractor.config.js
+cd extension && npx vite build -c ../experiments/common/scripts/vite.extractor.config.js
 PUPPETEER_DIR=<puppeteer-core 위치> node experiments/common/scripts/parse_html.mjs <HTML 폴더> experiments/common/.work/parsed_ki14fix
 ```
 저장 HTML은 저장소에 없다(논문별 라이선스). 수정 전 추출기는 수정 전 커밋(f6a9fa5 이전)에서 같은 명령으로 빌드한다.

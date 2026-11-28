@@ -412,7 +412,7 @@ function createTrailChatStore(): TrailChatStore {
         if (failed) {
           failed.content =
             `로컬 검색에 실패했습니다: ${searchError?.message || searchError}\n` +
-            '모델 파일이 없다면 frontend에서 `npm run model:install -- <원본 디렉터리>` 실행 후 다시 빌드하세요.';
+            '모델 파일이 없다면 extension/ 폴더에서 `npm run model:install -- <원본 디렉터리>` 실행 후 다시 빌드하세요.';
         }
         return;
       }

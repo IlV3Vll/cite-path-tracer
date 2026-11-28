@@ -44,7 +44,7 @@ from prompt_variants import VARIANTS, prompt_sha  # noqa: E402
 WORK = HERE.parent / os.environ.get("ANSWER_WORK", "e3-relation/.work")
 INPUTS = WORK / "answer_inputs.json"
 RUNS = WORK / "answer_runs.jsonl"
-# 인용 표시는 제품 화면의 배지 파서(frontend/src/lib/chat/citations.ts의 CITATION_GROUP)와 같은 규칙으로 읽는다.
+# 인용 표시는 제품 화면의 배지 파서(extension/src/lib/chat/citations.ts의 CITATION_GROUP)와 같은 규칙으로 읽는다.
 # `[T1E1]`, `[근거 T1E1]`, `[근거 T1E1, T1E3]`을 모두 받고 그 밖의 대괄호(`[1]`, `[참고]`)는 무시한다.
 _ID = r"T\d+E\d+"
 _SEP = r"\s*[,，、]\s*(?:근거\s*)?"

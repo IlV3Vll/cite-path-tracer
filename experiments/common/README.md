@@ -17,7 +17,7 @@
 | `data/corpus.json` | 코어 5편 + 방해 3편의 arXiv ID·제목 접두·역할 | 사용자가 제공한 HTML 8편 기준 |
 | `data/questions_draft3.json` | 질문 48개(S1–S5), Gold chunk, 대체 Gold 칸, 검토 기록 | 사용자 검토 반영본 |
 | `data/required_points_draft.json` | 문항별 필수 요점 초안(48문항) | 사용자 검토 반영 |
-| `scripts/vite.extractor.config.js` | 제품 파서(`arxivDocumentExtractor.iife.ts`)를 단일 스크립트로 묶는다 | `cd frontend && npx vite build -c ../experiments/common/scripts/vite.extractor.config.js` |
+| `scripts/vite.extractor.config.js` | 제품 파서(`arxivDocumentExtractor.iife.ts`)를 단일 스크립트로 묶는다 | `cd extension && npx vite build -c ../experiments/common/scripts/vite.extractor.config.js` |
 | `scripts/parse_html.mjs` | 저장된 arXiv HTML을 제품 파서로 파싱해 `.work/parsed/`에 쓴다 | puppeteer-core는 저장소 밖에 설치 |
 | `scripts/bench_browser/` | 브라우저(WASM)에서 제품 임베더·`searchTrail`을 실행하는 페이지와 vite 설정 | 빌드 출력 `.work/bench_dist`. `e3-relation/scripts/bench_browser.mjs`, `product_browser.mjs`, `rq2-citation-context/scripts/rq2_c_retrieval.mjs`가 사용 |
 | `scripts/answer_run.py` | 생성 입력을 서버 어댑터로 생성한다(재개·재시도, `finish_reason`·토큰 기록). 사용자 실행 | `ANSWER_WORK`로 작업 폴더 지정 |

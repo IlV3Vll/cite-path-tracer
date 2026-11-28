@@ -10,7 +10,7 @@
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { pipeline, env } from "../../../frontend/node_modules/@huggingface/transformers/src/transformers.js";
+import { pipeline, env } from "../../../extension/node_modules/@huggingface/transformers/src/transformers.js";
 import { keptChunks, passageText, questionsWithGold } from "./qasper_eval_common.mjs";
 
 const args = process.argv.slice(2);
@@ -22,7 +22,7 @@ const outFile = opt("out", "results_title_query.json");
 mkdirSync(cacheDir, { recursive: true });
 
 env.allowRemoteModels = false;
-env.localModelPath = fileURLToPath(new URL("../../../frontend/public/models/", import.meta.url));
+env.localModelPath = fileURLToPath(new URL("../../../extension/public/models/", import.meta.url));
 const extractor = await pipeline("feature-extraction", "Xenova/multilingual-e5-small", { dtype: "q8", device: "cpu" });
 async function embed(texts, batch = 16) {
   const out = [];

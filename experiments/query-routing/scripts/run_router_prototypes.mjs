@@ -8,10 +8,10 @@
  * kNN(k=3)도 함께 본다. 점수 임계값은 쓰지 않는다.
  */
 import { readFileSync } from "node:fs";
-import { pipeline, env } from "../../../frontend/node_modules/@huggingface/transformers/src/transformers.js";
+import { pipeline, env } from "../../../extension/node_modules/@huggingface/transformers/src/transformers.js";
 
 env.allowRemoteModels = false;
-env.localModelPath = new URL("../../../frontend/public/models/", import.meta.url).pathname;
+env.localModelPath = new URL("../../../extension/public/models/", import.meta.url).pathname;
 const extractor = await pipeline("feature-extraction", "Xenova/multilingual-e5-small", { dtype: "q8", device: "cpu" });
 const embed = async (texts) => (await extractor(texts.map((t) => "query: " + t), { pooling: "mean", normalize: true })).tolist();
 const dot = (a, b) => a.reduce((s, x, i) => s + x * b[i], 0);

@@ -2,7 +2,7 @@
  * E3 답변 단계 입력 생성 (LLM 호출 없음).
  *
  * 제품 경로 측정 결과(.work/product_results.json, product_browser.mjs)의 A·B 상위 5개 chunk를 제품의
- * buildChatPayload(frontend/src/lib/chat/chatPayload.ts)로 `/v1/chat` 요청 본문으로 만든다.
+ * buildChatPayload(extension/src/lib/chat/chatPayload.ts)로 `/v1/chat` 요청 본문으로 만든다.
  * 같은 근거가 서버로 갔을 때의 요청이며 서버로 보내지 않는 필드(점수, rawText, URL 등)는 들어가지 않는다.
  *
  * 출력: .work/answer_inputs.json
@@ -17,7 +17,7 @@
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { buildChatPayload } from "../../../frontend/src/lib/chat/chatPayload.ts";
+import { buildChatPayload } from "../../../extension/src/lib/chat/chatPayload.ts";
 
 const here = (p) => fileURLToPath(new URL("../" + p, import.meta.url)); // 실험 폴더 기준(scripts/의 상위)
 const common = (p) => fileURLToPath(new URL(`../../common/${p}`, import.meta.url)); // 공용 데이터(코퍼스, 질문, 파싱 결과)

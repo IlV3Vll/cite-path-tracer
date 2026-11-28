@@ -18,7 +18,7 @@ import {
 } from "../chat/queryPlan.ts";
 
 /**
- * 모델 가중치의 위치: `frontend/public/models/<LOCAL_EMBEDDING_MODEL>/` (저장소에 포함하지 않음).
+ * 모델 가중치의 위치: `extension/public/models/<LOCAL_EMBEDDING_MODEL>/` (저장소에 포함하지 않음).
  * `npm run model:install -- <원본 디렉터리>`로 해시를 확인하며 복사한다. 허브 구성은 docs/04 §10 D-12 참고.
  */
 export const LOCAL_EMBEDDING_MODEL = "Xenova/multilingual-e5-small";

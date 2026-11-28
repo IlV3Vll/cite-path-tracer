@@ -1,4 +1,4 @@
-# frontend
+# extension
 
 Chrome 확장(Manifest V3, Svelte 5 + Vite/CRXJS, TypeScript)이다. arXiv HTML 논문을 파싱해 문단·인용·참고문헌을 로컬(IndexedDB)에 저장하고, chunk를 브라우저에서 임베딩해 검색한 뒤, 선택된 근거 chunk와 서지정보만 생성 서버(`../server/`)로 보내 사이드패널에서 답변을 보여 준다. 제품 구조와 데이터 흐름은 `../docs/02_SYSTEM_ARCHITECTURE.md`에 있다.
 
@@ -23,7 +23,7 @@ Chrome 확장(Manifest V3, Svelte 5 + Vite/CRXJS, TypeScript)이다. arXiv HTML 
 ## 실행
 
 ```bash
-cd frontend
+cd extension
 npm install
 npm run model:install -- <받은 모델 디렉터리>   # 최초 1회. 절차는 루트 README "설치와 실행"
 cp .env.example .env.local                        # VITE_API_BASE_URL에 서버 주소(예: http://127.0.0.1:8000)

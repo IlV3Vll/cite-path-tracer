@@ -20,12 +20,12 @@ export interface StreamCallbacks {
   onSessionReset?: () => void;
 }
 
-// 서버 주소는 빌드 환경변수로 주입한다 (frontend/.env.example 참고).
+// 서버 주소는 빌드 환경변수로 주입한다 (extension/.env.example 참고).
 // 확장 프로그램 페이지에서 이 주소로 요청하려면 서버가 CORS로 확장 출처를 허용해야 한다(server의 ALLOWED_ORIGINS).
 function getApiBaseUrl(): string {
   const url = (import.meta.env.VITE_API_BASE_URL ?? '').trim().replace(/\/+$/, '');
   if (!url) {
-    throw new Error('서버 주소가 설정되지 않았습니다. frontend/.env.local에 VITE_API_BASE_URL을 지정하세요.');
+    throw new Error('서버 주소가 설정되지 않았습니다. extension/.env.local에 VITE_API_BASE_URL을 지정하세요.');
   }
   return url;
 }

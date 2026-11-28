@@ -1,6 +1,6 @@
 /// <reference lib="webworker" />
 // 제품 embedWorker.ts와 같은 처리(TransformersEmbedder 그대로)에 진단 메시지만 더한 측정용 Worker.
-import { TransformersEmbedder } from "../../../../frontend/src/lib/retrieval/transformersEmbedder.ts";
+import { TransformersEmbedder } from "../../../../extension/src/lib/retrieval/transformersEmbedder.ts";
 let embedder: TransformersEmbedder | null = null;
 let queue: Promise<void> = Promise.resolve();
 const scope = self as any;

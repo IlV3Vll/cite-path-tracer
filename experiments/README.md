@@ -74,7 +74,7 @@
 각 단계의 명령은 폴더별 문서에 있다. 여기서는 순서와 의존만 적는다.
 
 1. **준비.** 임베딩 모델 가중치를 설치한다(루트 `README.md` "설치와 실행" 1단계, SHA-256 검증). 논문 HTML 8편은 직접 저장한다(`common/data/corpus.json` 참고).
-2. **파싱.** `cd frontend && npx vite build -c ../experiments/common/scripts/vite.extractor.config.js` → `node experiments/common/scripts/parse_html.mjs <HTML 폴더>`(puppeteer-core는 저장소 밖에 설치). 이후 모든 단계가 `common/.work/parsed`를 읽는다.
+2. **파싱.** `cd extension && npx vite build -c ../experiments/common/scripts/vite.extractor.config.js` → `node experiments/common/scripts/parse_html.mjs <HTML 폴더>`(puppeteer-core는 저장소 밖에 설치). 이후 모든 단계가 `common/.work/parsed`를 읽는다.
 3. **E1(RQ1).** `scripts/e1_units.py` → `scripts/e1_embed.mjs` → `scripts/e1_score.py`(`E1_RESULT.md` "재현").
 4. **E3 검색 단계(RQ3).** 기준은 제품 경로(브라우저 WASM, batch 1)다: `product_browser.mjs`. Node 하네스(`baseline.mjs`, `o1.mjs`, `c1.mjs`)는 탐색 기록이며 batch 크기에 따라 수치가 다르다(`e3-relation/README.md`, `e3-relation/docs/DESIGN_DRAFT3.md` §10.4).
 5. **E3 답변 단계.** `e3-relation/scripts/answer_inputs.mjs` → `common/scripts/answer_run.py`(실제 제공자 필요, 사용자 실행) → `common/scripts/answer_judge.py`(`packets` → 채점 → `report`).

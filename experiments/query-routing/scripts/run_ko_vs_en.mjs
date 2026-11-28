@@ -5,12 +5,12 @@
  */
 import { readFileSync, existsSync } from "node:fs";
 import { createHash } from "node:crypto";
-import { pipeline, env } from "../../../frontend/node_modules/@huggingface/transformers/src/transformers.js";
+import { pipeline, env } from "../../../extension/node_modules/@huggingface/transformers/src/transformers.js";
 const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf(`--${n}`); return i >= 0 ? args[i + 1] : d; };
 const goldMode = opt("gold", "first"), cacheDir = opt("cache", "cache");
 env.allowRemoteModels = false;
-env.localModelPath = new URL("../../../frontend/public/models/", import.meta.url).pathname;
+env.localModelPath = new URL("../../../extension/public/models/", import.meta.url).pathname;
 const ex = await pipeline("feature-extraction", "Xenova/multilingual-e5-small", { dtype: "q8", device: "cpu" });
 const embed = async (t) => (await ex(t, { pooling: "mean", normalize: true })).tolist();
 const dot = (a, b) => a.reduce((s, x, i) => s + x * b[i], 0);

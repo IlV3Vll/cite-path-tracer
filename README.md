@@ -14,7 +14,7 @@
 
 | 경로 | 내용 |
 |---|---|
-| `frontend/` | Chrome 확장(Manifest V3, Svelte 5 + Vite/CRXJS, TypeScript). arXiv HTML 파싱, 로컬 캐시(IndexedDB), 브라우저 안 임베딩·검색, 사이드패널 대화 UI |
+| `extension/` | Chrome 확장(Manifest V3, Svelte 5 + Vite/CRXJS, TypeScript). arXiv HTML 파싱, 로컬 캐시(IndexedDB), 브라우저 안 임베딩·검색, 사이드패널 대화 UI |
 | `server/` | 생성 서버(FastAPI). 질문과 검색된 근거 chunk를 받아 LLM 답변을 SSE로 스트리밍. 검색 계획 단계(`/v1/plan`) 포함 |
 | `docs/` | 프로젝트 개요·제품 정의·구조·연구/평가 계획·기술 결정(`00`~`04`) |
 | `experiments/` | 평가 스크립트와 결과 기록(`e1-chunking/`, `e3-relation/`, `rq2-citation-context/`, `ki35-attribution/`, `ki14-math-repr/`, `query-routing/`, 공용 도구·데이터 `common/`; 색인은 `experiments/README.md`). 논문 본문은 포함하지 않는다 |
@@ -24,7 +24,7 @@
 | README가 있는 곳 | 기준 |
 |---|---|
 | 저장소 루트 | 프로젝트 입구 |
-| `frontend/`, `server/` | 따로 설치·빌드·실행하는 최상위 단위 |
+| `extension/`, `server/` | 따로 설치·빌드·실행하는 최상위 단위 |
 | `server/hosting/` | 본 코드와 별개의 배포 절차가 있는 하위 폴더 |
 | `experiments/`와 그 아래 모든 폴더(`common/` 포함) | `experiments/README.md`가 색인, 각 폴더가 입구(폴더 규약 §0) |
 
@@ -54,22 +54,22 @@ README는 폴더가 무엇인지, 어디서 어떻게 실행하는지, 입력과
 모델은 `Xenova/multilingual-e5-small`(`intfloat/multilingual-e5-small`의 ONNX 변환본, q8)으로 https://huggingface.co/Xenova/multilingual-e5-small에서 확인할 수 있다. Hugging Face에 등록된 파일에서 `config.json`, `tokenizer.json`, `tokenizer_config.json`, `special_tokens_map.json`, `onnx/model_quantized.onnx`를 한 경로에 두고 설치 스크립트로 복사한다. 스크립트는 SHA-256이 기대값과 모두 일치할 때만 복사한다.
 
 ```bash
-cd frontend
+cd extension
 npm install
 npm run model:install -- <받은 모델 디렉터리>
 ```
 
 ### 2) 확장 빌드와 로드
 
-서버는 3단계에서 `--port 8000`으로 실행하므로 서버 주소는 `http://127.0.0.1:8000`이다. 이 주소는 빌드할 때 확장에 포함되므로 **빌드 전에** `frontend/.env.local`의 `VITE_API_BASE_URL`에 작성한다. 주소를 바꾸면 다시 빌드한다.
+서버는 3단계에서 `--port 8000`으로 실행하므로 서버 주소는 `http://127.0.0.1:8000`이다. 이 주소는 빌드할 때 확장에 포함되므로 **빌드 전에** `extension/.env.local`의 `VITE_API_BASE_URL`에 작성한다. 주소를 바꾸면 다시 빌드한다.
 
 ```bash
-cd frontend
+cd extension
 cp .env.example .env.local   # VITE_API_BASE_URL=http://127.0.0.1:8000 으로 작성
 npm run build
 ```
 
-Chrome `chrome://extensions`에서 개발자 모드를 켜고 **압축해제된 확장 프로그램을 로드**로 `frontend/dist`를 선택한다. 로드 후 표시되는 **확장 ID**를 확인해 둔다(3단계에서 사용한다).
+Chrome `chrome://extensions`에서 개발자 모드를 켜고 **압축해제된 확장 프로그램을 로드**로 `extension/dist`를 선택한다. 로드 후 표시되는 **확장 ID**를 확인해 둔다(3단계에서 사용한다).
 
 ### 3) 서버 실행
 
@@ -100,7 +100,7 @@ arXiv의 **HTML 버전**(`https://arxiv.org/html/<ID>`)이 있는 논문을 열�
 ## 테스트
 
 ```bash
-cd frontend && npm test && npm run build
+cd extension && npm test && npm run build
 cd server && python -m unittest discover -s tests -t .
 ```
 
@@ -136,6 +136,6 @@ cd server && python -m unittest discover -s tests -t .
 ## 라이선스와 고지
 
 - 프로젝트 라이선스: MIT(`LICENSE`). 이 라이선스는 이 저장소의 코드와 문서에 적용되며, 제3자 구성요소(임베딩 모델 가중치, 라이브러리)는 아래 고지문의 조건을 따른다. 논문 본문과 평가 데이터에는 적용되지 않는다.
-- 제3자 고지: `frontend/public/THIRD_PARTY_NOTICES.txt`. 임베딩 모델(`intfloat/multilingual-e5-small`)은 Hugging Face에 MIT로 표시되어 있고, 고지문의 저작권 줄은 그 표시를 근거로 한 표기다.
+- 제3자 고지: `extension/public/THIRD_PARTY_NOTICES.txt`. 임베딩 모델(`intfloat/multilingual-e5-small`)은 Hugging Face에 MIT로 표시되어 있고, 고지문의 저작권 줄은 그 표시를 근거로 한 표기다.
 - 이 저장소의 코드와 문서 일부는 AI(Claude)의 도움으로 작성되었다.
 - 평가에 쓴 논문 본문은 저장소에 포함하지 않는다(논문별 라이선스가 다르다).

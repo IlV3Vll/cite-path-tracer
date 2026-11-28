@@ -11,7 +11,7 @@
 
 - `ALLOWED_ORIGINS=chrome-extension://<확장 ID>`: CORS 허용 출처. 서버를 외부에 열 때는 반드시 지정한다.
 - `GENERATOR=openai`, `LLM_API_KEY`(또는 `GROQ_API_KEY`), 선택으로 `LLM_MODEL`, `LLM_BASE_URL`.
-- 프론트엔드는 `frontend/.env.local`의 `VITE_API_BASE_URL`에 공개 주소를 넣고 다시 빌드한다. 확장 manifest는 바꾸지 않는다(CORS만으로 동작).
+- 프론트엔드는 `extension/.env.local`의 `VITE_API_BASE_URL`에 공개 주소를 넣고 다시 빌드한다. 확장 manifest는 바꾸지 않는다(CORS만으로 동작).
 
 ## cloudflared 터널의 제약
 

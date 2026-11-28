@@ -90,7 +90,7 @@ interface PaperChunk {
 - 탐색 순서와 문헌 간 관계 보존
 - 특정 Trail의 검색 대상 논문 목록 제공
 
-저장: Trail 하나(확정된 노드와 그 대화)가 IndexedDB `trails` 스토어의 레코드 하나다. 레코드 id는 서버 대화 키(conversationId)와 같고(D-5), 마지막으로 갱신된 레코드가 지금 Trail이다. Trail 구조는 서버로 보내지 않는다(D-3). 논문 본문은 `papers` 스토어(캐시)에 있고 Trail은 논문 ID만 참조한다. 구현은 `frontend/src/lib/chat/trailStore.ts`이며 헤더의 Trail 메뉴(`TrailMenu.svelte`)가 이전 Trail 8개를 보여 주고, 선택한 Trail로 옮긴다(`chatStore.switchToTrail`). 질문이 있는 Trail에서도 옮길 수 있고 지금 Trail은 이력에 남는다. 메뉴의 설정에서 Trail의 마지막 갱신 시각 기준으로 기간별(전체·1시간·24시간·7일) 수동 삭제를 한다(`chatStore.clearTrails`). 자동 삭제는 아직 없다(05 KI-41).
+저장: Trail 하나(확정된 노드와 그 대화)가 IndexedDB `trails` 스토어의 레코드 하나다. 레코드 id는 서버 대화 키(conversationId)와 같고(D-5), 마지막으로 갱신된 레코드가 지금 Trail이다. Trail 구조는 서버로 보내지 않는다(D-3). 논문 본문은 `papers` 스토어(캐시)에 있고 Trail은 논문 ID만 참조한다. 구현은 `extension/src/lib/chat/trailStore.ts`이며 헤더의 Trail 메뉴(`TrailMenu.svelte`)가 이전 Trail 8개를 보여 주고, 선택한 Trail로 옮긴다(`chatStore.switchToTrail`). 질문이 있는 Trail에서도 옮길 수 있고 지금 Trail은 이력에 남는다. 메뉴의 설정에서 Trail의 마지막 갱신 시각 기준으로 기간별(전체·1시간·24시간·7일) 수동 삭제를 한다(`chatStore.clearTrails`). 자동 삭제는 아직 없다(05 KI-41).
 
 데이터 모델은 최소한 다음 관계를 구분해야 한다.
 
@@ -138,7 +138,7 @@ Retriever는 검색 전략을 교체할 수 있도록 독립된 구성 요소로
 
 초기 기준선은 단순한 BM25 또는 passthrough 구현 등으로 시작할 수 있다. 구체적 선택은 실험 설계와 현재 데이터 규모를 고려해 결정한다.
 
-현재 제품 경로(`frontend/src/lib/retrieval/localSearch.ts`)는 Dense 검색기 하나이며 질의마다 상위 5개를 반환한다(검색 계획이 있으면 질의별 k를 따르고 병합한다, §3.2). 50자 미만 chunk는 검색에서 제외한다(D-20). BM25, Hybrid(RRF), `RerankingRetriever`는 인터페이스와 실험용 구현으로 있고 제품 경로에는 연결하지 않았다. 재정렬 모델 구현은 없다(05 §3.3).
+현재 제품 경로(`extension/src/lib/retrieval/localSearch.ts`)는 Dense 검색기 하나이며 질의마다 상위 5개를 반환한다(검색 계획이 있으면 질의별 k를 따르고 병합한다, §3.2). 50자 미만 chunk는 검색에서 제외한다(D-20). BM25, Hybrid(RRF), `RerankingRetriever`는 인터페이스와 실험용 구현으로 있고 제품 경로에는 연결하지 않았다. 재정렬 모델 구현은 없다(05 §3.3).
 
 검색 전략의 주요 한계:
 

@@ -3,13 +3,13 @@
  *
  *   node run_adaptive_k.mjs <data.jsonl> [--gold first|union] [--min-chars 50] [--cache cache_dir] [--max-q N]
  *
- * 임베딩은 제품과 같은 multilingual-e5-small q8(`query: `/`passage: ` 접두어)이며 frontend/public/models/ 에
+ * 임베딩은 제품과 같은 multilingual-e5-small q8(`query: `/`passage: ` 접두어)이며 extension/public/models/ 에
  * 모델이 있어야 한다. chunk는 제품과 같은 길이 규칙(MIN_SEARCHABLE_CHUNK_CHARS)으로 거른다.
  * 결과는 근거 개수별(1 / 2-3 / 4+)로 나눠 출력하고 results.json에도 쓴다.
  */
 import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import { createHash } from "node:crypto";
-import { pipeline, env } from "../../../frontend/node_modules/@huggingface/transformers/src/transformers.js";
+import { pipeline, env } from "../../../extension/node_modules/@huggingface/transformers/src/transformers.js";
 import { adaptive, fixedK, relativeThreshold } from "./adaptive_k.mjs";
 
 const args = process.argv.slice(2);
@@ -29,7 +29,7 @@ const maxQ = Number(opt("max-q", "0")) || Infinity;
 mkdirSync(cacheDir, { recursive: true });
 
 env.allowRemoteModels = false;
-env.localModelPath = new URL("../../../frontend/public/models/", import.meta.url).pathname;
+env.localModelPath = new URL("../../../extension/public/models/", import.meta.url).pathname;
 const extractor = await pipeline("feature-extraction", "Xenova/multilingual-e5-small", { dtype: "q8", device: "cpu" });
 async function embed(texts, batch = 16) {
   const out = [];
