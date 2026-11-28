@@ -1,5 +1,5 @@
 /**
- * RQ2 C'' 검증(Q): 논문 제목을 질의 앞에 붙이면 한 논문 안 chunk 검색의 Recall이 오르는가. 사전 등록: experiments/e3-relation/RQ2_C2_PROTOCOL.md
+ * RQ2 C'' 검증(Q): 논문 제목을 질의 앞에 붙이면 한 논문 안 chunk 검색의 Recall이 오르는가. 사전 등록: experiments/rq2-citation-context/RQ2_C2_PROTOCOL.md
  *
  *   node run_title_query.mjs qasper_validation_50.jsonl [--cache cache_qasper] [--out results_title_query.json]
  *

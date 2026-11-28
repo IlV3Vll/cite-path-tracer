@@ -1,7 +1,7 @@
 """RQ2 생성 입력 준비: .work/rq2_inputs.json(rq2_inputs.mjs 출력)을 생성 실행기(answer_run.py)가 읽는 형태로 쓴다.
 
 출력: .work/rq2/<variant>/answer_inputs.json  (items: key, id, trail="RQ2", stratum="RQ2", cond, payload, evidenceKeys, evidenceChars)
-실행(사용자): E3_WORK=.work/rq2/p0 python3 answer_run.py --variant p0 --reps 3
+실행(사용자): E3_WORK=.work/rq2/p0 python3 ../e3-relation/answer_run.py --variant p0 --reps 3
   - 같은 payload(conversationId 제외)는 생성 실행기가 한 번만 생성하고 여러 조건이 같이 쓴다(예: B와 CO가 같은 근거를 받는 문항).
     이런 조건 쌍은 같은 답변을 공유하므로 이 파일의 `shared`에 기록하고, 해석에서 독립 표본으로 세지 않는다.
 """

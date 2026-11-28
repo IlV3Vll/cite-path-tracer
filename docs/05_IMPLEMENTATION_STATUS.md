@@ -189,7 +189,7 @@
 
 | 항목 | 담당 | 비고 |
 |---|---|---|
-| 프로젝트 라이선스 | 사용자 | README에는 "아직 정하지 않았다"로 적었다. 학교·사업단 규정에 따른다 |
+| 프로젝트 라이선스 | 사용자 | MIT(`LICENSE`). 학교·사업단 제출 규정과 충돌하지 않는지 확인이 필요하다 |
 | 교수 확인: AI 사용 규정, AI 보조 커밋의 평가 반영, `main` 결합 방식, 평가 기준 | 사용자 | 외부 확인 |
 | 호스팅·보존·로그 정책, LLM 비용·한도 (KI-18) | 사용자 | 외부 확인, 승인 항목 |
 | 모델 저작권자 확인 (KI-21) | 사용자 | 허브 토론 문의 초안 전달, 발송 여부 미확인 |
@@ -211,4 +211,4 @@
 
 ## 10. 최근 변경
 
-- 2026-11-28(실험 폴더 정리): `experiments/README.md`(논문 절·RQ·실험 번호·폴더·결과 파일 대응, 입출력 위치, 고정값, 재현 순서, 정리하지 못한 것)와 `experiments/e3-relation/RQ3_RESULT.md`(RQ3 색인·요약, 새 수치 없음)를 추가했다. `e3-relation/README.md`와 `query-routing/README.md`의 낡은 머리말("wip 전용")을 고치고 루트 README·`docs/03`에 포인터를 넣었다. 기존 파일 이동·이름 변경·기존 스크립트 수정은 하지 않았다. 재현성을 위해 `e3-relation/export_results.py`와 `results/`(E3 답변 단계 점수 CSV 2개, `MANIFEST.md`; 본문·답변 원문 없음)를 추가했다. CSV에서 P·U·X·S를 다시 계산해 `answer_judge.py report` §4 표(22개 셀의 P, 3개 셀의 U·X·S)와 대조했고 D1=1.0(530행)을 확인했다. 새 측정은 없다. 원본 LLM 응답과 채점 원자료는 로컬 `.work/`에만 있고 저장소에는 없으며, RQ2·E1·KI-35 점수 내보내기는 후속 작업이다(`experiments/README.md` §5).
+- 2026-11-28(실험 폴더 정리): `experiments/README.md`(논문 절·RQ·실험 번호·폴더·결과 파일 대응, 입출력 위치, 고정값, 재현 순서, 정리하지 못한 것)와 `experiments/e3-relation/RQ3_RESULT.md`(RQ3 색인·요약, 새 수치 없음)를 추가했다. `e3-relation/README.md`와 `query-routing/README.md`의 낡은 머리말("wip 전용")을 고치고 루트 README·`docs/03`에 포인터를 넣었다. `e3-relation/`의 RQ2·KI-35·수식 표현 파일은 `rq2-citation-context/`, `ki35-attribution/`, `ki14-math-repr/`로 나눴고(`e3-relation/`은 답변·채점 공용 도구와 로컬 `.work/`를 둔 작업대로 남는다) 이동한 스크립트의 경로와 문서 참조를 고쳤다. 새 폴더에서 단위 테스트(e3 29, rq2 20, ki35 14)와 `node --check`는 통과했고 `frontend` 빌드·테스트(220)와 서버 테스트(94)도 통과했지만, 실험 본 실행(LLM 호출·임베딩)은 다시 하지 않았다. 프로젝트 라이선스는 MIT(`LICENSE`)로 정했다. 재현성을 위해 `e3-relation/export_results.py`와 `results/`(E3 답변 단계 점수 CSV 2개, `MANIFEST.md`; 본문·답변 원문 없음)를 추가했다. CSV에서 P·U·X·S를 다시 계산해 `answer_judge.py report` §4 표(22개 셀의 P, 3개 셀의 U·X·S)와 대조했고 D1=1.0(530행)을 확인했다. 새 측정은 없다. 원본 LLM 응답과 채점 원자료는 로컬 `.work/`에만 있고 저장소에는 없으며, RQ2·E1·KI-35 점수 내보내기는 후속 작업이다(`experiments/README.md` §5).

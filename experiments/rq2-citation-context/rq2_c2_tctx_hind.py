@@ -1,6 +1,6 @@
 """RQ2 C'' 보조 측정(탐색, 통과 기준 없음, LLM 호출 없음): 12문항에서 tctx(제목+인용 맥락, C'' Q)와 hind(사후 정보 상한)의 순위 품질.
 사전 등록: RQ2_C2_PROTOCOL.md. 입력: .work/rq2_c_rank_{orig,ctx,sub2,tctx,hind}.json(rq2_c_retrieval.mjs --k 500 --out ... 의 전체 순위).
-12문항은 이미 여러 번 본 데이터라 확증이 아니다. 실행: cd experiments/e3-relation && python3 rq2_c2_tctx_hind.py
+12문항은 이미 여러 번 본 데이터라 확증이 아니다. 실행: cd experiments/rq2-citation-context && python3 rq2_c2_tctx_hind.py
 """
 from __future__ import annotations
 

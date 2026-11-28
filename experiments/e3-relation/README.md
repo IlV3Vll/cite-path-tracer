@@ -1,6 +1,6 @@
 # e3-relation
 
-RQ3(E3)와 RQ2(E2)의 평가 도구와 기록이 함께 있는 폴더다. RQ3는 코퍼스·질문·기준선 하네스와 C1·C2 측정 하네스, 답변 단계 도구이고, RQ2는 `rq2_*`·`RQ2_*` 파일이다. **논문 절·RQ·E 번호·결과 파일의 대응과 입출력 위치는 `../README.md`에 있다.** RQ3 결과 요약은 `RQ3_RESULT.md`다.
+RQ3(E3)의 평가 도구와 기록이 있는 폴더이자, 다른 실험 폴더(`../rq2-citation-context/`, `../ki35-attribution/`, `../ki14-math-repr/`)가 함께 쓰는 작업대다. RQ3는 코퍼스·질문·기준선 하네스와 C1·C2 측정 하네스, 답변 단계 도구이고, 공유하는 것은 답변 생성·채점 도구(`answer_*`), `corpus.json`, 로컬 `.work/`(gitignore) 데이터다. **논문 절·RQ·E 번호·결과 파일의 대응과 입출력 위치는 `../README.md`에 있다.** RQ3 결과 요약은 `RQ3_RESULT.md`다.
 
 제품 코드에는 조건 C(관계 인식 검색)가 구현되어 있지 않다(`c1.mjs`는 오프라인 측정용 재구현). 평가 설계는 `docs/03_RESEARCH_AND_EVALUATION.md`에 반영되어 있다. 결과는 제품 성능 주장에 쓰지 않는다.
 

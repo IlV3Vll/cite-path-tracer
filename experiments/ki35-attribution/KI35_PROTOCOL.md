@@ -58,16 +58,16 @@ V1 문구는 이 문서를 쓴 뒤 바꾸지 않는다. 바뀌면 sha가 달라�
 ## 8. 실행 순서 (사용자 실행: 이 환경에서는 실제 제공자를 호출할 수 없다)
 
 ```bash
-cd experiments/e3-relation
+cd experiments/ki35-attribution   # answer_*.py와 .work/는 ../e3-relation에 있다
 python3 ki35_inputs.py                                   # .work/ki35/{p0,v1}/answer_inputs.json 생성(이미 있으면 생략)
-E3_WORK=.work/ki35/p0 python3 answer_run.py --variant p0 --reps 3 --dry-run   # 먼저 개수 확인
-E3_WORK=.work/ki35/p0 python3 answer_run.py --variant p0 --reps 3
-E3_WORK=.work/ki35/v1 python3 answer_run.py --variant v1 --reps 3
-E3_WORK=.work/ki35/p0 python3 answer_judge.py packets --no-sample
-E3_WORK=.work/ki35/v1 python3 answer_judge.py packets --no-sample
+E3_WORK=.work/ki35/p0 python3 ../e3-relation/answer_run.py --variant p0 --reps 3 --dry-run   # 먼저 개수 확인
+E3_WORK=.work/ki35/p0 python3 ../e3-relation/answer_run.py --variant p0 --reps 3
+E3_WORK=.work/ki35/v1 python3 ../e3-relation/answer_run.py --variant v1 --reps 3
+E3_WORK=.work/ki35/p0 python3 ../e3-relation/answer_judge.py packets --no-sample
+E3_WORK=.work/ki35/v1 python3 ../e3-relation/answer_judge.py packets --no-sample
 # 각 변형의 .work/ki35/<변형>/judge/ 묶음을 Gemini에 넣어 결과를 같은 디렉터리의 judge/out/에 저장
-E3_WORK=.work/ki35/p0 python3 answer_judge.py parse     # 빠진 항목은 retry로 채운다
-E3_WORK=.work/ki35/v1 python3 answer_judge.py parse
+E3_WORK=.work/ki35/p0 python3 ../e3-relation/answer_judge.py parse     # 빠진 항목은 retry로 채운다
+E3_WORK=.work/ki35/v1 python3 ../e3-relation/answer_judge.py parse
 python3 ki35_compare.py xcheck                           # .work/ki35/xcheck.md 생성 → 사용자가 xcheck_user.json 작성
 python3 ki35_compare.py compare
 ```

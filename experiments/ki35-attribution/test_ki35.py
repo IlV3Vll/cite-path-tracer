@@ -1,6 +1,6 @@
 """KI-35 도구(prompt_variants, ki35_inputs, ki35_compare, --no-sample, E3_WORK) 단위 테스트. LLM·네트워크 없음.
 
-실행: cd experiments/e3-relation && python3 -m unittest test_ki35 -v
+실행: cd experiments/ki35-attribution && python3 -m unittest test_ki35 -v
 """
 import json
 import os

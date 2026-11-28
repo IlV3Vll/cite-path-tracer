@@ -9,7 +9,7 @@
 | C1·C2 측정, batch 크기 점검, 제품 경로 측정 | `DESIGN_DRAFT3.md` §10, §10.1~§10.4 |
 | 답변 단계 프로토콜, 결과, 채점자 일치 | `ANSWER_STAGE_DRAFT.md` §1~§12 |
 | S5(방해 문헌 함정) | `ANSWER_STAGE_DRAFT.md` §12, `docs/05_IMPLEMENTATION_STATUS.md` §6 |
-| 오귀속 채점 검증 | `KI35_PROTOCOL.md`, `KI35_RESULT.md` |
+| 오귀속 채점 검증 | `../ki35-attribution/KI35_PROTOCOL.md`, `../ki35-attribution/KI35_RESULT.md` |
 | 코퍼스·문항 | `corpus.json`, `questions_draft3.json`(48문항), `required_points_draft.json` |
 
 ## 범위와 한계 (먼저)
@@ -43,7 +43,7 @@ A 대 B, 321건 생성(고유 입력 107개 × 3회), D0·D3. 상세는 `ANSWER_
 - **인용 ID 유효성(D1)은 모든 칸에서 1.00이다.** 이 지표는 답변의 인용 ID가 그 요청의 근거 목록에 있는지만 본다(제품 배지 파서와 같은 형식 규칙). 인용이 문장을 뒷받침하는지는 보지 않는다.
 - 요점 재현율(D0): S1 A .49 / B .33, S2a .03 / .50, S2b .00 / .47, S3 .79 / .72, S4 .47 / .54. B가 우세한 층은 A의 검색 hit가 구조상 0인 층과 같다.
 - 전체 비교에서 유의하지 않다(최소 p=0.125). 오귀속은 B 조건에서만 3건(각 1문항)이고 일반화하지 않는다.
-- 채점자 일치(사용자 표본 24답변·41요점, 같은 답변)의 상세는 `ANSWER_STAGE_DRAFT.md` §12.1. 해당 표본에 오귀속 사례가 없어 오귀속 자동 채점의 타당성은 확인하지 못했다(`KI35_RESULT.md`는 별도 점검).
+- 채점자 일치(사용자 표본 24답변·41요점, 같은 답변)의 상세는 `ANSWER_STAGE_DRAFT.md` §12.1. 해당 표본에 오귀속 사례가 없어 오귀속 자동 채점의 타당성은 확인하지 못했다(`../ki35-attribution/KI35_RESULT.md`는 별도 점검).
 
 ## 3. S5 (방해 문헌 함정, 6문항, 정답 없음)
 
@@ -53,6 +53,6 @@ A 대 B, 321건 생성(고유 입력 107개 × 3회), D0·D3. 상세는 `ANSWER_
 
 ## 4. 이 문서가 다루지 않는 것
 
-- RQ2(인용 맥락)는 `RQ2_RESULT.md`, RQ1(청킹)은 `../e1-chunking/E1_RESULT.md`.
-- 수정 전 파서(수식 이중 추출, KI-14) 텍스트로 얻은 수치다. 수정 파서로 다시 돌리지 않았다(`KI14_PARSER_FIX.md`).
+- RQ2(인용 맥락)는 `../rq2-citation-context/RQ2_RESULT.md`, RQ1(청킹)은 `../e1-chunking/E1_RESULT.md`.
+- 수정 전 파서(수식 이중 추출, KI-14) 텍스트로 얻은 수치다. 수정 파서로 다시 돌리지 않았다(`../ki14-math-repr/KI14_PARSER_FIX.md`).
 - 원본 응답과 채점 원자료는 저장소에 없다(`../README.md` §2.2).
