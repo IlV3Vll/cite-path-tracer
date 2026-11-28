@@ -104,11 +104,11 @@ cd server && python -m unittest discover -s tests -t .
 
 ## 평가 요약
 
-모두 작은 규모의 탐색적 평가다. 문항은 소수이고 작성자가 같으며 모델·채점자가 한 종류라 일반 성능으로 읽으면 안 된다. 수치와 한계는 `experiments/*/`의 결과 문서에 있다.
+모두 작은 규모의 탐색적 평가다. 문항은 소수이고 작성자가 같으며 모델·채점자가 한 종류라 일반 성능으로 읽으면 안 된다. 수치와 한계는 `experiments/*/`의 결과 문서에 있고, 논문 절·RQ·실험 번호·폴더·결과 파일의 대응과 출력 위치는 `experiments/README.md`에 있다.
 
 - **RQ1 청킹(E1, `experiments/e1-chunking/`):** 고정 길이에 불리하도록 정한 스트레스 테스트를 진행했다. 28문항(+보강 12)에서, 구조 기반 청킹이 400자 고정 길이보다 앞섰고(20 대 11/27문항, 불일치 9:0) 길이를 맞춘 600자와는 방향은 같지만 차이가 불확실했다(20 대 15). 번호 목록 질문은 구조 기반 청킹이 항목을 쪼개 모든 방식이 실패했다.
 - **RQ2 인용 맥락 결합(`experiments/e3-relation/`):** 12문항. 인용 맥락으로 검색한 인용 대상 chunk를 넣은 답변은 넣지 않은 답변보다 낫다고 하기 어려웠고 오라클과의 차이가 컸다(검색이 병목). 오귀속은 관찰되지 않았다.
-- **RQ3 Trail 검색 범위:** 48문항, 층별 6~12문항. 인용된 논문에 정답이 있는 질문에서 Trail 전체 검색의 이득이 보였고 어떤 비교도 통계적으로 유의하지 않았다.
+- **RQ3 Trail 검색 범위(`experiments/e3-relation/RQ3_RESULT.md`):** 48문항, 층별 6~12문항. 인용된 논문에 정답이 있는 질문에서 Trail 전체 검색의 이득이 보였고 어떤 비교도 통계적으로 유의하지 않았다.
 
 ## 알려진 한계
 
@@ -120,7 +120,7 @@ cd server && python -m unittest discover -s tests -t .
 
 ## 문서
 
-`docs/00_PROJECT_OVERVIEW.md`(개요), `01_PRODUCT_DEFINITION.md`(제품), `02_SYSTEM_ARCHITECTURE.md`(구조), `03_RESEARCH_AND_EVALUATION.md`(연구 질문과 평가), `04_TECHNICAL_DECISIONS.md`(기술 결정), `05_IMPLEMENTATION_STATUS.md`(구현 현황 표). 개발 지침은 `CLAUDE.md`다.
+`docs/00_PROJECT_OVERVIEW.md`(개요), `01_PRODUCT_DEFINITION.md`(제품), `02_SYSTEM_ARCHITECTURE.md`(구조), `03_RESEARCH_AND_EVALUATION.md`(연구 질문과 평가), `04_TECHNICAL_DECISIONS.md`(기술 결정), `05_IMPLEMENTATION_STATUS.md`(구현 현황 표). 실험은 `experiments/README.md`가 색인이다. 개발 지침은 `CLAUDE.md`다.
 
 ## 라이선스와 고지
 

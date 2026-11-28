@@ -111,7 +111,7 @@ E3에서는 세 조건의 문서 수와 검색량 차이를 기록해야 한다.
 
 ### 4.1 E3 세부 설계
 
-기준선 측정과 하네스는 `experiments/e3-relation/`에 있다. 아래 내용은 사용자가 승인한 범위(2026-11-20)이다. 문항 48개는 사용자가 검토·승인했으나 chunk 본문 대조 여부는 확인하지 못했다. 조건 C1·C2는 오프라인 하네스에서만 측정했고 제품에는 구현하지 않았다. 사용자 결정(2026-11-20)으로 C 방향의 제품 적용은 보류하고 B(Trail 전체 flat 검색)를 주 조건으로 진행한다. 검색 측정의 기준은 제품 경로(브라우저 WASM, passage batch 1, `searchTrail`)로 고정했다(2026-11-21).
+기준선 측정과 하네스는 `experiments/e3-relation/`에 있고 결과 요약은 `experiments/e3-relation/RQ3_RESULT.md`, 실험 전체의 색인은 `experiments/README.md`다. 아래 내용은 사용자가 승인한 범위(2026-11-20)이다. 문항 48개는 사용자가 검토·승인했으나 chunk 본문 대조 여부는 확인하지 못했다. 조건 C1·C2는 오프라인 하네스에서만 측정했고 제품에는 구현하지 않았다. 사용자 결정(2026-11-20)으로 C 방향의 제품 적용은 보류하고 B(Trail 전체 flat 검색)를 주 조건으로 진행한다. 검색 측정의 기준은 제품 경로(브라우저 WASM, passage batch 1, `searchTrail`)로 고정했다(2026-11-21).
 
 **코퍼스와 Trail.** Chain-of-Thought 계열 논문 8편(코어 5편: CoT, Zero-shot-CoT, Self-Consistency, Demo, STaR / 방해 3편: Least-to-Most, Auto-CoT, Complexity-based). 현재 논문은 Zero-shot-CoT, STaR, Self-Consistency이고 CoT는 코어 안에서 많이 인용되는 논문이다. Trail은 실험이 직접 구성한다. D0는 현재 논문과 코어 안에서 그 논문이 인용한 논문, D3는 D0에 방해 3편을 더한 것이다. 방해 논문은 코어 논문을 인용하지만 코어는 방해 논문을 인용하지 않는다. 방해 논문의 chunk 중 70%가 한 논문(Least-to-Most)에서 나오므로 D3 결과는 논문별로 쪼개 해석한다.
 

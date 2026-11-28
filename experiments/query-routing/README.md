@@ -1,8 +1,10 @@
-# query-routing 실험 (claude/wip 전용, dev·progressed에 올리지 않음)
+# query-routing 실험
 
 질문 유형 판별과 근거 개수 선택(Adaptive-k)이 이 프로젝트의 모델(`multilingual-e5-small` q8)·언어(한국어 포함)·
 규모(논문 한 편, chunk 수십~100여 개)에서 동작하는지 확인하는 **별도 측정**이다. `docs/03` 평가 설계에는 포함하지 않는다
-(사용자 결정 2026-11-18). 결과는 제품 성능 주장에 쓰지 않는다.
+(사용자 결정 2026-11-18). 결과는 제품 성능 주장에 쓰지 않는다. 논문 5.1의 보조 실험(BM25 대 Dense, 한영 질의, 계획기, 제목 접두)과 RQ2의 C'' 검증(Qasper)이 이 폴더의 도구를 쓴다. 논문 절과의 대응은 `../README.md`에 있다.
+
+> **읽는 법.** 아래 표의 "상태" 열과 계획기 절의 "실제 모델로는 한 번도 실행하지 않았다"는 문장은 초기 기록이다. 이후 Qasper 실측과 `gpt-6-luna`로 한 계획기 평가가 있었고(`docs/05_IMPLEMENTATION_STATUS.md` §6, KI-26, `../e3-relation/RQ2_C2_RESULT.md`), 이 표는 그에 맞춰 갱신하지 않았다. 결과 파일(`results_*.json`, `qasper_*.jsonl`, `cache_qasper/`)은 **이 폴더 바로 아래**에 생성되고 커밋하지 않는다(`.gitignore`). 다른 실험 폴더가 쓰는 `.work/`와 다르다(`../README.md` §2.2).
 
 ## 구성
 
