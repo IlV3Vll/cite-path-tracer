@@ -1,8 +1,8 @@
 """답변 생성기 인터페이스와 구현.
 
 - `stub`: LLM을 호출하지 않는 개발·통합 검증용.
-- `openai`: OpenAI 호환 chat completions 스트리밍. 기존 backend와 같은 방식(OpenAI SDK + Groq 호환 엔드포인트,
-  모델은 환경변수 LLM_MODEL)을 그대로 쓰되 제공자를 환경변수로 바꿀 수 있다.
+- `openai`: OpenAI 호환 chat completions 스트리밍. OpenAI SDK로 호출하며 기본 엔드포인트는 Groq 호환이고
+  모델·엔드포인트는 환경변수(LLM_MODEL, LLM_BASE_URL)로 바꾼다.
   이 어댑터를 켜면 질문, 근거 문단, 참고문헌 서지정보, 이전 대화(질문·답변)가 LLM 제공자로 전달된다.
 """
 from __future__ import annotations
@@ -47,7 +47,7 @@ DEFAULT_DECISIONS_MODEL = "gpt-6-luna"  # Decisions API가 지원하는 모델(�
 
 
 class OpenAICompatibleGenerator:
-    """OpenAI 호환 API로 답변을 스트리밍한다(기존 backend/server.py와 같은 temperature 0, max_tokens 4096)."""
+    """OpenAI 호환 API로 답변을 스트리밍한다(기본 temperature 0, max_tokens 4096)."""
 
     name = "openai-compatible"
 

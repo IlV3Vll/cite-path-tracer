@@ -3,7 +3,7 @@
 질문 유형 판별과 근거 개수 선택(Adaptive-k)이 이 프로젝트의 모델(`multilingual-e5-small` q8)·언어(한국어 포함)·
 규모(논문 한 편, chunk 수십–100여 개)에서 동작하는지 확인하는 **별도 측정**이다. `docs/03` 평가 설계에는 포함하지 않는다. 결과는 제품 성능 주장에 쓰지 않는다. 논문 5.1의 보조 실험(BM25 대 Dense, 한영 질의, 계획기, 제목 접두)과 RQ2의 C'' 검증(Qasper)이 이 폴더의 도구를 쓴다. 논문 절과의 대응은 `../README.md`에 있다.
 
-> **읽는 법.** 아래 표의 "상태" 열과 계획기 절의 "실제 모델로는 한 번도 실행하지 않았다"는 문장은 초기 기록이다. 이후 Qasper 실측과 `gpt-6-luna`로 한 계획기 평가가 있었고(`docs/05_IMPLEMENTATION_STATUS.md` §6, KI-26, `../rq2-citation-context/docs/RQ2_C2_RESULT.md`), 이 표는 그에 맞춰 갱신하지 않았다. 결과 파일(`results_*.json`, `qasper_*.jsonl`, `cache_qasper/`)은 **이 폴더 바로 아래**에 생성되고 커밋하지 않는다(`.gitignore`). 다른 실험 폴더가 쓰는 `.work/`와 다르다(`../README.md` §2.2).
+> **읽는 법.** 결과 파일(`results_*.json`, `qasper_*.jsonl`, `cache_qasper/`)은 **이 폴더 바로 아래**에 생성되고 커밋하지 않는다(`.gitignore`). 다른 실험 폴더가 쓰는 `.work/`와 다르다(`../README.md` §2.2). 결론 요약은 `docs/05_IMPLEMENTATION_STATUS.md` §6(G–O)에 있다.
 
 ## 폴더 구성
 
@@ -19,12 +19,12 @@
 
 | 파일 | 용도 | 상태 |
 |---|---|---|
-| `export_qasper.py` | Qasper(allenai/qasper, CC-BY-4.0) 부분집합을 JSONL로 내보냄. **사용자 환경에서 실행** | 모의 구조 테스트(4건)만 통과. 실제 데이터 미실행 |
-| `run_adaptive_k.mjs` | 고정 k / 상대 임계 / Adaptive-k 비교. 근거 개수(1, 2-3, 4+)별 recall·precision·hit·전송 글자 | 모의 데이터로 파이프라인만 확인. 실제 결과 없음 |
+| `export_qasper.py` | Qasper(allenai/qasper, CC-BY-4.0) 부분집합을 JSONL로 내보냄. **사용자 환경에서 실행** | 실제 Qasper 부분집합으로 실행했다 |
+| `run_adaptive_k.mjs` | 고정 k / 상대 임계 / Adaptive-k 비교. 근거 개수(1, 2-3, 4+)별 recall·precision·hit·전송 글자 | Qasper로 실행했다(`docs/05` §6 H). 결과는 `results_*.json`(커밋하지 않음) |
 | `adaptive_k.mjs`, `adaptive_k.test.mjs` | 선택 전략. Adaptive-k는 논문 설명을 보고 구현(공식 코드와 미대조) | 단위 테스트 5건 |
 | `queries_ai_draft.jsonl` | 유형 판별용 질문 후보 89개. **AI 초안, 사람 검수 전**(`reviewed:false`) | dev/test 분할 포함 |
-| `run_router_prototypes.mjs` | e5 중심점·kNN으로 유형 판별 1차 확인(dev로 만들고 test로 평가) | 아래 참고 |
-| `run_retrieval_variants.mjs` | 질문 원문 검색에서 섹션 제목 접두 임베딩·이웃 확장(같은 섹션 다음 문단)을 같은 근거 수의 고정 K와 짝 부트스트랩으로 비교. `--ko`로 번역 30건도 평가 | 실험 O(05 문서). 결과는 `results_variants_*.json`(커밋하지 않음) |
+| `run_router_prototypes.mjs` | e5 중심점·kNN으로 유형 판별 1차 확인(dev로 만들고 test로 평가) | `docs/05` §6 G |
+| `run_retrieval_variants.mjs` | 질문 원문 검색에서 섹션 제목 접두 임베딩·이웃 확장(같은 섹션 다음 문단)을 같은 근거 수의 고정 K와 짝 부트스트랩으로 비교. `--ko`로 번역 30건도 평가 | `docs/05` §6 O. 결과는 `results_variants_*.json`(커밋하지 않음) |
 
 ## 실행
 
@@ -51,8 +51,7 @@ node scripts/run_router_prototypes.mjs data/queries_ai_draft.jsonl
 
 ## 질의 계획기(`/v1/plan`) 평가 — 사용자 환경에서 실행
 
-계획기(`server/app/planner.py`)가 실제 LLM에서 어떻게 동작하는지 재는 스크립트다. **이 저장소 환경에서는 LLM에 접속할 수 없어 실제 모델로는 한 번도 실행하지 않았다.**
-스텁 계획기와, 정규식으로 만든 가짜 OpenAI 호환 서버(오라클)로 배선만 확인했다. 그 수치는 평가 결과가 아니다.
+계획기(`server/app/planner.py`)가 실제 LLM에서 어떻게 동작하는지 재는 스크립트다. 이 저장소의 작업 환경은 LLM에 접속할 수 없어 실제 모델 평가는 사용자 환경에서 `gpt-6-luna`로 실행했고, 결론은 `docs/05_IMPLEMENTATION_STATUS.md` §6 K–N에 있다. 스텁 계획기와, 정규식으로 만든 가짜 OpenAI 호환 서버(오라클)로 확인한 배선 수치는 평가 결과가 아니다.
 
 | 파일 | 용도 |
 |---|---|
@@ -92,7 +91,7 @@ python scripts/eval_planner.py http --base-url http://127.0.0.1:8000 --queries d
 Groq 무료 `openai/gpt-oss-120b`(30 RPM, 8K TPM, 1K RPD, 200K TPD)의 여유 있는 값이고, 한도가 다른 키를 쓰면 바꾼다. 끄려면 `--no-throttle`.
 
 - 병목은 요청 수(30 RPM)가 아니라 분당 토큰(8K)이다. 호출당 약 840토큰(보강 전 프롬프트)이면 분당 약 9회, 보강한 프롬프트는 입력이 늘어 약 1,100토큰으로 추정되어 분당 약 6–7회다. 140개는 5분이 아니라 20분 안팎이다.
-- 일일 토큰 한도(TPD 200K)는 자정에 한꺼번에 초기화되지 않고 **연속으로 채워지는 것으로 보인다**(2026-11-18 429 응답: Limit 200000, Used 199628, Requested 1187, "5m52s 뒤 재시도".
+- 일일 토큰 한도(TPD 200K)는 자정에 한꺼번에 초기화되지 않고 **연속으로 채워지는 것으로 보인다**(429 응답: Limit 200000, Used 199628, Requested 1187, "5m52s 뒤 재시도".
   부족분 (1187-372)토큰을 200000/86400 ≈ 2.31토큰/초로 나누면 352초라 응답과 일치). 그러면 바닥난 뒤의 지속 처리량은 분당 약 139토큰, 호출당 약 1,150토큰이면 8분에 한 번 수준이다.
   140회(약 160K 토큰)를 채우는 데 약 19시간이 걸린다. 속도 조절로는 풀 수 없고, 기다리거나 한도가 더 높은 경로가 필요하다.
   `RateLimitError`가 연속 5번 나면 남은 항목을 건너뛰고(`SkippedAfterRateLimit`) 결과를 저장한다. 같은 명령에 `--retry-from <이전 결과>`를 붙이면 계획이 있는 항목은 두고 나머지만 돌린다.
@@ -127,7 +126,7 @@ OpenAI 신형(추론) 모델은 `max_tokens` 대신 `max_completion_tokens`만 �
 - k 표(`planner.py`의 `K_BY_QUERY_COUNT`)는 LLM을 다시 부르지 않고 `--k-table "1:5,2:5,3:3,4:2"`로 바꿔 재계산할 수 있다. 값은 이 결과로 정한다(지금 값은 임시).
 - 한계: 질문은 영어 Qasper와 한국어 AI 초안이며 한 작성자가 썼다. scope(global)의 효과(초록 부착)는 Qasper로 잴 수 없다(정보 탐색형 질문뿐).
 
-### Decisions 하이브리드 계획기와 Flex (PROPOSED, 2026-11-18)
+### Decisions 하이브리드 계획기와 Flex (PROPOSED)
 
 **실제 제공자로는 실행하지 못했다.** 가짜 OpenAI 호환 서버로 배선(요청 형태, 경로 기록, 요약)만 확인했다.
 

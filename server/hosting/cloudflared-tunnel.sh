@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 원래 호스팅 방식(기존 backend/server.py docstring): 로컬 서버를 cloudflared 터널로 노출한다.
+# 로컬 서버를 cloudflared 터널로 노출한다.
 # 서버 코드는 이 방식에 의존하지 않는다. 다른 호스팅으로 바꿀 때는 이 파일을 쓰지 않으면 된다(server/hosting/README.md).
 set -euo pipefail
 
