@@ -11,10 +11,10 @@ import unittest
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent  # 실험 폴더(scripts/의 상위). 데이터는 data/, 로컬 작업은 .work/
-E3 = HERE.parent / "e3-relation"  # 공용 도구·데이터(.work, corpus.json, answer_*.py)는 e3-relation에 있다
-SRC = E3 / ".work" / "rq2" / "p0"
+COMMON = HERE.parent / "common"  # 공용 도구·데이터(answer_*.py, 코퍼스, 질문, 파싱 결과)는 common에 있다
+SRC = HERE / ".work" / "rq2" / "p0"
 sys.path.insert(0, str(HERE / "scripts"))
-sys.path.insert(0, str(E3 / "scripts"))
+sys.path.insert(0, str(COMMON / "scripts"))
 
 
 @unittest.skipUnless((SRC / "answer_inputs.json").exists() and (SRC / "answer_runs.jsonl").exists(), "RQ2 입력·생성 결과가 없다")
@@ -24,7 +24,7 @@ class RQ2JudgeFlow(unittest.TestCase):
         cls.tmp = Path(tempfile.mkdtemp())
         for n in ("answer_inputs.json", "answer_runs.jsonl"):
             shutil.copy(SRC / n, cls.tmp / n)
-        cls.env = {**os.environ, "E3_WORK": str(cls.tmp)}
+        cls.env = {**os.environ, "ANSWER_WORK": str(cls.tmp)}
         cls.judge = cls.tmp / "judge"
 
     @classmethod

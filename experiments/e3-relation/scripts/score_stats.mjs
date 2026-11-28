@@ -9,8 +9,9 @@ import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { pipeline, env } from "../../../frontend/node_modules/@huggingface/transformers/src/transformers.js";
 const here = (p) => fileURLToPath(new URL("../" + p, import.meta.url)); // 실험 폴더 기준(scripts/의 상위)
+const common = (p) => fileURLToPath(new URL(`../../common/${p}`, import.meta.url)); // 공용 데이터(코퍼스, 질문, 파싱 결과)
 const args = process.argv.slice(2);
-const qFile = args.includes("--questions") ? args[args.indexOf("--questions") + 1] : here("data/questions_draft3.json");
+const qFile = args.includes("--questions") ? args[args.indexOf("--questions") + 1] : common("data/questions_draft3.json");
 const cache = JSON.parse(readFileSync(here(".work/emb_cache.json"), "utf8"));
 const h = (s) => createHash("sha1").update(s).digest("hex");
 env.allowRemoteModels = false;
@@ -19,9 +20,9 @@ const extractor = await pipeline("feature-extraction", "Xenova/multilingual-e5-s
 const embedQ = async (t) => (await extractor(["query: " + t], { pooling: "mean", normalize: true })).tolist()[0];
 const dot = (a, b) => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * b[i]; return s; };
 const len = (t) => t.replace(/\s+/g, " ").trim().length;
-const corpus = JSON.parse(readFileSync(here("data/corpus.json"), "utf8"));
+const corpus = JSON.parse(readFileSync(common("data/corpus.json"), "utf8"));
 const papers = {};
-for (const f of readdirSync(here(".work/parsed")).filter((x) => x.endsWith(".json"))) papers[f.replace(/\.json$/, "")] = JSON.parse(readFileSync(here(".work/parsed/" + f), "utf8"));
+for (const f of readdirSync(common(".work/parsed")).filter((x) => x.endsWith(".json"))) papers[f.replace(/\.json$/, "")] = JSON.parse(readFileSync(here(".work/parsed/" + f), "utf8"));
 const norm = (t) => t.toLowerCase().replace(/[^a-z]/g, "");
 const citedCore = (cur) => { const out = []; for (const r of Object.values(papers[cur].references)) { const hit = corpus.papers.find((c) => c.role === "core" && c.key !== cur && (r.arxivId === c.arxivId || norm(r.title ?? "").startsWith(c.titlePrefix))); if (hit && !out.includes(hit.key)) out.push(hit.key); } return out; };
 const dis = corpus.papers.filter((p) => p.role === "distractor").map((p) => p.key);

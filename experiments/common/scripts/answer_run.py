@@ -12,7 +12,7 @@
   GENERATOR=openai가 필요하다. 키는 출력·파일에 남기지 않는다.
 
 사용:
-  cd experiments/e3-relation
+  cd experiments/e3-relation   # 기본 작업 폴더는 e3-relation/.work
   python3 answer_run.py --dry-run                 # 호출 없이 생성 수·프롬프트 크기만
   python3 answer_run.py --limit 3 --reps 1        # 소량
   python3 answer_run.py --reps 3                  # 전체(입력 수 × 3)
@@ -39,9 +39,9 @@ from app.generator import make_generator  # noqa: E402
 from app.schemas import ChatRequest  # noqa: E402
 from prompt_variants import VARIANTS, prompt_sha  # noqa: E402
 
-# 작업 폴더. 환경변수 E3_WORK(HERE 기준 상대 경로 또는 절대 경로)로 바꿀 수 있다. 기본값 `.work`는 기존 E3 답변 단계 실행이다.
+# 작업 폴더. 환경변수 ANSWER_WORK(experiments/ 기준 상대 경로 또는 절대 경로)로 바꾼다. 기본값 `e3-relation/.work`는 E3 답변 단계 실행이다(RQ2·KI-35는 자기 폴더의 `.work/…`를 지정).
 # KI-35 측정은 `.work/ki35/p0`, `.work/ki35/v1`처럼 변형마다 폴더를 따로 쓴다.
-WORK = HERE / os.environ.get("E3_WORK", ".work")
+WORK = HERE.parent / os.environ.get("ANSWER_WORK", "e3-relation/.work")
 INPUTS = WORK / "answer_inputs.json"
 RUNS = WORK / "answer_runs.jsonl"
 # 인용 표시는 제품 화면의 배지 파서(frontend/src/lib/chat/citations.ts의 CITATION_GROUP)와 같은 규칙으로 읽는다.

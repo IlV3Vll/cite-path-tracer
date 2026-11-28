@@ -5,7 +5,7 @@ from pathlib import Path
 from rq2_cc_instructions import CC_INSTRUCTIONS, CC_INSTRUCTIONS_SHA
 
 HERE = Path(__file__).resolve().parent.parent  # 실험 폴더(scripts/의 상위). 데이터는 data/, 로컬 작업은 .work/
-E3 = HERE.parent / "e3-relation"  # 공용 도구·데이터(.work, corpus.json, answer_*.py)는 e3-relation에 있다
+COMMON = HERE.parent / "common"  # 공용 도구·데이터(answer_*.py, 코퍼스, 질문, 파싱 결과)는 common에 있다
 
 
 class RQ2CCInstructions(unittest.TestCase):

@@ -10,7 +10,7 @@ import re
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent  # 실험 폴더(scripts/의 상위). 데이터는 data/, 로컬 작업은 .work/
-PARSED = HERE.parent / "e3-relation" / ".work" / "parsed"
+PARSED = HERE.parent / "common" / ".work" / "parsed"
 CORPUS = ["CoT", "ZSR", "Demo", "SC", "STaR"]
 ARMS = {"F400": (400, 100), "F600": (600, 150)}
 

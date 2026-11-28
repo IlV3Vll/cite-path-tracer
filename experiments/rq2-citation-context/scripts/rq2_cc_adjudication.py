@@ -1,7 +1,7 @@
 """CC 사용자 판정 시트: Gemini가 CC=0으로 준 인용을 사용자가 근거 chunk 본문과 대조해 판정하도록 묶는다.
 
 맹검 한계: 0으로 준 인용만 모으므로 Gemini의 판정이 드러난다(이유 문장은 저장돼 있지 않아 보이지 않는다).
-사용법(E3_WORK=$PWD/.work/rq2/p0):
+사용법(ANSWER_WORK=rq2-citation-context/.work/rq2/p0):
   python3 rq2_cc_adjudication.py make      → judge/cc_adjudication.md, cc_adjudication_template.json, cc_adjudication_key.json
   python3 rq2_cc_adjudication.py compare   → 사용자 판정(judge/cc_adjudication_user.json)과 Gemini 대조 요약
 같은 ID가 한 답변에서 여러 번 인용되면 Gemini의 0이 어느 위치인지 알 수 없어, 그 ID의 모든 위치를 따로 판정하게 한다.
@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "e3-relation" / "scripts"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "common" / "scripts"))
 import rq2_judge as R  # noqa: E402
 from answer_judge import evidence_text  # noqa: E402
 

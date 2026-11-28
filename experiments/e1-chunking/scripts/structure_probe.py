@@ -2,7 +2,7 @@
 
 S = 제품 chunker chunk, F400/F600 = 문서 전체 텍스트(문단을 공백으로 이음)를 고정 길이로 자른 창(겹침 100/150).
 '포함' = 그 gold span의 모든 키 span이 한 chunk(창) 안에서 각각 n-gram coverage>=0.8.
-사전 기록하는 예상의 근거이며 결과가 아니다. 로컬 전용 데이터(.work, ../e3-relation/.work/parsed)를 읽는다.
+사전 기록하는 예상의 근거이며 결과가 아니다. 로컬 전용 데이터(.work, ../common/.work/parsed)를 읽는다.
 실행: python3 structure_probe.py .work/e1_questions_draft3.json [--by-question]
 """
 from __future__ import annotations

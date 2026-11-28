@@ -1,6 +1,6 @@
 """E1 키 span 유효성 검사 (LLM 호출 없음, 로컬 전용 데이터 사용).
 
-입력: .work/e1_questions_draft*.json(논문 발췌 포함, 저장소에 올리지 않음)과 ../e3-relation/.work/parsed/*.json(제품 파서 결과).
+입력: .work/e1_questions_draft*.json(논문 발췌 포함, 저장소에 올리지 않음)과 ../common/.work/parsed/*.json(제품 파서 결과).
 검사(프로토콜 E1_PROTOCOL.md §키 span 유효성):
   1) 토큰 수가 4 미만이면 경고한다(연속 n-gram의 구분력이 약하다).
   2) 키 span이 정답 위치 밖의 chunk(5편 전체)에서도 coverage>=0.8이면 보고한다. 정답 위치 = 그 gold span의 키 span 평균 coverage가
@@ -16,7 +16,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent  # 실험 폴더(scripts/의 상위). 데이터는 data/, 로컬 작업은 .work/
-PARSED = HERE.parent / "e3-relation" / ".work" / "parsed"
+PARSED = HERE.parent / "common" / ".work" / "parsed"
 CORPUS = ["CoT", "ZSR", "Demo", "SC", "STaR"]
 
 

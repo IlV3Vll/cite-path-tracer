@@ -1,6 +1,6 @@
 """RQ2 C 계열(인용 대상 논문 안 검색)의 실현 가능성 정량 분석 (탐색, LLM 호출 없음, 새 조건을 정하지 않음).
 
-입력: .work/rq2_c_rank_{orig,ctx,sub1,sub2}.json(인용 대상 논문 전체 chunk 순위), 채점 결과(E3_WORK=.work/rq2/p0 의 judged.json 등)
+입력: .work/rq2_c_rank_{orig,ctx,sub1,sub2}.json(인용 대상 논문 전체 chunk 순위), 채점 결과(ANSWER_WORK=rq2-citation-context/.work/rq2/p0 의 judged.json 등)
 출력: 표준 출력(마크다운).
 
 질문: "오라클(CO)에서 본 성공이 검색으로 옮겨질 수 있는가?"를 세 갈래로 나눠 본다.
@@ -10,7 +10,7 @@
      A와 CO에서 정한 모형이 C의 관측을 설명하는지로, C와 CO의 차이가 검색 때문인지 활용 능력 때문인지 가른다.
   4) 검정력: 새 문항 세트에서 효과를 보려면 문항이 몇 개 필요한가(쌍체 이분형, 정확 부호 검정).
 주의: 12문항(5편에서 나옴), Gold는 제가 작성했고 7문항의 Gold에 초록 chunk가 있다. 12문항을 이미 본 뒤의 사후 분석이며 효과 주장이 아니라 실현 가능성의 크기 추정이다.
-실행: cd experiments/rq2-citation-context && E3_WORK=.work/rq2/p0 python3 rq2_c_feasibility.py
+실행: cd experiments/rq2-citation-context && ANSWER_WORK=rq2-citation-context/.work/rq2/p0 python3 rq2_c_feasibility.py
 """
 from __future__ import annotations
 
@@ -23,12 +23,12 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent  # 실험 폴더(scripts/의 상위). 데이터는 data/, 로컬 작업은 .work/
-E3 = HERE.parent / "e3-relation"  # 공용 도구·데이터(.work, corpus.json, answer_*.py)는 e3-relation에 있다
+COMMON = HERE.parent / "common"  # 공용 도구·데이터(answer_*.py, 코퍼스, 질문, 파싱 결과)는 common에 있다
 sys.path.insert(0, str(HERE / "scripts"))
-sys.path.insert(0, str(E3 / "scripts"))
+sys.path.insert(0, str(COMMON / "scripts"))
 import rq2_judge as J  # noqa: E402
 
-W = E3 / ".work"
+W = HERE / ".work"
 KS = [1, 3, 5, 10, 15, 20, 30]
 NO_ABSTRACT_QS = ["R01", "R02", "R04", "R07", "R11"]  # 인용 대상 Gold에 초록 chunk가 없는 문항(rq2_questions.json 기준으로 아래에서 다시 계산한다)
 

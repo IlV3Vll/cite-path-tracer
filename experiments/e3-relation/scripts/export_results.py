@@ -7,7 +7,6 @@
 식별자(질문 ID·Trail·조건·입력 해시·반복 번호)와 점수만 담는다.
 
 사용: python scripts/export_results.py            # 기본 .work
-      E3_WORK=.work python scripts/export_results.py
 """
 from __future__ import annotations
 
@@ -17,7 +16,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent  # 실험 폴더(scripts/의 상위). 데이터는 data/, 로컬 작업은 .work/
-sys.path.insert(0, str(HERE / "scripts"))
+sys.path.insert(0, str(HERE.parent / "common" / "scripts"))
 from answer_run import WORK  # noqa: E402
 from answer_score import load, score_all  # noqa: E402
 

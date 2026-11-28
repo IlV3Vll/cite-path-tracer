@@ -8,9 +8,10 @@ import { readFileSync, writeFileSync, readdirSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 const here = (p) => fileURLToPath(new URL("../" + p, import.meta.url)); // 실험 폴더 기준(scripts/의 상위)
+const common = (p) => fileURLToPath(new URL(`../../common/${p}`, import.meta.url)); // 공용 데이터(코퍼스, 질문, 파싱 결과)
 const h = (s) => createHash("sha1").update(s).digest("hex");
 const len = (t) => t.replace(/\s+/g, " ").trim().length;
-const parsedDir = here(".work/parsed");
+const parsedDir = common(".work/parsed");
 const papers = {};
 for (const f of readdirSync(parsedDir).filter((x) => x.endsWith(".json"))) papers[f.replace(/\.json$/, "")] = JSON.parse(readFileSync(`${parsedDir}/${f}`, "utf8"));
 const texts = [];

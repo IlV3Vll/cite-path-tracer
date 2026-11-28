@@ -10,7 +10,7 @@ import json
 from collections import Counter, defaultdict
 from pathlib import Path
 
-W = Path(__file__).resolve().parents[2] / "e3-relation" / ".work"  # 데이터는 e3-relation/.work
+W = Path(__file__).resolve().parents[2] / "rq2-citation-context" / ".work"  # 로컬 작업 폴더(실험 폴더/.work)
 
 
 def rows(name):

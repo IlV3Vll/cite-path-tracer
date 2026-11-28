@@ -20,18 +20,19 @@ import { fileURLToPath } from "node:url";
 import { buildChatPayload } from "../../../frontend/src/lib/chat/chatPayload.ts";
 
 const here = (p) => fileURLToPath(new URL("../" + p, import.meta.url)); // 실험 폴더 기준(scripts/의 상위)
+const common = (p) => fileURLToPath(new URL(`../../common/${p}`, import.meta.url)); // 공용 데이터(코퍼스, 질문, 파싱 결과)
 const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf(`--${n}`); return i >= 0 ? args[i + 1] : d; };
 
 const results = JSON.parse(readFileSync(here(opt("results", ".work/product_results.json")), "utf8"));
-const qFile = JSON.parse(readFileSync(here("data/questions_draft3.json"), "utf8"));
+const qFile = JSON.parse(readFileSync(common("data/questions_draft3.json"), "utf8"));
 const questions = new Map(qFile.questions.map((q) => [q.id, q]));
 
 // chunk와 참고문헌 로드. 키는 `paper:chunkId`(product_results의 표기와 같다).
 const chunkByKey = new Map();
 const refsByPaper = new Map();
 for (const paper of ["CoT", "ZSR", "SC", "Demo", "STaR", "L2M", "AutoCoT", "Cplx"]) {
-  const d = JSON.parse(readFileSync(here(`.work/parsed/${paper}.json`), "utf8"));
+  const d = JSON.parse(readFileSync(common(`.work/parsed/${paper}.json`), "utf8"));
   refsByPaper.set(paper, d.references ?? {});
   for (const s of d.sections) {
     for (const p of s.paragraphs) {

@@ -1,6 +1,6 @@
 """answer_run.py·answer_smoke.py 테스트. 실제 제공자·키 없이 로컬 가짜 OpenAI 호환 서버로 확인한다.
 
-실행: cd experiments/e3-relation && python3 -m unittest test_answer_run -v   (`.work/answer_inputs.json` 필요)
+실행: cd experiments/common/scripts && python3 -m unittest test_answer_run -v   (ANSWER_WORK의 answer_inputs.json 필요, 기본 e3-relation/.work)
 """
 import argparse
 import asyncio
@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-HERE = Path(__file__).resolve().parent.parent  # 실험 폴더(scripts/의 상위). 데이터는 data/, 로컬 작업은 .work/
+HERE = Path(__file__).resolve().parent.parent  # common/(scripts/의 상위)
 sys.path.insert(0, str(HERE / "scripts"))
 sys.path.insert(0, str(HERE.parents[1] / "server"))
 
@@ -148,7 +148,7 @@ class ResumeTest(unittest.TestCase):
 class SmokeTest(unittest.IsolatedAsyncioTestCase):
     async def test_smoke_runs_end_to_end_against_fake_provider(self):
         cap = []
-        out = HERE / ".work" / "smoke_out.json"
+        out = answer_run.WORK / "smoke_out.json"
         with live_server(provider(cap, content=("답 [T1E1]",))) as base:
             env = {"GENERATOR": "openai", "LLM_API_KEY": "k", "LLM_MODEL": "gpt-6-luna", "LLM_BASE_URL": base + "/v1",
                    "LLM_TOKEN_PARAM": "max_completion_tokens", "LLM_TEMPERATURE": "1"}
@@ -168,7 +168,7 @@ class SmokeTest(unittest.IsolatedAsyncioTestCase):
             with mock.patch.dict(os.environ, env):
                 code = await answer_smoke.main_async(argparse.Namespace(n=1, long=False))
         self.assertEqual(code, 1)
-        (HERE / ".work" / "smoke_out.json").unlink(missing_ok=True)
+        (answer_run.WORK / "smoke_out.json").unlink(missing_ok=True)
 
 
 if __name__ == "__main__":

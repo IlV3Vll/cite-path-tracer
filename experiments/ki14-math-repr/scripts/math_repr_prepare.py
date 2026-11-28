@@ -6,8 +6,8 @@ import re
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent  # 실험 폴더(scripts/의 상위). 데이터는 data/, 로컬 작업은 .work/
-E3 = HERE.parent / "e3-relation"  # 공용 도구·데이터(.work, corpus.json, answer_*.py)는 e3-relation에 있다
-W = E3 / ".work"
+COMMON = HERE.parent / "common"  # 공용 도구·데이터(answer_*.py, 코퍼스, 질문, 파싱 결과)는 common에 있다
+W = HERE / ".work"
 ARMS = {"DBL": "parsed_before", "TEX": "parsed_ki14fix", "RND": "parsed_rendered"}
 MIN_CHARS = 50
 
@@ -21,7 +21,7 @@ def alnum(s):
 
 
 def main():
-    corpus = json.loads((E3 / "data" / "corpus.json").read_text(encoding="utf-8"))
+    corpus = json.loads((COMMON / "data" / "corpus.json").read_text(encoding="utf-8"))
     by_arxiv = {p["arxivId"]: p["key"] for p in corpus["papers"]}
     prefix = {p["key"]: p["titlePrefix"] for p in corpus["papers"]}
     texts, index = [], {}
@@ -33,13 +33,13 @@ def main():
         return index[s]
 
     out = {"arms": {}, "q_e3": {}, "q_rq2": {}, "rq2_ctx": {}}
-    q3 = json.loads((E3 / "data" / "questions_draft3.json").read_text(encoding="utf-8"))["questions"]
+    q3 = json.loads((COMMON / "data" / "questions_draft3.json").read_text(encoding="utf-8"))["questions"]
     for q in q3:
         if q.get("track") != "skip":
             out["q_e3"][q["id"]] = tid("query: " + q["question"])
     qr = json.loads((HERE.parent / "rq2-citation-context" / "data" / "rq2_questions.json").read_text(encoding="utf-8"))["questions"]
     for arm, d in ARMS.items():
-        parsed = {k: json.loads((W / d / f"{k}.json").read_text(encoding="utf-8")) for k in prefix}
+        parsed = {k: json.loads((COMMON / ".work" / d / f"{k}.json").read_text(encoding="utf-8")) for k in prefix}
         out["arms"][arm] = {}
         for k, p in parsed.items():
             cs = [c for s in p["sections"] for c in s["paragraphs"] if norm_len(c["text"]) >= MIN_CHARS]

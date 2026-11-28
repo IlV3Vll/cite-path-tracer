@@ -4,11 +4,11 @@
 약어는 질문 속 논문 이름과 짝짓기 쉬워 오귀속을 과소평가했을 수 있다(타당성 위협). 이 스크립트는 같은 근거·같은 질문에서 라벨만 바꾼다.
 선택 규칙(결과를 보기 전에 고정): 근거의 paperId 종류가 2개 이상인 입력. 단일 논문 입력(A 조건 전부 등)은 논문 혼동이 구조적으로 불가능해 제외한다.
 
-사용(저장소 루트가 아니라 이 폴더에서):
-  python3 ki35_inputs.py                 # .work/answer_inputs.json → .work/ki35/p0·v1/answer_inputs.json (같은 파일 두 벌)
-이후 변형마다 작업 폴더를 따로 쓴다(E3_WORK는 이 폴더 기준 상대 경로 또는 절대 경로):
-  E3_WORK=.work/ki35/p0 python3 answer_run.py --variant p0 --reps 3
-  E3_WORK=.work/ki35/v1 python3 answer_run.py --variant v1 --reps 3
+사용(실험 폴더 experiments/ki35-attribution에서):
+  python3 scripts/ki35_inputs.py         # ../e3-relation/.work/answer_inputs.json → .work/ki35/p0·v1/answer_inputs.json (같은 파일 두 벌)
+이후 변형마다 작업 폴더를 따로 쓴다(ANSWER_WORK는 이 폴더 기준 상대 경로 또는 절대 경로):
+  ANSWER_WORK=ki35-attribution/.work/ki35/p0 python3 ../common/scripts/answer_run.py --variant p0 --reps 3
+  ANSWER_WORK=ki35-attribution/.work/ki35/v1 python3 ../common/scripts/answer_run.py --variant v1 --reps 3
 """
 from __future__ import annotations
 
@@ -18,16 +18,17 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent  # 실험 폴더(scripts/의 상위). 데이터는 data/, 로컬 작업은 .work/
-E3 = HERE.parent / "e3-relation"  # 공용 도구·데이터(.work, corpus.json, answer_*.py)는 e3-relation에 있다
+E3 = HERE.parent / "e3-relation"  # 입력 원본(E3의 answer_inputs.json)은 e3-relation/.work에 있다
+COMMON = HERE.parent / "common"  # 공용 도구·데이터(answer_*.py, 코퍼스, 질문, 파싱 결과)는 common에 있다
 sys.path.insert(0, str(HERE / "scripts"))
-sys.path.insert(0, str(E3 / "scripts"))
+sys.path.insert(0, str(COMMON / "scripts"))
 sys.path.insert(0, str(HERE.parents[1] / "server"))
 
 from app.schemas import ChatRequest  # noqa: E402
 
 SRC = E3 / ".work" / "answer_inputs.json"
-CORPUS = E3 / "data" / "corpus.json"
-OUT_DIRS = [E3 / ".work" / "ki35" / "p0", E3 / ".work" / "ki35" / "v1"]
+CORPUS = COMMON / "data" / "corpus.json"
+OUT_DIRS = [HERE / ".work" / "ki35" / "p0", HERE / ".work" / "ki35" / "v1"]
 
 
 def paper_id_map(corpus: dict) -> dict[str, str]:

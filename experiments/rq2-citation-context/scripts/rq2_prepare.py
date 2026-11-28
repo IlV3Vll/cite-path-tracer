@@ -1,7 +1,7 @@
 """RQ2 생성 입력 준비: .work/rq2_inputs.json(rq2_inputs.mjs 출력)을 생성 실행기(answer_run.py)가 읽는 형태로 쓴다.
 
 출력: .work/rq2/<variant>/answer_inputs.json  (items: key, id, trail="RQ2", stratum="RQ2", cond, payload, evidenceKeys, evidenceChars)
-실행(사용자): E3_WORK=.work/rq2/p0 python3 ../e3-relation/answer_run.py --variant p0 --reps 3
+실행(사용자): ANSWER_WORK=rq2-citation-context/.work/rq2/p0 python3 ../common/scripts/answer_run.py --variant p0 --reps 3
   - 같은 payload(conversationId 제외)는 생성 실행기가 한 번만 생성하고 여러 조건이 같이 쓴다(예: B와 CO가 같은 근거를 받는 문항).
     이런 조건 쌍은 같은 답변을 공유하므로 이 파일의 `shared`에 기록하고, 해석에서 독립 표본으로 세지 않는다.
 """
@@ -11,8 +11,8 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent  # 실험 폴더(scripts/의 상위). 데이터는 data/, 로컬 작업은 .work/
-E3 = HERE.parent / "e3-relation"  # 공용 도구·데이터(.work, corpus.json, answer_*.py)는 e3-relation에 있다
-SRC = E3 / ".work" / "rq2_inputs.json"
+COMMON = HERE.parent / "common"  # 공용 도구·데이터(answer_*.py, 코퍼스, 질문, 파싱 결과)는 common에 있다
+SRC = HERE / ".work" / "rq2_inputs.json"
 
 
 def payload_hash(payload: dict) -> str:
@@ -35,7 +35,7 @@ def build(src: dict, variant: str = "p0") -> dict:
 
 def main() -> int:
     variant = sys.argv[1] if len(sys.argv) > 1 else "p0"
-    out_dir = E3 / ".work" / "rq2" / variant
+    out_dir = HERE / ".work" / "rq2" / variant
     out_dir.mkdir(parents=True, exist_ok=True)
     out = build(json.loads(SRC.read_text(encoding="utf-8")), variant)
     (out_dir / "answer_inputs.json").write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")

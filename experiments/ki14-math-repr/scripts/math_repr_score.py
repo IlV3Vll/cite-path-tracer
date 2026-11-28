@@ -12,8 +12,8 @@ from pathlib import Path
 import numpy as np
 
 HERE = Path(__file__).resolve().parent.parent  # 실험 폴더(scripts/의 상위). 데이터는 data/, 로컬 작업은 .work/
-E3 = HERE.parent / "e3-relation"  # 공용 도구·데이터(.work, corpus.json, answer_*.py)는 e3-relation에 있다
-W = E3 / ".work"
+COMMON = HERE.parent / "common"  # 공용 도구·데이터(answer_*.py, 코퍼스, 질문, 파싱 결과)는 common에 있다
+W = HERE / ".work"
 SEED = 20261122
 B = 10000
 K = 5
@@ -44,10 +44,10 @@ def main():
     T = json.loads((W / "math_repr_texts.json").read_text(encoding="utf-8"))
     V = np.array(json.loads((W / "math_repr_vecs.json").read_text(encoding="utf-8")), dtype=np.float32)
     arms = T["arms"]
-    corpus = json.loads((E3 / "data" / "corpus.json").read_text(encoding="utf-8"))
+    corpus = json.loads((COMMON / "data" / "corpus.json").read_text(encoding="utf-8"))
     meta = {p["key"]: p for p in corpus["papers"]}
     distractors = [p["key"] for p in corpus["papers"] if p["role"] == "distractor"]
-    refs = {k: json.loads((W / "parsed_ki14fix" / f"{k}.json").read_text(encoding="utf-8"))["references"] for k in meta}
+    refs = {k: json.loads((COMMON / ".work" / "parsed_ki14fix" / f"{k}.json").read_text(encoding="utf-8"))["references"] for k in meta}
 
     def cited_core(cur):
         out = []
@@ -78,7 +78,7 @@ def main():
         c = next((c for c in arms[arm][g[0]] if c["id"] == g[1]), None)
         return None if c is None else c["ti"]
 
-    q3 = [q for q in json.loads((E3 / "data" / "questions_draft3.json").read_text(encoding="utf-8"))["questions"] if q.get("track") != "skip"]
+    q3 = [q for q in json.loads((COMMON / "data" / "questions_draft3.json").read_text(encoding="utf-8"))["questions"] if q.get("track") != "skip"]
     rows = {"E3_B": {}, "E3_A": {}, "RQ2_C": {}}
     missing = []
     for q in q3:

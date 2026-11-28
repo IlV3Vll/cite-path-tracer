@@ -4,7 +4,7 @@ E3의 answer_judge.py와 같은 흐름이지만 RQ2 입력(.work/rq2/p0)과 `rq2
 P·U·X·근거 부족 → answer_judge.INSTRUCTIONS(sha 6d9189e76d92), CC → rq2_cc_instructions.CC_INSTRUCTIONS(sha 5d0322715522).
 E3·KI-35 묶음과 다른 점: 항목마다 `[질문이 가리키는 현재 논문]` 줄을 넣는다(RQ2_PROTOCOL §4, 지시문 본문은 그대로).
 
-실행은 E3_WORK=.work/rq2/p0 에서 한다(answer_inputs.json, answer_runs.jsonl이 거기 있어야 한다).
+실행은 ANSWER_WORK=rq2-citation-context/.work/rq2/p0 에서 한다(answer_inputs.json, answer_runs.jsonl이 거기 있어야 한다).
   1) python3 rq2_judge.py packets   → .work/rq2/p0/judge/ 에 batch_NN.txt(P·U·X), cc_batch_NN.txt(CC), user_sample.md, 템플릿, key.json
   2) Gemini 새 대화마다 묶음 하나씩 올려 JSON 응답을 judge/out/ 에 저장(batch_NN.json, cc_batch_NN.json). 사용자는 user_sample.md를 채점해
      judge/user_grades.json, judge/user_cc_grades.json 으로 저장
@@ -24,9 +24,9 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent  # 실험 폴더(scripts/의 상위). 데이터는 data/, 로컬 작업은 .work/
-E3 = HERE.parent / "e3-relation"  # 공용 도구·데이터(.work, corpus.json, answer_*.py)는 e3-relation에 있다
+COMMON = HERE.parent / "common"  # 공용 도구·데이터(answer_*.py, 코퍼스, 질문, 파싱 결과)는 common에 있다
 sys.path.insert(0, str(HERE / "scripts"))
-sys.path.insert(0, str(E3 / "scripts"))
+sys.path.insert(0, str(COMMON / "scripts"))
 sys.path.insert(0, str(HERE.parents[1] / "server"))
 from answer_run import CITE_GROUP, INPUTS, RUNS, WORK, parse_citations  # noqa: E402
 from answer_judge import (INSTRUCTIONS, INSTRUCTIONS_SHA, PAPER_NAMES, cohen_kappa, evidence_text,  # noqa: E402

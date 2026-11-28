@@ -19,17 +19,18 @@ import { fileURLToPath } from "node:url";
 import { pipeline, env } from "../../../frontend/node_modules/@huggingface/transformers/src/transformers.js";
 
 const here = (p) => fileURLToPath(new URL("../" + p, import.meta.url)); // 실험 폴더 기준(scripts/의 상위)
+const common = (p) => fileURLToPath(new URL(`../../common/${p}`, import.meta.url)); // 공용 데이터(코퍼스, 질문, 파싱 결과)
 const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf(`--${n}`); return i >= 0 ? args[i + 1] : d; };
-const qFile = opt("questions", here("data/questions_draft3.json"));
-const parsedDir = opt("parsed", here(".work/parsed"));
+const qFile = opt("questions", common("data/questions_draft3.json"));
+const parsedDir = opt("parsed", common(".work/parsed"));
 const outFile = opt("out", here(".work/o1_results.json"));
 const K = 5, MIN_CHARS = 50;
 // δ 스윕: e5 점수가 좁은 구간에 몰리므로(실험 C) 작은 값부터 넓게 훑는다. 0은 최고 점수 논문만, Infinity는 라우팅 없음(=B).
 const DELTAS = [0, 0.01, 0.02, 0.03, 0.05, 0.08, Infinity];
 mkdirSync(here(".work"), { recursive: true });
 
-const corpus = JSON.parse(readFileSync(here("data/corpus.json"), "utf8"));
+const corpus = JSON.parse(readFileSync(common("data/corpus.json"), "utf8"));
 const meta = Object.fromEntries(corpus.papers.map((p) => [p.key, p]));
 const norm = (t) => t.toLowerCase().replace(/[^a-z]/g, "");
 const papers = {};

@@ -12,12 +12,12 @@
   export GENERATOR=openai LLM_API_KEY=...        # 키
   export LLM_MODEL=gpt-6-luna LLM_BASE_URL=https://api.openai.com/v1
   export LLM_TOKEN_PARAM=max_completion_tokens LLM_TEMPERATURE=1
-  cd experiments/e3-relation
-  node answer_inputs.mjs 가 만든 .work/answer_inputs.json 이 있어야 한다(node answer_inputs.mjs).
-  python3 answer_smoke.py                 # 서로 다른 3개 입력 1회씩(약 3회 호출)
-  python3 answer_smoke.py --n 5 --long    # 프롬프트가 가장 긴 입력을 포함해 5개
+  cd experiments/e3-relation                # 실험 폴더에서 실행한다. 입력은 ANSWER_WORK(기본 e3-relation/.work)의 answer_inputs.json
+  node scripts/answer_inputs.mjs            # .work/answer_inputs.json 이 있어야 한다
+  python3 ../common/scripts/answer_smoke.py                 # 서로 다른 3개 입력 1회씩(약 3회 호출)
+  python3 ../common/scripts/answer_smoke.py --n 5 --long    # 프롬프트가 가장 긴 입력을 포함해 5개
 
-결과는 화면에 요약하고 .work/smoke_out.json에 답변 본문까지 저장한다. 실제 제공자 호출 비용이 든다.
+결과는 화면에 요약하고 ANSWER_WORK 작업 폴더의 smoke_out.json에 답변 본문까지 저장한다. 실제 제공자 호출 비용이 든다.
 """
 from __future__ import annotations
 
@@ -27,10 +27,10 @@ import json
 import sys
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent.parent  # 실험 폴더(scripts/의 상위). 데이터는 data/, 로컬 작업은 .work/
+HERE = Path(__file__).resolve().parent.parent  # common/(scripts/의 상위)
 sys.path.insert(0, str(HERE / "scripts"))
 
-from answer_run import INPUTS, parse_citations, build_messages, capture_stream, unique_inputs  # noqa: E402
+from answer_run import INPUTS, WORK, parse_citations, build_messages, capture_stream, unique_inputs  # noqa: E402
 from app.generator import make_generator  # noqa: E402
 
 
@@ -94,8 +94,8 @@ async def main_async(args: argparse.Namespace) -> int:
             f"{'문제: ' + ', '.join(flags) if flags else '이상 없음'}"
         )
         results.append({"id": e["id"], "stratum": e["stratum"], "prompt_chars": chars, "evidence_ids": ids, **rec, "cited_ids": cited, "cite_nonstandard": nonstandard, "flags": flags})
-    (HERE / ".work" / "smoke_out.json").write_text(json.dumps(results, ensure_ascii=False, indent=1), encoding="utf-8")
-    print(f"\n{len(results)}건 중 문제 {problems}건. 본문은 .work/smoke_out.json")
+    (WORK / "smoke_out.json").write_text(json.dumps(results, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"\n{len(results)}건 중 문제 {problems}건. 본문은 {WORK / 'smoke_out.json'}")
     if problems:
         print("문제가 있으면 이 출력을 그대로 알려 준다(특히 finish_reason=length는 max_tokens 4096을 추론이 소진했다는 뜻이다).")
     return 1 if problems else 0

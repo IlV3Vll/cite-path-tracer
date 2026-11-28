@@ -15,17 +15,18 @@ import { fileURLToPath } from "node:url";
 import { pipeline, env } from "../../../frontend/node_modules/@huggingface/transformers/src/transformers.js";
 
 const here = (p) => fileURLToPath(new URL("../" + p, import.meta.url)); // 실험 폴더 기준(scripts/의 상위)
+const common = (p) => fileURLToPath(new URL(`../../common/${p}`, import.meta.url)); // 공용 데이터(코퍼스, 질문, 파싱 결과)
 const args = process.argv.slice(2);
 const opt = (n, d) => { const i = args.indexOf(`--${n}`); return i >= 0 ? args[i + 1] : d; };
-const qFile = opt("questions", here("data/questions_draft3.json"));
-const parsedDir = opt("parsed", here(".work/parsed"));
+const qFile = opt("questions", common("data/questions_draft3.json"));
+const parsedDir = opt("parsed", common(".work/parsed"));
 const outFile = opt("out", here(".work/c1_results.json"));
 const K = 5, CUR_RESERVE = 2, MIN_CHARS = 50;
 const SLOT_A = 2, SLOT_B = 2; // C1 (사전 고정)
 const LAMBDAS = [0.01, 0.005, 0.02]; // C2 (사전 고정; 0.01이 주 결과)
 mkdirSync(here(".work"), { recursive: true });
 
-const corpus = JSON.parse(readFileSync(here("data/corpus.json"), "utf8"));
+const corpus = JSON.parse(readFileSync(common("data/corpus.json"), "utf8"));
 const meta = Object.fromEntries(corpus.papers.map((p) => [p.key, p]));
 const norm = (t) => t.toLowerCase().replace(/[^a-z]/g, "");
 const papers = {};

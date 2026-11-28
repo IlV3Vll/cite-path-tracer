@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { pipeline, env } from "../../../frontend/node_modules/@huggingface/transformers/src/transformers.js";
 
 const here = (p) => fileURLToPath(new URL("../" + p, import.meta.url)); // 실험 폴더 기준(scripts/의 상위)
-const e3 = (p) => fileURLToPath(new URL(`../../e3-relation/${p}`, import.meta.url)); // 공용 데이터(.work, corpus.json)는 e3-relation에 있다
+const common = (p) => fileURLToPath(new URL(`../../common/${p}`, import.meta.url)); // 공용 데이터(코퍼스, 질문, 파싱 결과)
 env.allowRemoteModels = false;
 env.localModelPath = here("../../frontend/public/models/");
 const extractor = await pipeline("feature-extraction", "Xenova/multilingual-e5-small", { dtype: "q8", device: "cpu" });
@@ -16,7 +16,7 @@ const argv = process.argv.slice(2);
 const opt = (n, d) => { const i = argv.indexOf(`--${n}`); return i >= 0 ? argv[i + 1] : d; };
 const OUT = opt("out", ".work/math_repr_vecs.json");
 const CHECK = Number(opt("check", "30"));
-const { texts } = JSON.parse(readFileSync(e3(".work/math_repr_texts.json"), "utf8"));
+const { texts } = JSON.parse(readFileSync(here(".work/math_repr_texts.json"), "utf8"));
 const one = async (t) => (await extractor([t], { pooling: "mean", normalize: true })).tolist()[0];
 const vecs = [];
 const t0 = Date.now();
@@ -24,7 +24,7 @@ for (let i = 0; i < texts.length; i++) {
   vecs.push(await one(texts[i]));
   if ((i + 1) % 200 === 0) console.error(i + 1, "/", texts.length, `${((Date.now() - t0) / 1000).toFixed(0)}s`);
 }
-writeFileSync(e3(OUT), JSON.stringify(vecs.map((v) => v.map((x) => Math.round(x * 1e7) / 1e7))));
+writeFileSync(here(OUT), JSON.stringify(vecs.map((v) => v.map((x) => Math.round(x * 1e7) / 1e7))));
 // 재현성 점검(고정 시드 대신 균등 간격)
 let worst = 0;
 for (let j = 0; j < CHECK; j++) {
