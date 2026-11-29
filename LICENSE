@@ -1,9 +1,9 @@
 Copyright (c) 2026 IlV3Vll. All rights reserved.
 
-This repository (source code, documentation and data files authored for this
-project) is provided for viewing and evaluation only. No license is granted to
-copy, modify, distribute, sublicense or otherwise use it, in whole or in part,
-without the prior written permission of the copyright holder.
+No license is granted to use, copy, modify, distribute or sublicense this
+repository (source code, documentation and data files authored for this
+project), in whole or in part, without the prior written permission of the
+copyright holder.
 
 Third-party components that are included in this repository or in packages
 built from it (embedding model weights, libraries) are not covered by the
