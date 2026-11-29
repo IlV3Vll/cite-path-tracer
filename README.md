@@ -5,10 +5,6 @@
 
 > **상태:** 개발 중인 연구용 프로토타입 (상세 현황은 [구현 현황 표](docs/05_IMPLEMENTATION_STATUS.md) 참고)
 
-
-
-
-
 ---
 
 ## 1. 문제 정의와 설계 방향
@@ -20,7 +16,7 @@
 
 ## 2. 동작 방식
 
-![alt text](image.png)
+![alt text](docs/images/image.png)
 
 1. **로컬 수집·인덱싱:** Chrome 확장이 `arxiv.org/html/*` 페이지에서 문단·인용·참고문헌을 파싱해 IndexedDB에 저장하고, 각 chunk를 브라우저 안에서 임베딩합니다.
 2. **로컬 Trail 검색:** 사용자가 사이드패널에서 질문하면 Local Reading Trail에 포함된 논문들에서 Dense 검색으로 상위 근거 chunk를 선별합니다.
