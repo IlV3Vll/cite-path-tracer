@@ -2,7 +2,12 @@
 
 논문을 읽으며 열어 본 문헌들의 흐름(**Local Reading Trail**)을 브라우저에 로컬로 저장·검색하여, **"이 문헌이 왜 인용되었는가"**를 본문 근거와 함께 설명하는 Chrome 확장 기반 RAG 연구 프로토타입입니다.
 
+
 > **상태:** 개발 중인 연구용 프로토타입 (상세 현황은 [구현 현황 표](docs/05_IMPLEMENTATION_STATUS.md) 참고)
+
+
+
+
 
 ---
 
@@ -12,19 +17,15 @@
 
 **Cite-Path-Tracer**는 중앙 서버에 논문 본문 코퍼스를 수집하는 대신(약관·저작권·인프라 제약 회피), 사용자가 **자신의 접근 권한으로 직접 연 arXiv HTML 논문**을 브라우저 내부에서 파싱·임베딩·검색하는 **Local-first RAG** 방식을 실험합니다.
 
+
 ## 2. 동작 방식
 
-```mermaid
-flowchart LR
-    A[arXiv HTML 열람] --> B[브라우저 파싱 & IndexedDB 저장]
-    B --> C[브라우저 로컬 임베딩 & Dense 검색]
-    C --> D[상위 chunk + 서지정보만 서버 전송]
-    D --> E[FastAPI /v1/plan & SSE 답변 생성]
-```
+![alt text](image.png)
 
 1. **로컬 수집·인덱싱:** Chrome 확장이 `arxiv.org/html/*` 페이지에서 문단·인용·참고문헌을 파싱해 IndexedDB에 저장하고, 각 chunk를 브라우저 안에서 임베딩합니다.
 2. **로컬 Trail 검색:** 사용자가 사이드패널에서 질문하면 Local Reading Trail에 포함된 논문들에서 Dense 검색으로 상위 근거 chunk를 선별합니다.
 3. **근거 기반 생성:** 논문 전문이 아닌 선별된 chunk와 서지정보만 서버로 보내 검색 계획(`/v1/plan`) 및 SSE 스트리밍 답변을 받습니다.
+
 
 ## 3. 저장소 구성
 
@@ -35,6 +36,7 @@ flowchart LR
 | [`docs/`](docs/) | 프로젝트 개요, 제품 정의, 시스템 아키텍처, 연구·평가 계획, 기술 결정, 구현 현황 문서(`00`~`05`) |
 | [`experiments/`](experiments/) | 청킹·인용 맥락·라우팅 평가 스크립트와 결과 기록(`e1-chunking/`, `e3-relation/`, `query-routing/` 등). 논문 본문 미포함 |
 
+
 ## 4. 구현 및 검증 현황
 
 | 구분 | 내용 |
@@ -44,6 +46,7 @@ flowchart LR
 | **최소 구현** | 근거가 인용한 문헌이 현재 Trail에 없을 때 "열어서 Trail에 추가"하도록 안내하는 카드 |
 | **미구현** | 논문 간 이동 출처 기록, Trail 이력 삭제 UI 및 보존 한도 관리 |
 | **미검증 영역** | 다양한 실제 arXiv 논문에서의 파싱 성공률, 다중 OS/브라우저 환경, 장기 사용 및 대규모 Trail 성능 |
+
 
 ## 5. 설치 및 실행
 
@@ -97,6 +100,7 @@ uvicorn app.main:app --port 8000
 ### 4) 사용 방법
 arXiv의 **HTML 버전**(`https://arxiv.org/html/<ID>`)이 제공되는 논문 페이지를 열고, 확장 아이콘으로 사이드패널을 실행해 질문합니다. 신형 arXiv ID를 지원하며 한국어 질문도 가능합니다.
 
+
 ## 6. 테스트 실행
 
 ```bash
@@ -106,6 +110,7 @@ cd extension && npm test && npm run build
 # 서버 단위 테스트
 cd server && python -m unittest discover -s tests -t .
 ```
+
 
 ## 7. 데이터 처리 및 개인정보 범위
 
@@ -118,6 +123,7 @@ cd server && python -m unittest discover -s tests -t .
 | **서버 보관 범위** | 메모리(비영속) | 근거 chunk와 서지정보는 저장·로깅하지 않으며, 질문·답변만 메모리에 유지(재시작 시 소멸). 단, `GENERATOR=openai` 사용 시 전송 내용이 외부 LLM 제공자로 전달됨 |
 | **확장 권한** | Chrome Extension | `sidePanel`, `storage`, `activeTab`, `scripting`, `https://arxiv.org/*` |
 
+
 ## 8. 탐색적 평가 요약
 
 아래 결과는 모두 **소규모 탐색적 평가**(소수 문항, 단일 작성자, 단일 모델·채점자)로, 일반 성능 지표가 아닌 설계 가설 점검용 참고 자료입니다. 세부 설계와 수치, 한계는 [`experiments/`](experiments/) 내 각 결과 문서에 기록되어 있습니다.
@@ -128,6 +134,7 @@ cd server && python -m unittest discover -s tests -t .
 | **RQ2. 인용 맥락 결합** | 12문항 | 인용 맥락으로 검색한 대상 chunk를 포함한 답변이 미포함 대비 낫다고 보기 어려웠고 오라클과의 격차가 큼(검색 단계가 병목). 오귀속은 미관찰 | [`experiments/e3-relation/`](experiments/e3-relation/) |
 | **RQ3. Trail 검색 범위** | 48문항 (층별 6~12) | 인용된 논문에 정답이 있는 질문에서 Trail 전체 검색의 이득 경향이 보였으나, 모든 비교에서 통계적 유의성은 확보되지 않음 | [`docs/03_RESEARCH_AND_EVALUATION.md`](docs/03_RESEARCH_AND_EVALUATION.md) |
 
+
 ## 9. 알려진 한계
 
 * **수식 이중 추출 이슈:** 기존 파서에서는 수식을 "렌더링 글자 + LaTeX 대체 텍스트"로 이중 추출해 E3 코퍼스 5편의 chunk 519개 중 97개(18.7%)에 영향을 주었습니다. 수식을 LaTeX 단일 표현으로 추출하는 수정안(`PARSER_VERSION` 4)이 준비되어 있으며, 적용 시 기존 캐시 논문은 재열람해 갱신해야 합니다. 검색 수준에서는 두 표현 간 차이가 구분되지 않았으며([`MATH_REPR_RESULT.md`](experiments/ki14-math-repr/docs/MATH_REPR_RESULT.md)), 답변 품질 영향은 아직 측정하지 않았습니다.
@@ -135,6 +142,7 @@ cd server && python -m unittest discover -s tests -t .
 * **지원 범위 및 외부 의존:** arXiv HTML 논문(신형 ID)만 지원하며, 일부 참고문헌 연결은 OpenAlex 제목 검색(외부 API)에 의존합니다.
 * **로컬 전용 서버 구조:** 인메모리 저장소를 사용하며 토큰 발급·요청 제한(rate limit)이 없어 공개 배포에 적합하지 않습니다.
 * **임베딩 실행 환경 편차:** 동일 모델이라도 Node(`onnxruntime-node`)와 브라우저 WASM 환경 간 벡터에 미세한 차이가 발생합니다. 제품은 chunk를 batch 1로 임베딩해 배치 변동성을 제거했으나, 평가 실험 대부분이 Node 하네스 기반이므로 1~2문항 차이는 실행 환경 잡음 범위 내일 수 있습니다.
+
 
 ## 10. 설계 문서
 
@@ -144,6 +152,7 @@ cd server && python -m unittest discover -s tests -t .
 * [`docs/03_RESEARCH_AND_EVALUATION.md`](docs/03_RESEARCH_AND_EVALUATION.md) — 연구 질문과 평가 계획
 * [`docs/04_TECHNICAL_DECISIONS.md`](docs/04_TECHNICAL_DECISIONS.md) — 주요 기술 결정
 * [`docs/05_IMPLEMENTATION_STATUS.md`](docs/05_IMPLEMENTATION_STATUS.md) — 구현 현황 표
+
 
 ## 11. 라이선스 및 고지
 
