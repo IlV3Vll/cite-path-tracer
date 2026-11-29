@@ -1,6 +1,6 @@
 # e1-chunking
 
-RQ1(E1): 논문 구조를 반영한 청킹이 고정 길이 청킹보다 유효한 근거 검색에 도움이 되는지 **검색 수준**에서 비교한 실험이다(LLM 호출 없음). 문항 28개와 RQ2 보강 12문항, 한 모델·한 코퍼스(5편)의 탐색 평가이며 제품 성능 주장에 쓰지 않는다. 논문 절·RQ·폴더 대응은 `../README.md`에 있다.
+RQ1(E1): 논문 구조를 반영한 청킹이 고정 길이 청킹보다 유효한 근거 검색에 도움이 되는지 **검색 수준**에서 비교한 실험입니다(LLM 호출 없음). 문항 28개와 RQ2 보강 12문항, 한 모델·한 코퍼스(5편)의 탐색 평가이며 제품 성능 주장에 쓰지 않습니다. 논문 절·RQ·폴더 대응은 `../README.md`에 있습니다.
 
 ## 폴더 구성
 
@@ -24,7 +24,7 @@ RQ1(E1): 논문 구조를 반영한 청킹이 고정 길이 청킹보다 유효�
 
 ## 실행
 
-실험 폴더에서 실행한다(`cd experiments/e1-chunking`). 순서와 옵션은 `docs/E1_RESULT.md` "재현"에 있다.
+실험 폴더에서 실행합니다(`cd experiments/e1-chunking`). 순서와 옵션은 `docs/E1_RESULT.md` "재현"에 있습니다.
 
 ```bash
 python3 scripts/e1_units.py
@@ -34,5 +34,5 @@ python3 scripts/e1_score.py [--vectors 파일] [--questions 파일] [--tag 접�
 
 ## 입력·출력
 
-- 입력: `../common/.work/parsed/`(논문 본문 파싱 결과), `.work/e1_questions_draft*.json`(문항 본문). 둘 다 로컬 전용이라 저장소만으로는 실행되지 않는다.
+- 입력: `../common/.work/parsed/`(논문 본문 파싱 결과), `.work/e1_questions_draft*.json`(문항 본문). 둘 다 로컬 전용이라 저장소만으로는 실행되지 않습니다.
 - 저장소에 있는 결과: `results/`의 문항별 CSV. 요약 수치와 해석은 `docs/E1_RESULT.md`.
