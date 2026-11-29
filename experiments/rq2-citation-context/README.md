@@ -1,6 +1,6 @@
 # rq2-citation-context
 
-RQ2(E2): 인용 맥락을 구분해 근거로 주면 답변이 나아지는지, 그리고 인용 대상 논문 안 검색(조건 C 계열)의 병목이 어디인지 본 실험이다. 12문항·한 모델·한 채점자의 탐색 평가이며 제품 성능 주장에 쓰지 않는다. 논문 절·RQ·폴더 대응은 `../README.md`에 있다.
+RQ2(E2): 인용 맥락을 구분해 근거로 주면 답변이 나아지는지, 그리고 인용 대상 논문 안 검색(조건 C 계열)의 병목이 어디인지 본 실험입니다. 12문항·한 모델·한 채점자의 탐색 평가이며 제품 성능 주장에 쓰지 않습니다. 논문 절·RQ·폴더 대응은 `../README.md`에 있습니다.
 
 ## 폴더 구성
 
@@ -27,16 +27,16 @@ RQ2(E2): 인용 맥락을 구분해 근거로 주면 답변이 나아지는지, 
 
 ## 실행
 
-실험 폴더에서 실행한다(`cd experiments/rq2-citation-context`). 생성은 공용 모듈을 쓴다(`ANSWER_WORK=rq2-citation-context/.work/rq2/p0 python3 ../common/scripts/answer_run.py …`). 순서와 명령은 `docs/RQ2_PROTOCOL.md` §6, C' 계획기 실행은 `docs/RQ2_C_PRIME_RUN.md`.
+실험 폴더에서 실행합니다(`cd experiments/rq2-citation-context`). 생성은 공용 모듈을 씁니다(`ANSWER_WORK=rq2-citation-context/.work/rq2/p0 python3 ../common/scripts/answer_run.py …`). 순서와 명령은 `docs/RQ2_PROTOCOL.md` §6, C' 계획기 실행은 `docs/RQ2_C_PRIME_RUN.md`.
 
 ```bash
 cd scripts && python3 -m unittest discover -p "test_*.py"
 ```
 
-`test_rq2_judge.py`는 `.work/rq2/p0`가 없으면 건너뛴다.
+`test_rq2_judge.py`는 `.work/rq2/p0`가 없으면 건너뜁니다.
 
 ## 입력·출력
 
-- 입력: `../common/.work/parsed/`(파싱 결과), `../common/data/corpus.json`. 로컬 전용이라 저장소만으로는 실행되지 않는다.
-- 생성 실행기와 채점 모듈은 `../common/scripts/answer_*.py`. 원본 LLM 응답과 채점 원자료는 `.work/`에만 있다.
-- 입력 sha(`rq2_inputs.json` `988aef99218a`, `rq2/p0/answer_inputs.json` `15667ae4d1be`)는 `docs/RQ2_PROTOCOL.md` §6에 있다.
+- 입력: `../common/.work/parsed/`(파싱 결과), `../common/data/corpus.json`. 로컬 전용이라 저장소만으로는 실행되지 않습니다.
+- 생성 실행기와 채점 모듈은 `../common/scripts/answer_*.py`. 원본 LLM 응답과 채점 원자료는 `.work/`에만 있습니다.
+- 입력 sha(`rq2_inputs.json` `988aef99218a`, `rq2/p0/answer_inputs.json` `15667ae4d1be`)는 `docs/RQ2_PROTOCOL.md` §6에 있습니다.
