@@ -11,7 +11,6 @@ RQ3(E3)의 평가 도구와 기록이 있는 폴더입니다. 기준선·C1·C2 
 | 폴더 | 내용 |
 |---|---|
 | `scripts/` | `.py`·`.mjs` 측정 스크립트 |
-| `data/` | 검토 전 문항 기록(`questions_draft2.json`). 현행 문항·코퍼스·필수 요점은 `../common/data/` |
 | `docs/` | 설계·결과 문서(`DESIGN_DRAFT*.md`, `ANSWER_STAGE_DRAFT.md`, `RQ3_RESULT.md`) |
 | `results/` | 점수 CSV와 `MANIFEST.md` |
 | `.work/` | 로컬 전용(gitignore). 이 폴더의 실행 결과와 답변 입력·원본 응답. 파싱 결과는 `../common/.work/parsed` |
@@ -42,9 +41,7 @@ RQ3(E3)의 평가 도구와 기록이 있는 폴더입니다. 기준선·C1·C2 
 | `score_stats.mjs` | 정답 라벨 없이 점수 분포(1위−5위 폭)만 계산. C2의 λ 고정 근거 | `DESIGN_DRAFT3.md` §9 |
 | `c1.mjs` | 조건 C1(키 해석 + 인용 문맥·인용 논문 슬롯)과 C2(이웃 prior λ)를 A·B·B+cur와 함께 측정. 질문은 1개씩 캐시 없이 임베딩하고 A/B/B+cur를 baseline과 자체 대조합니다. 파라미터는 `DESIGN_DRAFT3.md` §9에서 사전 고정 | 결과는 §10. 탐색 실험이며 제품 성능 주장이 아님 |
 | `../common/data/questions_draft3.json` | 질문 48개(S1–S5), Gold chunk 후보(S4는 `gold_groups`), 대체 Gold 칸, 영어 문항 칸, 인용 연결 태그, 검토 기록. 사람이 검토한 문항 | 48문항 모두 검토를 마쳤습니다(수정한 6문항은 재검토했습니다). chunk 본문 대조 여부는 미확인 |
-| `data/questions_draft2.json` | 검토 전 버전(기록용) | 대체됨 |
 | `DESIGN_DRAFT3.md` | 설계·결정 기록·가설 매트릭스·Gold 검토 기준(draft-2에 결정 반영) | 03 미반영 |
-| `DESIGN_DRAFT2.md` | 이전 버전(기록용) | 대체됨 |
 
 논문 본문과 파싱 결과(`.work/`)는 저장소에 두지 않습니다(arXiv 논문별 라이선스가 다릅니다). `.work/`는 gitignore됩니다.
 
