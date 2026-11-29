@@ -38,7 +38,7 @@
 
 ### 파일 이름 읽는 법
 
-- `DESIGN_DRAFT3.md`, `ANSWER_STAGE_DRAFT.md`는 이름에 DRAFT가 있지만 **현행 기록**입니다. `DESIGN_DRAFT2.md`, `questions_draft2.json`은 사용자 검토 전 버전을 남긴 것이라 **대체됨**입니다.
+- `DESIGN_DRAFT3.md`, `ANSWER_STAGE_DRAFT.md`는 이름에 DRAFT가 있지만 **현행 기록**입니다.
 - `*_PROTOCOL.md`는 결과를 보기 전에 고정한 문서, `*_RESULT.md`는 결과입니다. 결과를 본 뒤 바꾼 것은 각 문서가 "측정 후 수정" 등으로 구분해 적습니다.
 
 ## 2. 입출력 규약
