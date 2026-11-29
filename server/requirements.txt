@@ -1,0 +1,5 @@
+# 새 생성 서버(D-15). 기존 backend/에서 쓰던 FastAPI·uvicorn·openai SDK·python-dotenv와 같은 스택이다.
+fastapi>=0.115
+uvicorn>=0.30
+openai>=1.40
+python-dotenv>=1.0

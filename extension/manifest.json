@@ -1,0 +1,46 @@
+{
+  "manifest_version": 3,
+  "name": "Citation Trail RAG Assistant",
+  "version": "1.0.0",
+  "description": "Local reading trail and citation graph RAG assistant",
+  "permissions": [
+    "sidePanel",
+    "storage",
+    "activeTab",
+    "scripting"
+  ],
+  "host_permissions": [
+    "https://arxiv.org/*"
+  ],
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
+  "background": {
+    "service_worker": "src/background/index.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "Open Citation Assistant"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://arxiv.org/html/*",
+        "https://api.openalex.org/*"
+      ],
+      "js": [
+        "src/lib/hopper/arxiv/arxivDocumentExtractor.iife.ts"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  },
+  "cross_origin_embedder_policy": {
+    "value": "require-corp"
+  },
+  "cross_origin_opener_policy": {
+    "value": "same-origin"
+  }
+}

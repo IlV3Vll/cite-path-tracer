@@ -1,0 +1,8 @@
+# 내려받은/생성된 데이터와 결과는 커밋하지 않는다 (Qasper 원본 재배포 방지, 크기)
+cache/
+results_*.json
+qasper_*.jsonl
+cache_qasper/
+eval_inputs.jsonl
+plans_*.jsonl
+planner_*_results.json

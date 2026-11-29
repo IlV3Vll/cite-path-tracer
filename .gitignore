@@ -1,0 +1,75 @@
+# ==========================================
+# 1. Frontend & Node (Svelte / Vite / CRXJS)
+# ==========================================
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# Dependencies & Build Outputs
+node_modules
+dist/
+dist-ssr/
+*.local
+.vite/
+.vite-temp/
+
+# ==========================================
+# 2. Backend & Python (FastAPI / RAG Pipeline)
+# ==========================================
+# Virtual Environments
+.venv/
+venv/
+ENV/
+env/
+
+# Python Cache & Bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Environment Variables & Secrets
+.env
+.env.*
+!.env.example
+
+# 임베딩 모델 가중치(약 118 MB, GitHub 단일 파일 한도 100 MB 초과). 저장소에 두지 않고
+# `npm run model:install -- <원본 디렉터리>`로 복사한다 (docs/04 D-12)
+extension/public/models/
+
+# Caches & Local Data
+backend/paper_cache/
+docs/temp/
+data/
+
+# Databases & Large Embeddings (Kùzu, DuckDB 등)
+*.duckdb
+*.duckdb.wal
+*.kuzu/
+*.sqlite3
+
+# ==========================================
+# 3. OS & Editors
+# ==========================================
+.DS_Store
+Thumbs.db
+
+# VS Code & JetBrains
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+# ==========================================
+# 4. 실험 기록 (claude/wip에서만 관리)
+# ==========================================
+# 구현 현황 문서의 실험 결과·변경 이력 보관본. claude/dev, progressed, main에는 올리지 않는다.
+# claude/wip에서 추적하려면 git add -f 로 추가한다.
+docs/experiments/
