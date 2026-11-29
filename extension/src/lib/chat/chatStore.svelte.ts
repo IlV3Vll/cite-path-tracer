@@ -44,6 +44,8 @@ export interface ChatMessage {
   planFallback?: boolean;
   /** 계획을 받지 못한 이유(화면 표시용 문구). */
   planFallbackReason?: string;
+  /** 환영 메시지에 전송 범위 안내(? 아이콘)를 붙인다. 안내 문구는 저장하지 않고 화면에서 붙인다(disclosure.ts). */
+  disclosure?: boolean;
 }
 
 export interface TrailNode {
@@ -109,16 +111,13 @@ export interface TrailChatStore {
   clearTrails: (since: number) => Promise<ClearTrailsResult>;
 }
 
-/** 전송 범위 고지(docs/02 §2.9, D-13, D-14). 질문과 검색된 근거 문단이 서버로 전송된다. */
-const DISCLOSURE =
-  '※ 질문하면 먼저 질문 내용이 서버로 전송되어 검색 계획(검색어)을 만들고, 일반 개념 질문처럼 논문 근거가 필요 없으면 근거 없이 바로 답합니다. 근거가 필요하면 로컬에서 검색한 근거 문단(참고문헌 서지정보 포함)이 서버로 전송됩니다. 서버는 이 내용을 외부 LLM 제공자에 전달할 수 있고, 질문과 답변을 대화 이력으로 저장하며 근거 문단은 저장하지 않습니다.';
-
 function createTrailChatStore(): TrailChatStore {
   let messages = $state<ChatMessage[]>([
     {
       id: WELCOME_MESSAGE_ID,
       role: 'bot',
-      content: `탐색 세션이 시작되었습니다. 현재 읽고 있는 논문에 대해 질문해보세요.\n${DISCLOSURE}`,
+      content: '탐색 세션이 시작되었습니다. 현재 읽고 있는 논문에 대해 질문해보세요.',
+      disclosure: true,
     },
   ]);
 
@@ -541,10 +540,11 @@ function createTrailChatStore(): TrailChatStore {
       {
         id: WELCOME_MESSAGE_ID,
         role: 'bot',
+        disclosure: true,
         content:
-          `이전 Trail로 옮겼습니다. 지금 읽는 논문은 질문하면 이 Trail에 추가됩니다.\n${DISCLOSURE}` +
+          '이전 Trail로 옮겼습니다. 지금 읽는 논문은 질문하면 이 Trail에 추가됩니다.' +
           (missingTitles.length > 0
-            ? `\n※ ${missingTitles.length}편(${shown})은 로컬 캐시 보관 기간(${PAPER_CACHE_TTL_DAYS}일)이 지나 지워져 검색되지 않습니다. 해당 논문 페이지를 다시 열면 검색됩니다.`
+            ? `\n\n※ ${missingTitles.length}편(${shown})은 로컬 캐시 보관 기간(${PAPER_CACHE_TTL_DAYS}일)이 지나 지워져 검색되지 않습니다. 해당 논문 페이지를 다시 열면 검색됩니다.`
             : ''),
       },
       ...record.messages,
@@ -575,7 +575,8 @@ function createTrailChatStore(): TrailChatStore {
       {
         id: WELCOME_MESSAGE_ID,
         role: 'bot',
-        content: `${notice}\n${DISCLOSURE}`,
+        content: notice,
+        disclosure: true,
       },
     ];
     trailNodes = restartNodes($state.snapshot(trailNodes) as TrailNode[], activePaperId);
