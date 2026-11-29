@@ -30,7 +30,7 @@ flowchart LR
 
 | 경로 | 역할 |
 |---|---|
-| [`frontend/`](frontend/) | Chrome 확장(Manifest V3, Svelte 5 + Vite/CRXJS, TypeScript). arXiv HTML 파싱, IndexedDB 로컬 캐시, 브라우저 내 임베딩·검색, 사이드패널 대화 UI |
+| [`extension/`](extension/) | Chrome 확장(Manifest V3, Svelte 5 + Vite/CRXJS, TypeScript). arXiv HTML 파싱, IndexedDB 로컬 캐시, 브라우저 내 임베딩·검색, 사이드패널 대화 UI |
 | [`server/`](server/) | 생성 서버(FastAPI). 질문과 검색된 근거 chunk를 받아 검색 계획(`/v1/plan`) 수립 및 LLM 답변 SSE 스트리밍 |
 | [`docs/`](docs/) | 프로젝트 개요, 제품 정의, 시스템 아키텍처, 연구·평가 계획, 기술 결정, 구현 현황 문서(`00`~`05`) |
 | [`experiments/`](experiments/) | 청킹·인용 맥락·라우팅 평가 스크립트와 결과 기록(`e1-chunking/`, `e3-relation/`, `query-routing/` 등). 논문 본문 미포함 |
@@ -58,22 +58,22 @@ flowchart LR
 * 필수 파일: `config.json`, `tokenizer.json`, `tokenizer_config.json`, `special_tokens_map.json`, `onnx/model_quantized.onnx`
 
 ```bash
-cd frontend
+cd extension
 npm install
 npm run model:install -- <다운로드한 모델 디렉터리>
 ```
 
 ### 2) Chrome 확장 빌드 및 로드
-서버 기본 주소(`http://127.0.0.1:8000`)는 빌드 시점에 번들에 포함되므로 **빌드 전에** `frontend/.env.local`에 `VITE_API_BASE_URL`을 설정해야 합니다. 주소를 변경하면 다시 빌드해야 합니다.
+서버 기본 주소(`http://127.0.0.1:8000`)는 빌드 시점에 번들에 포함되므로 **빌드 전에** `extension/.env.local`에 `VITE_API_BASE_URL`을 설정해야 합니다. 주소를 변경하면 다시 빌드해야 합니다.
 
 ```bash
-cd frontend
+cd extension
 cp .env.example .env.local   # VITE_API_BASE_URL=http://127.0.0.1:8000 설정
 npm run build
 ```
 
 1. Chrome에서 `chrome://extensions`를 열고 **개발자 모드**를 켭니다.
-2. **압축해제된 확장 프로그램을 로드**를 클릭해 `frontend/dist`를 선택합니다.
+2. **압축해제된 확장 프로그램을 로드**를 클릭해 `extension/dist`를 선택합니다.
 3. 로드 후 표시되는 **확장 ID**를 복사해 둡니다(3단계 설정에 필요).
 
 ### 3) 생성 서버 실행
@@ -101,7 +101,7 @@ arXiv의 **HTML 버전**(`https://arxiv.org/html/<ID>`)이 제공되는 논문 �
 
 ```bash
 # 프론트엔드 단위 테스트 및 빌드 검증
-cd frontend && npm test && npm run build
+cd extension && npm test && npm run build
 
 # 서버 단위 테스트
 cd server && python -m unittest discover -s tests -t .
@@ -130,7 +130,7 @@ cd server && python -m unittest discover -s tests -t .
 
 ## 9. 알려진 한계
 
-* **수식 이중 추출 이슈:** 기존 파서에서는 수식을 "렌더링 글자 + LaTeX 대체 텍스트"로 이중 추출해 E3 코퍼스 5편의 chunk 519개 중 97개(18.7%)에 영향을 주었습니다. 수식을 LaTeX 단일 표현으로 추출하는 수정안(`PARSER_VERSION` 4)이 준비되어 있으며, 적용 시 기존 캐시 논문은 재열람해 갱신해야 합니다. 검색 수준에서는 두 표현 간 차이가 구분되지 않았으며([`MATH_REPR_RESULT.md`](experiments/e3-relation/MATH_REPR_RESULT.md)), 답변 품질 영향은 아직 측정하지 않았습니다.
+* **수식 이중 추출 이슈:** 기존 파서에서는 수식을 "렌더링 글자 + LaTeX 대체 텍스트"로 이중 추출해 E3 코퍼스 5편의 chunk 519개 중 97개(18.7%)에 영향을 주었습니다. 수식을 LaTeX 단일 표현으로 추출하는 수정안(`PARSER_VERSION` 4)이 준비되어 있으며, 적용 시 기존 캐시 논문은 재열람해 갱신해야 합니다. 검색 수준에서는 두 표현 간 차이가 구분되지 않았으며([`MATH_REPR_RESULT.md`](experiments/ki14-math-repr/docs/MATH_REPR_RESULT.md)), 답변 품질 영향은 아직 측정하지 않았습니다.
 * **목록형 질문 취약:** 번호·글머리 목록이 항목별 chunk로 분할되어 열거형 질문의 검색 재현율이 떨어집니다(E1).
 * **지원 범위 및 외부 의존:** arXiv HTML 논문(신형 ID)만 지원하며, 일부 참고문헌 연결은 OpenAlex 제목 검색(외부 API)에 의존합니다.
 * **로컬 전용 서버 구조:** 인메모리 저장소를 사용하며 토큰 발급·요청 제한(rate limit)이 없어 공개 배포에 적합하지 않습니다.
@@ -147,7 +147,7 @@ cd server && python -m unittest discover -s tests -t .
 
 ## 11. 라이선스 및 고지
 
-* **프로젝트 라이선스:** *(All Rights Reserved로 문구 교체 필요)*
-* **제3자 고지:** [`frontend/public/THIRD_PARTY_NOTICES.txt`](frontend/public/THIRD_PARTY_NOTICES.txt) 참고. 임베딩 모델(`intfloat/multilingual-e5-small`)은 Hugging Face에 MIT 라이선스로 표기되어 있으며, 고지문의 저작권 표기는 이를 근거로 작성되었습니다.
+* **프로젝트 라이선스:** All Rights Reserved(`LICENSE`). 이 저장소의 코드와 문서는 저작권자(`IlV3Vll`)에게 모든 권리가 있으며, 별도 허락 없이 복제·수정·배포할 수 없습니다. 제3자 구성요소는 아래 고지문에 적힌 각자의 라이선스를 따릅니다.
+* **제3자 고지:** [`extension/public/THIRD_PARTY_NOTICES.txt`](extension/public/THIRD_PARTY_NOTICES.txt) 참고. 임베딩 모델(`intfloat/multilingual-e5-small`)은 Hugging Face에 MIT 라이선스로 표기되어 있으며, 고지문의 저작권 표기는 이를 근거로 작성되었습니다. 고지문에는 번들에 포함되는 라이브러리(Transformers.js, onnxruntime-web, Svelte, clsx, idb 등)의 라이선스도 담겨 있습니다.
 * **AI 도구 활용 고지:** 이 저장소의 코드와 문서는 AI(Claude)의 보조를 받아 작성되었습니다.
 * **평가 코퍼스 미포함:** 평가에 사용한 논문 본문은 각 문헌의 라이선스 조건이 달라 저장소에 포함하지 않습니다.
