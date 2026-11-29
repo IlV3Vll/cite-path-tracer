@@ -2,10 +2,21 @@
 
 프론트엔드가 보낸 질문과 근거 chunk로 답변을 SSE로 스트리밍하는 새 서버다. 계약은 `docs/02_SYSTEM_ARCHITECTURE.md` §2.9, 결정은 `docs/04_TECHNICAL_DECISIONS.md` D-13~D-15.
 
+## 구성
+
+| 경로 | 내용 |
+|---|---|
+| `app/main.py`, `app/schemas.py` | FastAPI 앱과 요청·응답 스키마(`/v1/chat`, `/v1/plan` 등) |
+| `app/auth.py`, `app/store.py` | 익명 Bearer 토큰, 메모리 대화 저장 |
+| `app/generator.py`, `app/prompt.py` | 답변 생성기(stub, OpenAI 호환)와 프롬프트 |
+| `app/planner.py`, `app/decider.py` | 질의 계획기(생성형)와 Decisions 기반 분류(D-28, 기본 꺼짐) |
+| `tests/` | `unittest` 테스트 |
+| `hosting/` | 호스팅 방식 메모와 터널 스크립트(`hosting/README.md`) |
+
 ## 현재 상태
 
 - `GENERATOR=stub`(기본)은 LLM을 호출하지 않고 받은 근거 ID만 나열한다.
-- `GENERATOR=openai`는 OpenAI 호환 API로 스트리밍한다. 기존 backend와 같은 구성(OpenAI SDK, Groq 호환 엔드포인트, 모델 `openai/gpt-oss-120b`, temperature 0, max_tokens 4096)이다. 켜면 질문, 근거 문단, 참고문헌 서지정보, 이전 대화(질문·답변)가 LLM 제공자로 전달된다. 실제 제공자 호출로는 검증하지 않았고 로컬 가짜 서버로만 테스트했다.
+- `GENERATOR=openai`는 OpenAI 호환 API로 스트리밍한다. 코드 기본값은 OpenAI SDK, Groq 호환 엔드포인트, 모델 `openai/gpt-oss-120b`, temperature 0, max_tokens 4096이고 환경변수가 우선한다(D-16). 켜면 질문, 근거 문단, 참고문헌 서지정보, 이전 대화(질문·답변)가 LLM 제공자로 전달된다. 단위 테스트는 로컬 가짜 서버로 한다. 실제 제공자(`gpt-6-luna`)는 연결 확인(ping)과 평가 실행으로 확인했다.
 - 저장소는 메모리 구현이다. 서버를 재시작하면 토큰과 대화 이력이 사라진다(클라이언트는 토큰을 새로 발급받는다).
 - 호스팅(`hosting/`), 대화 보존·삭제 정책, 토큰 남용 방지는 미결정이다.
 

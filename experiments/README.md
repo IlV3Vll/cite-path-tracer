@@ -21,7 +21,7 @@
 
 ## 1. 논문 절, 연구 질문, 폴더 대응
 
-이름이 세 가지(논문 절, RQ, E 번호)로 갈려 있다. RQ3(E3)는 `e3-relation/`, RQ2(E2)는 `rq2-citation-context/`, 오귀속 채점 검증은 `ki35-attribution/`, 수식 이중 추출은 `ki14-math-repr/`에 있고, `common/`은 실험이 아니라 공용 도구·데이터 폴더다(폴더 대응 표에 없다). 대응은 아래와 같다(논문 초안 2026-11-28 기준).
+이름이 세 가지(논문 절, RQ, E 번호)로 갈려 있다. RQ3(E3)는 `e3-relation/`, RQ2(E2)는 `rq2-citation-context/`, 오귀속 채점 검증은 `ki35-attribution/`, 수식 이중 추출은 `ki14-math-repr/`에 있고, `common/`은 실험이 아니라 공용 도구·데이터 폴더다(폴더 대응 표에 없다). 대응은 아래와 같다(논문 초안 기준).
 
 | 논문 절 | 연구 질문 | 실험 번호 | 폴더 | 프로토콜(측정 전 고정) | 결과 |
 |---|---|---|---|---|---|
@@ -30,7 +30,7 @@
 | 4.3 검색 범위 확장(답변 단계, S5 포함) | RQ3 | E3 | `e3-relation/` | `ANSWER_STAGE_DRAFT.md` §1~§11 | `RQ3_RESULT.md`(요약), 원문은 `ANSWER_STAGE_DRAFT.md` §12 |
 | 4.4 인용 맥락 구분과 오라클 | RQ2 | E2 | `rq2-citation-context/` | `RQ2_PROTOCOL.md` | `RQ2_RESULT.md` |
 | 4.4 검색 병목 후속 검증(C', C'') | RQ2 | E2 | `rq2-citation-context/` | `RQ2_C2_PROTOCOL.md` | `RQ2_C_PRIME_RESULT.md`, `RQ2_C2_RESULT.md`, `RQ2_C_FEASIBILITY.md`, `RQ2_C_RETRIEVAL_DIAG.md` |
-| 5.1 보조 실험(BM25 대 Dense, 한영 질의, 계획기, 제목 접두 등) | 설계 선택 | 보조 | `query-routing/` | `query-routing/README.md` | `docs/05_IMPLEMENTATION_STATUS.md` §6, Claude 프로젝트의 `claude/05a`~`05d` |
+| 5.1 보조 실험(BM25 대 Dense, 한영 질의, 계획기, 제목 접두 등) | 설계 선택 | 보조 | `query-routing/` | `query-routing/README.md` | `docs/05_IMPLEMENTATION_STATUS.md` §6 |
 | 5.2 파서 한계(수식 이중 추출) | 타당성 위협 | KI-14 | `ki14-math-repr/` | — | `KI14_PARSER_FIX.md`, `MATH_REPR_PROTOCOL.md`·`MATH_REPR_RESULT.md` |
 | (오귀속 채점 검증) | RQ2·RQ3 공통 | KI-35 | `ki35-attribution/` | `KI35_PROTOCOL.md` | `KI35_RESULT.md` |
 
@@ -93,7 +93,7 @@
 | 임베딩 모델 | `multilingual-e5-small` q8(`Xenova` ONNX), `query:`/`passage:` 접두, 50자 미만 chunk 제외, k=5 | `e3-relation/README.md`, 루트 `README.md` |
 | 제품 임베딩 batch | passage batch 1(브라우저 WASM). Node 하네스는 batch 16, 일부 재측정은 batch 8 | `DESIGN_DRAFT3.md` §10.1·§10.4 |
 | 생성 모델 | `gpt-6-luna`, temperature=1(고정 불가), 입력당 3회, 고유 입력 107개 → 321회 | `ANSWER_STAGE_DRAFT.md` §2·§12 |
-| 자동 채점 | Gemini 챗봇(사고 수준 높음, 2026-11-21), 지시문 sha `6d9189e76d92` | `ANSWER_STAGE_DRAFT.md` §11·§12 |
+| 자동 채점 | Gemini 챗봇(사고 수준 높음), 지시문 sha `6d9189e76d92` | `ANSWER_STAGE_DRAFT.md` §11·§12 |
 | RQ2 CC 지시문 | sha `5d0322715522` | `RQ2_PROTOCOL.md`, `RQ2_CC_JUDGE.md` |
 | 생성 입력 sha | E3 `answer_inputs` `e03952faf6ca`, RQ2 `rq2/p0/answer_inputs.json` `15667ae4d1be`, `rq2_inputs.json` `988aef99218a` | `ANSWER_STAGE_DRAFT.md` §10, `RQ2_PROTOCOL.md` §6 |
 | 난수 시드 | E1 부트스트랩·표본 `20261122`(10,000회), 수식 표현 비교 `20261122`, 실현 가능성 분석 `20261122`(5,000회), 사용자 채점 표본 `20261121` | `e1_score.py`, `math_repr_score.py`, `rq2_c_feasibility.py`, `answer_judge.py` |

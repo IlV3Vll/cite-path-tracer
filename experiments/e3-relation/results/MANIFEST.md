@@ -17,7 +17,7 @@
   - Gemini 주 채점: `n_points, points_hit, P`(요점 재현율), `U`(근거 밖 단정 건수), `X`(오귀속), `S`(근거 부족 표시, 0/1).
 - `e3_judge_sample.csv`: 채점자 일치 표본 24답변 × 3채점자(`gemini_first`, `gemini_recheck`, `user`) = 72행. `points`는 요점별 0/1 문자열.
 
-## 재현 확인(2026-11-28)
+## 재현 확인
 
 CSV만으로 층·Trail·조건별 P를 다시 계산해 `answer_judge.py report`의 §4 표와 비교했고, 22개 셀 모두 소수 둘째 자리까지 같았다. U·X·S는 3개 셀(S1 D3 B, S2a D3 B, S2b D0 A)을 확인했다. D1은 정의된 530행에서 모두 1.0, `n_invalid` 합 0이었다.
 

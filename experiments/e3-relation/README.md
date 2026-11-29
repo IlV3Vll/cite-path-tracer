@@ -4,7 +4,7 @@ RQ3(E3)의 평가 도구와 기록이 있는 폴더다. 기준선·C1·C2 측정
 
 제품 코드에는 조건 C(관계 인식 검색)가 구현되어 있지 않다(`c1.mjs`는 오프라인 측정용 재구현). 평가 설계는 `docs/03_RESEARCH_AND_EVALUATION.md`에 반영되어 있다. 결과는 제품 성능 주장에 쓰지 않는다.
 
-> 이 README의 아래 내용 중 "기준선 결과 (2026-11-20)"는 측정 당시 기록이다. Node 하네스 수치이며 현재 측정 기준은 제품 경로다(`DESIGN_DRAFT3.md` §10.4, `RQ3_RESULT.md`).
+> 이 README의 아래 내용 중 "기준선 결과"는 Node 하네스 측정 기록이며 현재 측정 기준은 제품 경로다(`DESIGN_DRAFT3.md` §10.4, `RQ3_RESULT.md`).
 
 ## 폴더 구성
 
@@ -41,7 +41,7 @@ RQ3(E3)의 평가 도구와 기록이 있는 폴더다. 기준선·C1·C2 측정
 | `export_results.py` | 답변 단계 점수만 본문 없이 `results/` CSV로 내보낸다 | `results/MANIFEST.md` |
 | `score_stats.mjs` | 정답 라벨 없이 점수 분포(1위−5위 폭)만 계산. C2의 λ 고정 근거 | `DESIGN_DRAFT3.md` §9 |
 | `c1.mjs` | 조건 C1(키 해석 + 인용 문맥·인용 논문 슬롯)과 C2(이웃 prior λ)를 A·B·B+cur와 함께 측정. 질문은 1개씩 캐시 없이 임베딩하고 A/B/B+cur를 baseline과 자체 대조한다. 파라미터는 `DESIGN_DRAFT3.md` §9에서 사전 고정 | 결과는 §10. 탐색 실험이며 제품 성능 주장이 아님 |
-| `../common/data/questions_draft3.json` | 질문 48개(S1–S5), Gold chunk 후보(S4는 `gold_groups`), 대체 Gold 칸, 영어 문항 칸, 인용 연결 태그, 검토 기록. 사용자 검토 반영본 | 48문항 모두 사용자 승인(수정 6문항은 2026-11-20 재검토 승인). chunk 본문 대조 여부는 미확인 |
+| `../common/data/questions_draft3.json` | 질문 48개(S1–S5), Gold chunk 후보(S4는 `gold_groups`), 대체 Gold 칸, 영어 문항 칸, 인용 연결 태그, 검토 기록. 사람이 검토한 문항 | 48문항 모두 검토를 마쳤다(수정한 6문항은 재검토했다). chunk 본문 대조 여부는 미확인 |
 | `data/questions_draft2.json` | 검토 전 버전(기록용) | 대체됨 |
 | `DESIGN_DRAFT3.md` | 설계·결정 기록·가설 매트릭스·Gold 검토 기준(draft-2에 결정 반영) | 03 미반영 |
 | `DESIGN_DRAFT2.md` | 이전 버전(기록용) | 대체됨 |
@@ -85,7 +85,7 @@ cd ../experiments/e3-relation && PUPPETEER_DIR=/tmp/pptr node scripts/product_br
 - 저장소에 있는 결과: `results/`(점수 CSV 2개, `export_results.py`로 생성, `MANIFEST.md`에 생성 스크립트·입력 sha). 요약은 `docs/RQ3_RESULT.md`, 원문은 `docs/DESIGN_DRAFT3.md` §10과 `docs/ANSWER_STAGE_DRAFT.md` §12.
 - 답변 생성·채점은 `../common/scripts/answer_run.py`, `answer_judge.py`, `answer_score.py`(`ANSWER_WORK` 기본값이 이 폴더의 `.work/`).
 
-## 기준선 결과 (2026-11-20)
+## 기준선 결과
 
 조건 C를 만들기 전에 A, B, B+cur만 측정했다. **C의 결과는 보지 않았다.** 사용자 검토 반영(Gold·문항 변경) 뒤 다시 측정했고, 아래 표는 draft-3 기준이다.
 
