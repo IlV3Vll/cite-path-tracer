@@ -1,16 +1,14 @@
-MIT License
+Copyright (c) 2026 IlV3Vll. All rights reserved.
 
-Copyright (c) 2026 IlV3Vll
+This repository (source code, documentation and data files authored for this
+project) is provided for viewing and evaluation only. No license is granted to
+copy, modify, distribute, sublicense or otherwise use it, in whole or in part,
+without the prior written permission of the copyright holder.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+Third-party components that are included in this repository or in packages
+built from it (embedding model weights, libraries) are not covered by the
+notice above. They remain under their own licenses; see
+extension/public/THIRD_PARTY_NOTICES.txt.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,

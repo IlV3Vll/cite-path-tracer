@@ -2,12 +2,13 @@
   import { tick } from 'svelte';
   import { evidenceNumber, resolveEvidence } from '../citations.ts';
   import { parseMarkdown } from '../markdown.ts';
+  import { DISCLOSURE } from '../disclosure.ts';
   import { missingTrailSuggestions, referenceOpenTarget, referenceTrailStatus } from '../../retrieval/evidence.ts';
 
   /**
    * @typedef {{ refKey: string, number?: string, title: string, authors: string[], year?: string, link?: string, arxivId?: string }} EvidenceReference
    * @typedef {{ evidenceId: string, paperId: string, paperTitle: string, chunkId: string, sectionHeading?: string, rank: number, score: number, preview: string, source?: 'abstract', references?: EvidenceReference[] }} EvidenceItem
-   * @typedef {{ id: string, role: 'user' | 'bot', content: string, evidence?: EvidenceItem[], evidenceSent?: boolean, noEvidence?: boolean, searchQueries?: string[], planFallback?: boolean, planFallbackReason?: string }} MessageItem
+   * @typedef {{ id: string, role: 'user' | 'bot', content: string, evidence?: EvidenceItem[], evidenceSent?: boolean, noEvidence?: boolean, searchQueries?: string[], planFallback?: boolean, planFallbackReason?: string, disclosure?: boolean }} MessageItem
    */
 
   /**
@@ -36,6 +37,8 @@
   /** 배지에서 팝오버로 커서를 옮기는 동안 닫히지 않도록 닫기를 잠깐 미룬다. @type {ReturnType<typeof setTimeout> | undefined} */
   let hideTimer;
   const HIDE_DELAY_MS = 200;
+  /** 환영 메시지 끝의 ? 아이콘 위에 커서를 올렸을 때의 전송 범위 안내 위치. @type {{ left: number, width: number, maxHeight: number, top?: number, bottom?: number } | null} */
+  let disclosureTip = $state(null);
 
   $effect(() => {
     // messages 배열의 변경을 추적
@@ -80,21 +83,31 @@
   }
 
   /**
+   * 기준 요소 옆에 띄울 팝오버의 위치. 아래 공간이 모자라고 위쪽이 더 넓으면 위쪽에 띄운다. 넘치는 내용은 팝오버 안에서 스크롤한다.
+   * @param {DOMRect} rect
+   */
+  function placeTip(rect) {
+    const width = Math.min(320, window.innerWidth - 16);
+    const left = Math.min(Math.max(8, rect.left), Math.max(8, window.innerWidth - width - 8));
+    const below = window.innerHeight - rect.bottom - 14;
+    const above = rect.top - 14;
+    return below >= 200 || below >= above
+      ? { left, width, maxHeight: Math.max(120, Math.min(340, below)), top: rect.bottom + 6 }
+      : { left, width, maxHeight: Math.max(120, Math.min(340, above)), bottom: window.innerHeight - rect.top + 6 };
+  }
+
+  /**
    * @param {Event} event
    * @param {EvidenceItem} item
    */
   function showHover(event, item) {
     clearTimeout(hideTimer);
-    const rect = /** @type {HTMLElement} */ (event.currentTarget).getBoundingClientRect();
-    const width = Math.min(320, window.innerWidth - 16);
-    const left = Math.min(Math.max(8, rect.left), Math.max(8, window.innerWidth - width - 8));
-    const below = window.innerHeight - rect.bottom - 14;
-    const above = rect.top - 14;
-    // 아래 공간이 모자라고 위쪽이 더 넓으면 배지 위쪽에 띄운다. 넘치는 내용은 팝오버 안에서 스크롤한다.
-    hover =
-      below >= 200 || below >= above
-        ? { item, left, width, maxHeight: Math.max(120, Math.min(340, below)), top: rect.bottom + 6 }
-        : { item, left, width, maxHeight: Math.max(120, Math.min(340, above)), bottom: window.innerHeight - rect.top + 6 };
+    hover = { item, ...placeTip(/** @type {HTMLElement} */ (event.currentTarget).getBoundingClientRect()) };
+  }
+
+  /** @param {Event} event */
+  function showDisclosure(event) {
+    disclosureTip = placeTip(/** @type {HTMLElement} */ (event.currentTarget).getBoundingClientRect());
   }
 
   function hideHover() {
@@ -147,17 +160,19 @@
   </ul>
 {/snippet}
 
+{#snippet disclosureIcon()}<button type="button" class="disclosure-icon" aria-label="서버 전송 범위 안내" onmouseenter={showDisclosure} onmouseleave={() => (disclosureTip = null)} onfocus={showDisclosure} onblur={() => (disclosureTip = null)} onclick={showDisclosure}><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9.5" /><path d="M9.2 9.4a2.9 2.9 0 0 1 5.6 1c0 1.9-2.8 2.4-2.8 4.1" /><circle cx="12" cy="17.6" r="0.6" fill="currentColor" /></svg></button>{/snippet}
+
 {#snippet cite(/** @type {string} */ evidenceId, /** @type {string} */ messageId)}{@const found = resolveEvidence(evidenceId, messageId, messages)}{#if found}<button type="button" class="cite-badge" aria-label={`근거 ${evidenceNumber(evidenceId)}번`} onclick={() => showEvidence(found.messageId, evidenceId)} onmouseenter={(e) => showHover(e, found.item)} onmouseleave={hideHover} onfocus={(e) => showHover(e, found.item)} onblur={hideHover}>{evidenceNumber(evidenceId)}</button>{:else}<span class="cite-badge unknown" title="이 근거는 현재 대화의 근거 목록에 없습니다">{evidenceNumber(evidenceId)}</span>{/if}{/snippet}
 
 {#snippet inline(/** @type {import('../markdown.ts').InlineNode[]} */ nodes, /** @type {string} */ messageId)}{#each nodes as n}{#if n.type === 'text'}{n.text}{:else if n.type === 'strong'}<strong>{@render inline(n.children, messageId)}</strong>{:else if n.type === 'em'}<em>{@render inline(n.children, messageId)}</em>{:else if n.type === 'code'}<code>{n.text}</code>{:else if n.type === 'sub'}<sub>{@render inline(n.children, messageId)}</sub>{:else if n.type === 'sup'}<sup>{@render inline(n.children, messageId)}</sup>{:else if n.type === 'math'}<span class="math">{@render inline(n.children, messageId)}</span>{:else if n.type === 'link'}<a href={n.href} target="_blank" rel="noopener noreferrer">{@render inline(n.children, messageId)}</a>{:else}{@render cite(n.evidenceId, messageId)}{/if}{/each}{/snippet}
 
 {#snippet mdList(/** @type {import('../markdown.ts').ListBlock} */ block, /** @type {string} */ messageId)}<svelte:element this={block.ordered ? 'ol' : 'ul'} start={block.ordered && block.start !== 1 ? block.start : undefined}>{#each block.items as item}<li>{@render inline(item.children, messageId)}{#each item.sublists as sub}{@render mdList(sub, messageId)}{/each}</li>{/each}</svelte:element>{/snippet}
 
-<div class="message-list" bind:this={listElement} onscroll={() => (hover = null)}>
+<div class="message-list" bind:this={listElement} onscroll={() => { hover = null; disclosureTip = null; }}>
   {#each messages as msg (msg.id)}
     <div class="message {msg.role === 'user' ? 'msg-user' : 'msg-bot'}">
       {#if msg.role === 'bot'}
-        <div class="bubble-content md">{#each parseMarkdown(msg.content.trim()) as block}{#if block.type === 'paragraph'}<p>{@render inline(block.children, msg.id)}</p>{:else if block.type === 'heading'}<div class="md-h md-h{block.level}" role="heading" aria-level={block.level}>{@render inline(block.children, msg.id)}</div>{:else if block.type === 'list'}{@render mdList(block, msg.id)}{:else if block.type === 'table'}<div class="md-table-wrap"><table><thead><tr>{#each block.header as cell, c}<th style:text-align={block.align[c] ?? undefined}>{@render inline(cell, msg.id)}</th>{/each}</tr></thead><tbody>{#each block.rows as row}<tr>{#each row as cell, c}<td style:text-align={block.align[c] ?? undefined}>{@render inline(cell, msg.id)}</td>{/each}</tr>{/each}</tbody></table></div>{:else if block.type === 'quote'}<blockquote>{@render inline(block.children, msg.id)}</blockquote>{:else}<pre><code>{block.text}</code></pre>{/if}{/each}</div>
+        <div class="bubble-content md">{#each parseMarkdown(msg.content.trim()) as block, i}{#if block.type === 'paragraph'}<p>{@render inline(block.children, msg.id)}{#if msg.disclosure && i === 0}{@render disclosureIcon()}{/if}</p>{:else if block.type === 'heading'}<div class="md-h md-h{block.level}" role="heading" aria-level={block.level}>{@render inline(block.children, msg.id)}</div>{:else if block.type === 'list'}{@render mdList(block, msg.id)}{:else if block.type === 'table'}<div class="md-table-wrap"><table><thead><tr>{#each block.header as cell, c}<th style:text-align={block.align[c] ?? undefined}>{@render inline(cell, msg.id)}</th>{/each}</tr></thead><tbody>{#each block.rows as row}<tr>{#each row as cell, c}<td style:text-align={block.align[c] ?? undefined}>{@render inline(cell, msg.id)}</td>{/each}</tr>{/each}</tbody></table></div>{:else if block.type === 'quote'}<blockquote>{@render inline(block.children, msg.id)}</blockquote>{:else}<pre><code>{block.text}</code></pre>{/if}{/each}</div>
       {:else}
         <div class="bubble-content">{msg.content.trim()}</div>
       {/if}
@@ -225,6 +240,21 @@
     </div>
   {/each}
 </div>
+
+{#if disclosureTip}
+  <div
+    class="cite-tooltip"
+    role="tooltip"
+    style:left="{disclosureTip.left}px"
+    style:width="{disclosureTip.width}px"
+    style:max-height="{disclosureTip.maxHeight}px"
+    style:top={disclosureTip.top !== undefined ? `${disclosureTip.top}px` : undefined}
+    style:bottom={disclosureTip.bottom !== undefined ? `${disclosureTip.bottom}px` : undefined}
+  >
+    <div class="tip-title">서버로 전송되는 범위</div>
+    <div class="tip-text">{DISCLOSURE}</div>
+  </div>
+{/if}
 
 {#if hover}
   <div
@@ -377,6 +407,21 @@
     background: #f1f5f9;
     color: #94a3b8;
     cursor: default;
+  }
+  .disclosure-icon {
+    display: inline-flex;
+    margin: 0 0 0 4px;
+    padding: 0;
+    border: none;
+    background: none;
+    color: #64748b;
+    vertical-align: -3px;
+    cursor: help;
+  }
+  .disclosure-icon:hover,
+  .disclosure-icon:focus-visible {
+    color: #0056b3;
+    outline: none;
   }
   .evidence {
     margin-top: 8px;
